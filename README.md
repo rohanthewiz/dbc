@@ -1772,7 +1772,9 @@ canvas and preview and run them, and
 [job tabs](#job-tabs-and-the-runs-view-in-dbc-web), which draw jobs — DAGs
 of pipelines — beside the **Runs** view (`Alt+R`), every run drilled into,
 and [design tabs](#the-query-designer), where a query is built on a canvas
-and checked for correctness and speed as it grows.
+and checked for correctness and speed as it grows. New to SQL? **✎ Learn**
+(`Alt+L`) opens [an interactive SQL course](#learning-sql-in-dbc-web) beside
+the editor.
 
 **Layout.** A draggable bar separates every pair of neighbouring sections:
 the sidebar and the work column, Connections and Tables, the editor and the
@@ -2168,6 +2170,80 @@ Its tooltip says which filters it serves.
 The rules, the SQL and the story live in the `designer` package (pure Go,
 tested without a database). The page only draws and edits; it decides
 nothing about the query.
+
+### Learning SQL in dbc web
+
+**✎ Learn** in the toolbar (`Alt+L`) opens **Learn SQL**, an interactive SQL
+course, in a pane beside the editor (where the assistant goes: one of the
+two at a time). It runs from a first `SELECT` through filtering, sorting,
+aggregates and `GROUP BY`, joins, subqueries, set operations, `CASE` and the
+string, date and number functions, CTEs (recursive ones too), window
+functions, `INSERT`/`UPDATE`/`DELETE`, upserts and `RETURNING`, tables,
+views and indexes, and transactions, then ends with mixed problems. That is
+14 chapters, 39 lessons and 149 exercises.
+
+```
+┌ ☰ Learn SQL ─────────── 12 / 149 ✓ ✕ ┐
+│ 2.1 Filtering rows with WHERE        │
+│ prose, and examples: ▶ Try ⤓ Insert  │
+│ ┌ Exercise 2.1.1 ──────── ✓ solved ┐ │
+│ │ ✎ Open in editor ✓ Check Hint …  │ │
+│ │ ✗ Expected 5 rows, got 7. …      │ │
+│ └──────────────────────────────────┘ │
+├ ‹ Prev     ⟲ Reset the shop   Next › ┤
+```
+
+Every lesson queries the same small shop, **Bean & Leaf**: categories,
+products, customers, orders, order items, employees and reviews, with NULLs,
+self references and unmatched rows where the lessons need them. Opening the
+pane adds a SQLite connection for it, `learn-sql`. Its file is in the OS
+cache directory (`learn-sql.db` beside the bytdb demo). It lives in memory
+only, never in `connections.toml`, so the TUI doesn't list it. Once the
+file exists, `dbc web` lists it from the start, so a Learn SQL tab
+reconnects after a restart.
+
+How an exercise goes:
+
+1. **✎ Open in editor** switches to the **Learn SQL** query tab (made the
+   first time) on `learn-sql`, with the exercise as a comment in its editor.
+   It is dbc's own editor, so completion, Explain, history and the grid all
+   work as on any connection.
+2. Write the query and run it with `Ctrl+Enter`. The result lands in the
+   grid as usual.
+3. **✓ Check** grades what the editor holds. dbc runs it on a **fresh
+   in-memory copy** of the shop, runs the exercise's solution on another,
+   and compares the two results. Columns are compared by count, and by name
+   only where the exercise says names count. Rows are compared as a set
+   unless the order counts. Numbers compare by value, so `3` matches
+   `3.0`. A mismatch says what differs: the row or column count, rows
+   missing or not expected, the right rows in the wrong order, the
+   database's error with a word on what it usually means. *Your result* and
+   *Expected* unfold below it. An exercise about changing data (an
+   `UPDATE`, a `CREATE TABLE`) is graded on the change: queries run after
+   your SQL and after the solution must agree. A few exercises ask for a
+   construct (`LEFT JOIN`, `OVER`), and say so.
+
+**Hint** shows the next hint, **Expected result** shows the rows to aim for,
+and **Show solution** asks first. **▶ Try** on an example runs it in the
+Learn SQL tab without touching your editor. **⤓ Insert** puts it in the
+editor for you to change. Moving to another exercise keeps what you wrote
+for the last one, and coming back brings it back.
+
+A check never reads or changes `learn-sql`, so an experiment can't fail a
+right answer. When you've broken the shop anyway (a table dropped, every row
+deleted), **⟲ Reset the shop** drops whatever is there and seeds it again,
+in one transaction. A tab with a transaction open on it makes the reset
+wait briefly, then refuse, naming the cure (`COMMIT` or `ROLLBACK` there).
+
+Progress (each exercise's ✓ and your last answer) is kept in `web.bytdb`
+with the tabs. **☰ Learn SQL** lists the course with ✓ solved, ○ tried and
+· not yet per exercise. **Forget my progress…** at its foot starts over.
+
+The lessons are Markdown files with TOML front matter in
+`learn/content/lessons/`, ordered by `learn/content/course.toml`.
+`learn/AUTHORING.md` describes the format, and `go test ./learn/` checks
+every lesson: each solution passes its own check, each example runs, and
+each ordered exercise's order is total.
 
 ### As a macOS app
 

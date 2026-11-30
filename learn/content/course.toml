@@ -1,0 +1,60 @@
+# The course: its chapters, and each chapter's lessons in order. A lesson
+# is content/lessons/<id>.md; its id is what progress is kept under, so an
+# id never changes once shipped (retitle the lesson instead). Reordering
+# lessons or moving one to another chapter is fine.
+
+[[chapter]]
+title = "Getting started"
+lessons = ["welcome", "select", "expressions"]
+
+[[chapter]]
+title = "Filtering rows"
+lessons = ["where", "and-or-in", "like", "null"]
+
+[[chapter]]
+title = "Sorting and limiting"
+lessons = ["order-by", "limit-distinct"]
+
+[[chapter]]
+title = "Summarizing data"
+lessons = ["aggregates", "group-by", "having"]
+
+[[chapter]]
+title = "Joining tables"
+lessons = ["inner-join", "left-join", "multi-join", "self-join"]
+
+[[chapter]]
+title = "Subqueries"
+lessons = ["subqueries", "exists", "derived-tables"]
+
+[[chapter]]
+title = "Combining results"
+lessons = ["set-operations"]
+
+[[chapter]]
+title = "Expressions and functions"
+lessons = ["case", "strings", "dates", "numbers"]
+
+[[chapter]]
+title = "Common table expressions"
+lessons = ["cte", "recursive-cte"]
+
+[[chapter]]
+title = "Window functions"
+lessons = ["window-basics", "window-ranking", "window-frames"]
+
+[[chapter]]
+title = "Changing data"
+lessons = ["insert", "update", "delete", "upsert-returning"]
+
+[[chapter]]
+title = "Defining data"
+lessons = ["create-table", "alter-drop", "views", "indexes"]
+
+[[chapter]]
+title = "Transactions"
+lessons = ["transactions"]
+
+[[chapter]]
+title = "Putting it all together"
+lessons = ["capstone"]

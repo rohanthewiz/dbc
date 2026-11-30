@@ -107,6 +107,11 @@ type Options struct {
 	// BeginSignIn starts the agent's device-flow sign-in; nil is
 	// ai.BeginSignIn. Tests hand in a scripted server for the same reason.
 	BeginSignIn func(ai.Agent, string) (*ai.SignIn, error)
+	// LearnDB is the Learn SQL course's database file (learn.DBPath; see
+	// learn.go): the shop the ✎ Learn pane's query tab runs on. "" keeps
+	// it in memory, for this server's life — the tests' way, so no test
+	// writes to the user's cache directory or finds their course there.
+	LearnDB string
 }
 
 // Server is a running (or ready-to-run) dbc web.
@@ -126,6 +131,13 @@ type Server struct {
 	// consoleMu makes a console save's read-compare-write one step (see
 	// consoles.go), and orders renames and deletes with it.
 	consoleMu sync.Mutex
+
+	// learnMu orders the Learn SQL course's start (learn.go): two windows
+	// opening the pane at once must not both register learn-sql, or both
+	// seed its empty database. learnDSN is that database's DSN, settled at
+	// New (initLearn).
+	learnMu  sync.Mutex
+	learnDSN string
 
 	// pgDockerOne lets one "Postgres in Docker" start run at a time across
 	// windows (pgdocker.go): two windows picking the same version would
@@ -203,6 +215,9 @@ func New(cfg *config.Config, mgr *db.Manager, opt Options) (*Server, error) {
 
 	s := &Server{cfg: cfg, mgr: mgr, opt: opt, store: opt.Store, saved: opt.Conns, snips: opt.Snippets, auth: a,
 		ready: make(chan struct{}, 1), ver: assetVersion()}
+	// the course's connection, when an earlier session started the course
+	// (learn.go), before anything lists the connections
+	s.initLearn()
 	s.connCompl = workspace.NewConnCompletions(cfg, mgr)
 	s.jobs = jobs.New(cfg, mgr, jobs.Options{Sink: s.onJob, RunsDir: cfg.RunsDir, RunsKeep: cfg.RunsKeep})
 	// a script tab's s.RunJob runs on the server's engine: beside its other
@@ -357,6 +372,15 @@ func (s *Server) routes() {
 	r.Post("/api/v1/jobs/:name/rename", s.handleJobRename)
 	r.Post("/api/v1/jobs/:name/run", s.handleJobRun)
 	r.Get("/api/v1/jobs/:name/layout", s.handleJobLayout)
+	r.Get("/api/v1/learn", s.handleLearn)
+	r.Get("/api/v1/learn/lessons/:id", s.handleLearnLesson)
+	r.Post("/api/v1/learn/start", s.handleLearnStart)
+	r.Post("/api/v1/learn/check", s.handleLearnCheck)
+	r.Get("/api/v1/learn/expected/:ex", s.handleLearnExpected)
+	r.Get("/api/v1/learn/solution/:ex", s.handleLearnSolution)
+	r.Put("/api/v1/learn/attempt/:ex", s.handleLearnAttempt)
+	r.Post("/api/v1/learn/reset", s.handleLearnReset)
+	r.Post("/api/v1/learn/forget", s.handleLearnForget)
 	r.Get("/api/v1/runs", s.handleRuns)
 	r.Get("/api/v1/runs/:id", s.handleRunRecord)
 	r.Post("/api/v1/runs/:id/cancel", s.handleRunCancel)

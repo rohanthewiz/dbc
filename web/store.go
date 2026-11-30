@@ -50,6 +50,7 @@ type Store struct {
 	layout  map[string]string
 	conns   map[string]SavedConn
 	designs map[string]SavedDesign
+	learn   map[string]LearnRow // Learn SQL progress, by exercise (learnstore.go)
 }
 
 // Tab is one query tab as the browser left it.
@@ -168,6 +169,14 @@ var storeSchema = []string{
 		ai_rows BOOLEAN NOT NULL,
 		added   TIMESTAMPTZ NOT NULL
 	)`,
+	// Learn SQL progress (LearnRow): an exercise's last attempt, and
+	// whether it was ever passed
+	`CREATE TABLE IF NOT EXISTS learn (
+		exercise TEXT PRIMARY KEY,
+		sql      TEXT NOT NULL,
+		passed   BOOLEAN NOT NULL,
+		updated  TIMESTAMPTZ NOT NULL
+	)`,
 }
 
 // OpenStore opens (creating it if needed) the store at path. path == ""
@@ -176,7 +185,7 @@ var storeSchema = []string{
 // store AND the error, so the caller can warn and carry on.
 func OpenStore(path string) (*Store, error) {
 	st := &Store{path: path, tabs: map[string]Tab{}, layout: map[string]string{},
-		conns: map[string]SavedConn{}, designs: map[string]SavedDesign{}}
+		conns: map[string]SavedConn{}, designs: map[string]SavedDesign{}, learn: map[string]LearnRow{}}
 	if path == "" {
 		return st, nil
 	}

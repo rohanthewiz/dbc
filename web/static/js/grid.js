@@ -195,7 +195,9 @@
     g.pages = new Map([[0, pageOf(d)]]);
     g.pending = new Set();
     if (d.exec) {
-      showMsg(d.affected + " rows affected", "exec");
+      // affected is omitempty on the wire (web/grid.go): a DDL, or a write
+      // that matched nothing, arrives without it, which is 0 rows
+      showMsg((d.affected || 0) + " rows affected", "exec");
       info.textContent = "";
       return;
     }

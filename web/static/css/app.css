@@ -922,6 +922,135 @@ a.btnlink:hover { border-color: var(--accent); }
   .chat-split { display: none; }
 }
 
+/* ── the Learn SQL pane (learn.js) ────────────────────────────────────────
+   The assistant's column, taken by the course instead (the two open one at
+   a time), with a width of its own (--learn-w) dragged on its left edge.
+   Below 1000px it floats over the work area from the right, as the
+   assistant does. */
+.app.learn-on {
+  grid-template-columns: var(--side-w, 230px) minmax(0, 1fr) var(--learn-w, 440px);
+  grid-template-areas:
+    "top  top  top"
+    "side work chat"
+    "foot foot foot";
+}
+.learn {
+  grid-area: chat;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+}
+.learn-split { position: absolute; left: -3px; top: 0; bottom: 0; width: 6px; cursor: col-resize; z-index: 5; }
+.learn-split:hover, .learn-split.dragging { background: var(--accent); }
+.lbar, .lfoot { display: flex; align-items: center; gap: 6px; padding: 5px 8px; background: var(--panel2); }
+.lbar { border-bottom: 1px solid var(--line); }
+.lfoot { border-top: 1px solid var(--line); justify-content: space-between; }
+.lbar button, .lfoot button { font-size: 12px; padding: 1px 8px; white-space: nowrap; }
+.ltoc { font-weight: 700; color: var(--accent); }
+.ltoc[aria-pressed="true"] { border-color: var(--accent); }
+.lprog { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+#learn-btn.on { border-color: var(--accent); color: var(--accent); }
+.learn-body { flex: 1; overflow: auto; padding: 10px 14px 18px; line-height: 1.5; font-size: 13px; }
+.learn-body:focus { outline: none; }
+.learn-head h2 { margin: 2px 0 10px; font-size: 18px; }
+.lcrumb { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+.lnum { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.lopen { margin: -4px 0 10px; padding: 4px 8px; border: 1px dashed var(--line); border-radius: 4px; color: var(--muted); font-size: 12px; }
+.ltext h3 { font-size: 15px; margin: 18px 0 6px; }
+.ltext h4 { font-size: 13px; margin: 14px 0 4px; }
+.ltext p, .lprompt p { margin: 0 0 9px; }
+.ltext ul, .ltext ol { margin: 0 0 9px; padding-left: 22px; }
+.ltext li { margin: 2px 0; }
+.learn-body code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; }
+.learn-body pre code { background: none; border: 0; padding: 0; }
+.learn-body blockquote { margin: 0 0 10px; padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--panel2); border-radius: 0 4px 4px 0; }
+.learn-body blockquote p:last-child { margin-bottom: 0; }
+.learn-body a { color: var(--accent); }
+.ltable { border-collapse: collapse; margin: 0 0 10px; font-size: 12px; }
+.ltable th, .ltable td { border: 1px solid var(--line); padding: 3px 7px; text-align: left; vertical-align: top; }
+.ltable th { background: var(--panel2); }
+/* a code block: the assistant's look (.cblock), with ▶ Try and ⤓ Insert */
+.lblock { margin: 0 0 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }
+.lchead { display: flex; align-items: center; gap: 10px; padding: 2px 8px; border-bottom: 1px solid var(--line); font-size: 11px; }
+.lblock pre { margin: 0; padding: 6px 8px; overflow: auto; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.lblock .hl-k { color: var(--accent); font-weight: 700; }
+.lblock .hl-s, .lblock .hl-n { color: var(--warn); }
+.lblock .hl-c { color: var(--muted); font-style: italic; }
+.lblock .hl-i { text-decoration: underline; }
+.lblock .hl-p { color: var(--err); }
+/* exercises */
+.lexs-h { font-size: 15px; margin: 22px 0 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.lex { margin: 0 0 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel2); }
+.lex.open { border-color: var(--accent); }
+.lexhead { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.lexnum { font-weight: 700; }
+.lexstate { margin-left: auto; color: var(--muted); font-size: 11px; }
+.lex.passed .lexstate { color: var(--accent); }
+.lprompt p:last-child { margin-bottom: 4px; }
+.lrules { color: var(--muted); font-size: 11px; margin-bottom: 6px; }
+.lexbtns { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
+.lexbtns button { font-size: 12px; padding: 2px 8px; }
+.lexbtns button[aria-pressed="true"] { border-color: var(--accent); }
+.lexbtns .primary { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.lhints { margin: 6px 0 0; padding-left: 20px; color: var(--fg); font-size: 12px; }
+.lverdict { margin-top: 8px; padding: 6px 9px; border-radius: 4px; border: 1px solid var(--line); background: var(--bg); font-size: 12px; }
+.lverdict.pass { border-color: var(--accent); }
+.lverdict.fail { border-color: var(--warn); }
+.lvtitle { font-weight: 700; }
+.lverdict.pass .lvtitle { color: var(--accent); }
+.lverdict.fail .lvtitle { color: var(--warn); }
+.lverdict ul { margin: 4px 0; padding-left: 18px; }
+.lverr { margin: 4px 0; padding: 4px 6px; white-space: pre-wrap; color: var(--err); background: var(--panel2); border-radius: 3px; font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.lvq, .lvnext { margin: 4px 0; }
+.lfold { margin: 4px 0; }
+.lfold summary { cursor: pointer; color: var(--muted); }
+.lextra { margin-top: 8px; }
+.lreswrap { max-height: 260px; overflow: auto; margin: 4px 0; }
+.lres { border-collapse: collapse; font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.lres th, .lres td { border: 1px solid var(--line); padding: 2px 6px; text-align: left; white-space: nowrap; }
+.lres th { background: var(--panel2); position: sticky; top: 0; }
+.lres td.num { text-align: right; }
+.lres td.null { color: var(--muted); font-style: italic; }
+.lnav { margin-top: 16px; display: flex; justify-content: flex-end; }
+.lnav .primary { border-color: var(--accent); color: var(--accent); }
+.lempty { color: var(--muted); }
+.learn .muted { color: var(--muted); font-size: 12px; }
+/* the contents (☰) */
+.ltoc-ch h3 { font-size: 13px; margin: 14px 0 4px; }
+.ltoc-ch ul { list-style: none; margin: 0; padding: 0; }
+.ltoc-l { display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left; border: 0; background: none; padding: 3px 6px; border-radius: 4px; font-size: 13px; }
+.ltoc-l:hover { background: var(--panel2); }
+.ltoc-l.here { background: var(--sel); }
+.ltoc-l .ltitle { flex: 1; }
+.ltoc-l.done .ltitle { color: var(--accent); }
+.lticks { color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; letter-spacing: 1px; }
+.ltoc-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--line); }
+
+@media (max-width: 1000px) {
+  .app.learn-on {
+    grid-template-columns: var(--side-w, 230px) minmax(0, 1fr);
+    grid-template-areas: "top top" "side work" "foot foot";
+  }
+  .learn {
+    position: fixed;
+    right: 0;
+    top: 40px;
+    bottom: 26px;
+    width: min(var(--learn-w, 440px), 100vw);
+    z-index: 30;
+    box-shadow: -6px 0 18px rgba(0, 0, 0, .35);
+  }
+}
+@media (max-width: 700px) {
+  .app.learn-on { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "side" "work" "foot"; }
+  .learn { top: 0; bottom: 0; width: 100vw; }
+  .learn-split { display: none; }
+}
+
 /* ── query tabs ─────────────────────────────────────────────────────────── */
 .qtabs {
   flex: 0 0 auto;

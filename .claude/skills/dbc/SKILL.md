@@ -215,7 +215,9 @@ Layout, for orientation: `main.go` (CLI, headless runner), `copycmd.go`,
 (connection manager, drivers), `sdb/` + `script/` (script API and yaegi
 host), `etl/` (copy engine), `explain/`, `erd/`, `tui/`, `web/`, `config/`,
 `export/`, `sqlsplit/` (statement splitter shared by editor, headless and
-migrations), `sqlcomplete/`.
+migrations), `sqlcomplete/`, `learn/` (Learn SQL, dbc web's interactive SQL
+course: lessons in `learn/content/`, written to `learn/AUTHORING.md`, every
+solution and example checked by `go test ./learn/`).
 
 Releasing is in the README "Releasing" section — don't push `release` or tags
 without being asked.

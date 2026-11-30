@@ -23,6 +23,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/rohanthewiz/dbc/config"
+	"github.com/rohanthewiz/dbc/learn"
 	"github.com/rohanthewiz/dbc/tui"
 	"github.com/rohanthewiz/dbc/userdata"
 	"github.com/rohanthewiz/dbc/web"
@@ -94,6 +95,9 @@ func webAction(ctx context.Context, cmd *cli.Command) error {
 		// the TUI's consoles: a query tab and the terminal share each
 		// database's running SQL files
 		ConsolesDir: userdata.ConsolesDir(),
+		// the Learn SQL course's shop (✎ Learn), beside the bytdb demo in
+		// the OS cache directory; "" (no cache directory) keeps it in memory
+		LearnDB: learnDB(),
 		Ready: func(login string) {
 			fmt.Fprintf(os.Stderr, "dbc web is serving — open this link to sign in:\n\n  %s\n\nCtrl+C stops it.\n", login)
 			if !flagNoOpen {
@@ -152,4 +156,16 @@ func interruptSelf() {
 	if p, err := os.FindProcess(os.Getpid()); err == nil {
 		_ = p.Signal(syscall.SIGTERM)
 	}
+}
+
+// learnDB is the Learn SQL course's database file for dbc web, or "" when
+// the cache directory can't be made — the course then runs on an in-memory
+// shop, which a restart starts afresh (progress is kept either way: it is in
+// web.bytdb).
+func learnDB() string {
+	p, err := learn.DBPath()
+	if err != nil {
+		return ""
+	}
+	return p
 }

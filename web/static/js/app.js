@@ -2166,6 +2166,7 @@
     // newConsoleTab is the connection list's "New query console": a new
     // query tab on connection name, showing a new console of its database
     newConsoleTab: (name) => newTab(null, { conn: name, fresh: true }),
+    learnTab,
     nextConsole: () => nextConsole(state.tab),
     exportMenu: () => dbc.grid.exportMenu(),
   });
@@ -2193,6 +2194,8 @@
       // a new design tab: the query designer (designer.js); with Shift,
       // the saved designs to reopen one
       if (e.code === "KeyD") { e.preventDefault(); if (e.shiftKey) designKit.pickSaved(); else newDesign(""); return; }
+      // the Learn SQL pane (learn.js)
+      if (e.code === "KeyL") { e.preventDefault(); dbc.learn.toggle(); return; }
       const n = /^Digit([1-9])$/.exec(e.code);
       if (n) { e.preventDefault(); pickTab(+n[1] - 1); return; }
     }
@@ -5055,7 +5058,10 @@
     let n = 1;
     while (used.has("Query " + n)) n++;
     const here = newTabConn();
-    const t = { key: newKey(), title: "Query " + n, conn: opts.conn || (g ? groups.connFor(g, here) : here), buffer: opts.buffer || "", ws: "" };
+    // opts.title names it (the Learn SQL pane's tab) unless a tab here has
+    // that title already; else it is the next free "Query n"
+    const title = opts.title && !used.has(opts.title) ? opts.title : "Query " + n;
+    const t = { key: newKey(), title, conn: opts.conn || (g ? groups.connFor(g, here) : here), buffer: opts.buffer || "", ws: "" };
     // not saved with the tab (tabBody): it only steers the first console
     // pick, which happens once the connect below lands
     if (opts.fresh) t.fresh = true;
@@ -5075,6 +5081,52 @@
     saveOrder();
     saveTab(t);
     activate(t);
+  }
+
+  // ── the Learn SQL pane's tab (learn.js) ───────────────────────────────
+  // learnTab puts the course's query tab on screen, connected to conn, and
+  // resolves once it is ready to type into and run in:
+  //
+  //   the active tab, when it is a query tab on conn ─┐
+  //   else the first query tab on conn (one titled    ├─► activate ─┐
+  //     title first)                                  ┘             ├─► settled? ─► {ok, created}
+  //   else a new tab titled title, its text seed ────► newTab ──────┘
+  //
+  // "Ready" is: still the tab on screen, connected to conn, and its console
+  // swap (followConsole's chain) done, so the editor shows the document the
+  // tab will keep. Text written before then could land in a document that
+  // is about to be swapped out. It gives up after 15 s (a connect that
+  // never lands) with ok false, as it does if the user moves to another
+  // tab meanwhile.
+  //
+  // A plain query tab only: a script, pipeline, job or design tab on conn
+  // has text of its own the course must not write into.
+  async function learnTab(conn, title, seed) {
+    const plainTab = (x) => !x.script && !x.pipeline && !x.job && !x.design;
+    let t = state.tab && plainTab(state.tab) && state.tab.conn === conn ? state.tab
+      : tabs.find((x) => plainTab(x) && x.conn === conn && x.title === title) || tabs.find((x) => plainTab(x) && x.conn === conn);
+    let created = false;
+    if (!t) {
+      newTab(null, { conn, buffer: seed || "", title });
+      t = state.tab;
+      created = true;
+    } else if (t !== state.tab) {
+      await activate(t);
+    }
+    const ok = await new Promise((resolve) => {
+      const until = Date.now() + 15000;
+      const tick = () => {
+        if (state.tab !== t || !tabs.includes(t)) { resolve(false); return; }
+        if (state.active === conn && t.ws) {
+          (t.chain || Promise.resolve()).then(() => resolve(state.tab === t && dbc.editor.docKey() === docOf(t)));
+          return;
+        }
+        if (Date.now() > until) { resolve(false); return; }
+        setTimeout(tick, 60);
+      };
+      tick();
+    });
+    return { ok, created };
   }
 
   // closeTab closes a query tab and releases its session. A session that
@@ -5243,6 +5295,7 @@
       ["Ctrl+O", "scripts, pipelines and jobs — run, edit or start one (see Script tabs, Pipeline tabs, Job tabs)"],
       ["Alt+R", "every run of a job or a pipeline, and each one drilled into (see Runs)"],
       ["Ctrl+I", "the assistant — and back"],
+      ["Alt+L", "Learn SQL: the interactive SQL course, in a pane beside the editor — and back"],
       ["Ctrl+B", "hide the sidebar — and back"],
       ["Ctrl+Space", "suggestions from the schema (also as you type, and after “.”)"],
       ["Tab · Enter · Esc", "in the suggestions: pick · pick · close"],
@@ -5389,6 +5442,7 @@
         else setConnsHeight(Number(layout.connsHeight));
       }
       dbc.chat.boot(layout);
+      dbc.learn.boot(layout); // the Learn SQL pane: open, its width, the lesson it was on
       dbc.inspector.boot(layout); // the canvas tabs' inspector width
       // the Tables list's schema picks, before the first list is drawn
       for (const [k, v] of Object.entries(layout)) {

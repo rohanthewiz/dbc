@@ -1,0 +1,118 @@
+package e2e
+
+import (
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/go-rod/rod"
+)
+
+// learnSQL: the Learn SQL pane, as a learner goes through it.
+//
+//  1. ✎ Learn opens the pane on the first lesson; the course's connection,
+//     learn-sql, joins the sidebar.
+//  2. ✎ Open in editor makes (and connects) the Learn SQL tab, the exercise
+//     as a comment in its editor.
+//  3. ▶ Try runs a lesson's example into the grid and leaves the editor as
+//     it was.
+//  4. ✓ Check grades the editor: a wrong answer says what's wrong, a right
+//     one passes and counts in the progress.
+//  5. Opening another lesson's exercise keeps the first one's answer, and
+//     reopening the first brings it back.
+//  6. ⟲ Reset the shop puts back a table dropped while experimenting.
+//  7. ☰ lists the course with the solved exercise ticked; ✕ closes the pane.
+//
+// It stands on boot alone (DBC_E2E_STEPS=learn) and ends on the tab it
+// started from, the pane closed.
+func learnSQL(t *testing.T, _ *env, p *rod.Page) {
+	startTab := evalStr(t, p, `() => dbc.state.tab.key`)
+
+	// 1. the pane, on the welcome lesson
+	p.MustElement("#learn-btn").MustClick()
+	waitFor(t, p, "the pane on the first lesson", `() => {
+	  const pane = document.getElementById("learn");
+	  return !pane.hidden && document.querySelector(".app").classList.contains("learn-on") &&
+	    /Welcome/.test((document.querySelector("#learn-body h2") || {}).textContent || "") &&
+	    /^0 \/ \d+ ✓$/.test(document.getElementById("learn-prog").textContent);
+	}`)
+	waitFor(t, p, "learn-sql in the sidebar", `() => !!document.querySelector('#conns .conn-item[data-conn="learn-sql"]')`)
+	shot(t, p, "learn-1-welcome")
+
+	// 2. ✎ Open: the Learn SQL tab, connected, the exercise in its editor
+	p.MustElementR("#learn-body .lex button", "Open in editor").MustClick()
+	waitConnected(t, p, "learn-sql")
+	waitFor(t, p, "the exercise in the Learn SQL tab", `() =>
+	  dbc.state.tab.title === "Learn SQL" && dbc.editor.text().startsWith("-- Exercise 1.1.1") &&
+	  !!document.querySelector('.lex.open[data-ex="welcome.1"]')`)
+	before := evalStr(t, p, `() => dbc.editor.text()`)
+
+	// 3. ▶ Try: the example's result, the editor untouched
+	seq := gridSeq(t, p)
+	p.MustElementR("#learn-body .lblock button", "Try").MustClick()
+	waitResult(t, p, seq, "id", "name")
+	if after := evalStr(t, p, `() => dbc.editor.text()`); after != before {
+		t.Fatalf("▶ Try changed the editor:\n%q\nwas\n%q", after, before)
+	}
+
+	// 4. ✓ Check: wrong, then right
+	eval(t, p, `() => dbc.editor.appendStatement("SELECT name FROM products")`)
+	p.MustElementR(`.lex[data-ex="welcome.1"] button`, "Check").MustClick()
+	waitFor(t, p, "a failing verdict", `() => {
+	  const v = document.querySelector('.lex[data-ex="welcome.1"] .lverdict.fail');
+	  return !!v && /column/.test(v.textContent) && !!v.querySelector("details");
+	}`)
+	shot(t, p, "learn-2-wrong")
+	eval(t, p, `(t) => dbc.editor.replaceDoc(dbc.editor.docKey(), t + "SELECT * FROM products;\n")`, before)
+	p.MustElementR(`.lex[data-ex="welcome.1"] button`, "Check").MustClick()
+	waitFor(t, p, "a passing verdict, counted", `() =>
+	  /Correct!/.test((document.querySelector('.lex[data-ex="welcome.1"] .lverdict.pass') || {}).textContent || "") &&
+	  /^1 \/ \d+ ✓$/.test(document.getElementById("learn-prog").textContent) &&
+	  !!document.querySelector('.lex.passed[data-ex="welcome.1"]')`)
+	shot(t, p, "learn-3-right")
+	// and it runs as any query does, on the course's shop
+	seq = gridSeq(t, p)
+	eval(t, p, `() => dbc.cmd.run()`)
+	waitResult(t, p, seq, "id", "name", "category_id", "price")
+
+	// 5. the next lesson's first exercise; the answer above is kept
+	p.MustElement("#learn-next").MustClick()
+	waitFor(t, p, "lesson 1.2", `() => /1\.2/.test((document.querySelector("#learn-body h2") || {}).textContent || "")`)
+	p.MustElementR(`.lex[data-ex="select.1"] button`, "Open in editor").MustClick()
+	waitFor(t, p, "exercise 1.2.1 in the editor", `() => dbc.editor.text().startsWith("-- Exercise 1.2.1")`)
+	p.MustElement("#learn-prev").MustClick()
+	waitFor(t, p, "lesson 1.1 again", `() => !!document.querySelector('.lex[data-ex="welcome.1"]')`)
+	p.MustElementR(`.lex[data-ex="welcome.1"] button`, "Open in editor").MustClick()
+	waitFor(t, p, "the kept answer back", `() => /SELECT \* FROM products;/.test(dbc.editor.text())`)
+
+	// 6. reset: a dropped table comes back
+	seq = gridSeq(t, p)
+	eval(t, p, `() => dbc.cmd.run()`) // a statement under the caret, as before
+	waitResult(t, p, seq, "id", "name")
+	eval(t, p, `() => fetch(dbc.wsPath("/run"), { method: "POST", headers: { "Content-Type": "application/json" },
+	  body: JSON.stringify({ buffer: "DROP TABLE reviews", caret: 0, selection: "", all: true }) })`)
+	waitFor(t, p, "the drop logged", `() => [...document.querySelectorAll("#log > div")].some((d) => /DROP TABLE|dropped|0 rows|done/i.test(d.textContent))`)
+	p.MustElement("#learn-reset").MustClick()
+	waitFor(t, p, "the reset logged", `() => [...document.querySelectorAll("#log > div")].some((d) => /the shop is back/.test(d.textContent))`)
+	waitFor(t, p, "reviews in the sidebar again", `() => [...document.querySelectorAll("#tables li")].some((li) => /\breviews\b/.test(li.textContent))`)
+
+	// 7. the contents, with the solved exercise ticked; close
+	p.MustElement("#learn-toc").MustClick()
+	waitFor(t, p, "the contents", `() => document.querySelectorAll("#learn-body .ltoc-ch").length > 5`)
+	ticks := evalStr(t, p, `() => {
+	  const b = [...document.querySelectorAll("#learn-body .ltoc-l")].find((x) => /Welcome/.test(x.textContent));
+	  return b ? b.querySelector(".lticks").textContent : "";
+	}`)
+	if !strings.HasPrefix(ticks, "✓") {
+		t.Fatalf("the welcome lesson's ticks = %q, want its exercise solved", ticks)
+	}
+	shot(t, p, "learn-4-contents")
+	if got := evalStr(t, p, `() => document.getElementById("learn-prog").textContent`); !regexp.MustCompile(`^1 / \d+ ✓$`).MatchString(got) {
+		t.Fatalf("progress = %q", got)
+	}
+	p.MustElement("#learn-close").MustClick()
+	waitFor(t, p, "the pane closed", `() => document.getElementById("learn").hidden && !document.querySelector(".app").classList.contains("learn-on")`)
+
+	// back where the step started
+	eval(t, p, `(k) => { const i = [...document.querySelectorAll("#qtabs .qtab")].findIndex((x) => x.dataset.key === k); if (i >= 0) document.querySelectorAll("#qtabs .qtab")[i].click(); }`, startTab)
+}

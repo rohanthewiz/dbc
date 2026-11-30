@@ -382,6 +382,9 @@
   }
 
   async function show(focusInput) {
+    // the assistant and the Learn SQL pane share the right-hand column:
+    // one at a time (learn.js closes this one the same way)
+    if (dbc.learn && dbc.learn.isOpen()) dbc.learn.hide();
     if (!c.open) {
       c.open = true;
       els.pane.hidden = false;
@@ -720,6 +723,7 @@
     },
     refresh: refreshContext,
     isOpen: () => c.open,
+    hide,
   };
 
   Object.assign(dbc.cmd, { assistant: toggle, askAbout });

@@ -31,7 +31,7 @@ type Workbench struct {
 
 // Render returns the whole document.
 //
-//	┌ topbar: dbc · connection · [session state] · ▶ Run ▶▶ Run all ◈ Explain ■ Stop ⟲ History ▷ Scripts ◷ Runs ✦ ◐ ┐
+//	┌ topbar: dbc · connection · [session state] · ▶ Run ▶▶ Run all ◈ Explain ■ Stop ⟲ History ▷ Scripts ◷ Runs ✦ ✎ ◐ ┐
 //	  (a script tab: dbc · ▷ name.go ● · ▶ Run ✓ Check ⤓ Save ■ Stop ⟲ History ▷ Scripts ✦ ◐)
 //	  (a pipeline tab: the same with ⛓ name.json ●, and its canvas in the editor's place;
 //	   a job tab: ⧉ name.json ●, its DAG canvas — or its runs — in the editor's place;
@@ -168,6 +168,7 @@ func (p Workbench) Render() string {
 					),
 				),
 				p.chat(b),
+				p.learn(b),
 				b.FooterClass("statusbar").R(
 					b.Span("id", "status").T("starting…"),
 					// the status line's spoken copy: a live region the
@@ -234,6 +235,8 @@ func (p Workbench) topbar(b *element.Builder) any {
 			b.Button("id", "scripts-btn", "type", "button", "title", "Go scripts, pipelines and jobs: run, edit, start one (Ctrl+O)").T("▷ Scripts"),
 			b.Button("id", "runs-btn", "type", "button", "title", "Every run of a job or a pipeline, drilled into (Alt+R)").T("◷ Runs"),
 			b.Button("id", "chat-btn", "type", "button", "title", "The assistant: ask about the query or result (Ctrl+I)").T("✦ Assistant"),
+			// the Learn SQL pane (learn.js): the interactive SQL course
+			b.Button("id", "learn-btn", "type", "button", "title", "Learn SQL: an interactive course, from SELECT to window functions (Alt+L)").T("✎ Learn"),
 			b.ButtonClass("iconbtn", "id", "theme-btn", "type", "button", "title", "Switch light / dark", "aria-label", "Switch light / dark").T("◐"),
 		),
 	)
@@ -435,9 +438,45 @@ func (p Workbench) chat(b *element.Builder) any {
 	return nil
 }
 
+// learn is the Learn SQL pane: the course's chrome, its content drawn by
+// learn.js from the server's outline and lessons (web/learn.go), so it
+// arrives empty. It takes the assistant's column — the two open one at a
+// time — and has its own width (--learn-w), dragged on its left edge.
+//
+//	┌ ☰ Learn SQL ─────────── 12 / 96 ✓ ✕ ┐
+//	│ the lesson (or the contents, ☰)      │  scrolls
+//	│   prose, ```sql blocks: ▶ Try ⤓ ⧉    │
+//	│   ┌ Exercise 2.1.1 ─────────── ✓ ┐   │
+//	│   │ prompt                         │   │
+//	│   │ ✎ Open ✓ Check Hint Expected … │   │
+//	│   │ the verdict                    │   │
+//	│   └────────────────────────────────┘   │
+//	├ ‹ Prev     ⟲ Reset the shop   Next › ┤
+//	└────────────────────────────────────────┘
+func (p Workbench) learn(b *element.Builder) any {
+	b.AsideClass("learn", "id", "learn", "hidden", "hidden", "aria-label", "Learn SQL").R(
+		b.DivClass("learn-split", "id", "learn-split", "role", "separator", "aria-orientation", "vertical",
+			"title", "Drag to resize (double-click to reset)").R(),
+		b.DivClass("lbar").R(
+			b.ButtonClass("ltoc", "id", "learn-toc", "type", "button", "aria-pressed", "false",
+				"title", "The course's contents — every lesson, with your progress").T("☰ Learn SQL"),
+			b.SpanClass("lprog", "id", "learn-prog", "aria-live", "polite").R(),
+			b.ButtonClass("mclose", "id", "learn-close", "type", "button", "title", "Close the pane (your progress stays)").T("✕"),
+		),
+		b.DivClass("learn-body", "id", "learn-body", "tabindex", "-1").R(),
+		b.DivClass("lfoot").R(
+			b.Button("id", "learn-prev", "type", "button", "title", "The lesson before").T("‹ Prev"),
+			b.Button("id", "learn-reset", "type", "button",
+				"title", "Put the shop's tables and rows back as the course found them — your progress stays").T("⟲ Reset the shop"),
+			b.Button("id", "learn-next", "type", "button", "title", "The next lesson").T("Next ›"),
+		),
+	)
+	return nil
+}
+
 // scripts are the workbench's modules, in load order: core first (the
 // shared API, log and state), app last (boot, which uses all the others).
-var scripts = []string{"core.js", "ui.js", "editor.js", "grid.js", "plan.js", "planview.js", "erdview.js", "hl.js", "chat.js", "conns.js", "tabgroups.js", "drafts.js", "snippets.js", "scripts.js", "stage.js", "pipelines.js", "runs.js", "jobs.js", "designer.js", "app.js"}
+var scripts = []string{"core.js", "ui.js", "editor.js", "grid.js", "plan.js", "planview.js", "erdview.js", "hl.js", "chat.js", "conns.js", "tabgroups.js", "drafts.js", "snippets.js", "scripts.js", "stage.js", "pipelines.js", "runs.js", "jobs.js", "designer.js", "learn.js", "app.js"}
 
 // head is the <head> every page shares: the theme as CSS variables, the
 // stylesheet, and the script (deferred, so it runs once the DOM is parsed).

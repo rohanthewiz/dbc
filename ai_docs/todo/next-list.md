@@ -34,7 +34,7 @@ ten session docs in `ai_docs/claude_sessions/`
   reason). Moving among Open, Validate and Roadmap is fine.
 - Open, Validate and Roadmap stay in ID order. Never renumber, never delete.
 
-**Next ID:** N-340
+**Next ID:** N-342
 
 ## Open
 
@@ -452,6 +452,20 @@ and `raised`.
   - A script that runs such a `CALL` and `s.Show`s it (N-317), in either
     UI: a result per set behind the results bar's "Result 1 · 2 · 3".
 
+- **N-341** · raised `2026-1129-2114-learn-sql-course` · value low
+  Learn SQL (dbc web's ✎ Learn pane, `web/static/js/learn.js`) was seen
+  only in the e2e suite's headless Chrome: dark theme, a 1400×900 window.
+  Still to look at:
+  - the light theme: verdict colours, code blocks, the contents' ✓ ○ ·
+    ticks;
+  - a window under 1000px, where the pane floats over the work area as the
+    assistant does, and under 700px, where it takes the whole width;
+  - a screen reader on a ✓ Check: the verdict is a `role=status` region,
+    and the status bar says "✓ exercise 2.1.1: correct";
+  - a person working through a chapter or two, for prompts that read
+    unclearly or hints that give too little. The 149 exercises are
+    machine-checked (`go test ./learn/`), not read by a learner yet.
+
 ## Roadmap
 
 Wanted, but deliberately not next. Empty at seeding: the session docs never
@@ -657,6 +671,21 @@ call.
   wrong under `ANSI_QUOTES`, which dbc cannot see from the text — a
   per-connection setting, or a probe of `@@sql_mode` at connect. Nobody
   has hit it; it takes a double-quoted MySQL string holding `\"`.
+
+- **N-340** · raised `2026-1129-2114-learn-sql-course` · value low
+  Learn SQL (the interactive SQL course, `learn/`, plan
+  `ai_docs/plans/learn-sql.md`) is dbc web only: the user scoped it that
+  way, with the TUI version left for later. Everything but the drawing is
+  in the `learn` package: the course, `RenderMarkdown`, `Check` and
+  `ExpectedResult`, `Seed` and `Reset`. So a TUI pane (the assistant's
+  column, as in the web) needs only:
+  - the lesson as text (Markdown to styled lines, not HTML);
+  - keys for ✎ open (put the exercise in a query tab on `learn-sql`), ✓
+    check (grade the editor), hint, expected and solution;
+  - the learn-sql connection added in the TUI too (today `web/learn.go`
+    does it, in memory only);
+  - progress moved from web.bytdb to userdata, so the two share it as they
+    share history.
 
 ## Non-goals
 

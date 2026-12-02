@@ -30,8 +30,20 @@ builds:
     # it is known not to build.
     goos: [linux, darwin]
     goarch: [amd64, arm64]
+    # The second entry links the commit (hash, subject, time) into dbc web's
+    # build badge: release.yml's "Stamp build badge" step sets DBC_STAMP to
+    # what scripts/stamp.sh prints, the same values mac-install.sh and the
+    # cats plugin's build pass. goreleaser joins the entries with spaces into
+    # one -ldflags argument.
+    #
+    # `index .Env "…"` rather than `.Env.DBC_STAMP`: goreleaser fails a
+    # template that names a missing key, and `index` answers "" instead, so a
+    # build without the variable (a local `goreleaser build --snapshot`) goes
+    # ahead unstamped rather than failing. The badge then falls back to the
+    # toolchain's VCS info, as for any unstamped build.
     ldflags:
       - -s -w
+      - '{{ index .Env "DBC_STAMP" }}'
 
 archives:
   - id: default

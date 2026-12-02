@@ -124,6 +124,34 @@ jobs:
           git tag -a "v$NEW" -m "dbc v$NEW"
           git push origin "v$NEW"
 
+      # dbc web's build badge (cats' buildbadge) takes the hash, subject and
+      # time of the commit from -ldflags -X values that scripts/stamp.sh
+      # prints. goreleaser has no template for a commit's subject, so the
+      # values are computed here and handed over as DBC_STAMP, which
+      # .goreleaser.yml's ldflags read. Without it a release badge still has
+      # the hash and time (the toolchain's own VCS info) but no subject.
+      #
+      # It must run after the bump commit, so that HEAD here is the commit
+      # goreleaser builds: "Release vX.Y.Z [skip ci]" on the auto-bump path,
+      # the pushed commit on the manual one. The value is one line of
+      # space-separated -X flags with no quotes (the subject travels base64),
+      # which suits both $GITHUB_ENV's NAME=value form and goreleaser's
+      # ldflags, which it joins with spaces into one -ldflags argument.
+      #
+      # stamp.sh prints nothing when it cannot resolve cats' version, and the
+      # build goes ahead unstamped. That is a warning, not a failure, as it is
+      # for a local build: the badge losing its subject is no reason to hold
+      # back a release.
+      - name: Stamp build badge
+        run: |
+          set -euo pipefail
+          STAMP=$(sh scripts/stamp.sh)
+          if [[ -z "$STAMP" ]]; then
+            echo "::warning::scripts/stamp.sh printed nothing; the build badge will have no commit subject"
+          fi
+          echo "DBC_STAMP=$STAMP"
+          echo "DBC_STAMP=$STAMP" >> "$GITHUB_ENV"
+
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v7
         with:

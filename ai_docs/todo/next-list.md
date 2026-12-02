@@ -70,14 +70,6 @@ ten session docs in `ai_docs/claude_sessions/`
   lint and the README paragraph. Value is now low, since it waits on upstream.
   Updated 2026-10-27 (`/next-list`): #1736 is still open (last activity
   2026-10-11), and dbc is still on yaegi v0.16.1.
-- **N-221** · raised `2026-1019-1757-build-badge` · value low
-  Release binaries (`.goreleaser.yml`) are built without
-  `scripts/stamp.sh`, so dbc web's build badge on a released dbc shows the
-  hash and commit time (from the toolchain's VCS info) but no commit
-  subject. goreleaser has no template for the subject; release.yml could
-  run `sh scripts/stamp.sh` into an env var and goreleaser's `ldflags` take
-  it via `{{ .Env.… }}`. Only matters if the subject is wanted on releases,
-  whose head commit is "Release vX.Y.Z" anyway.
 
 ## Validate
 
@@ -291,6 +283,32 @@ and `raised`.
   `readText` may be missing or refused — the row should then log "paste
   with Ctrl+V", never fail silently. Also try a right-click inside the find
   box (Ctrl+F): the browser's own menu should still open there.
+- **N-221** · raised `2026-1019-1757-build-badge` · value low
+  Release binaries (`.goreleaser.yml`) are built without
+  `scripts/stamp.sh`, so dbc web's build badge on a released dbc shows the
+  hash and commit time (from the toolchain's VCS info) but no commit
+  subject. goreleaser has no template for the subject; release.yml could
+  run `sh scripts/stamp.sh` into an env var and goreleaser's `ldflags` take
+  it via `{{ .Env.… }}`. Only matters if the subject is wanted on releases,
+  whose head commit is "Release vX.Y.Z" anyway.
+  Updated 2026-12-02: done as sketched, and moved here from Open. A
+  "Stamp build badge" step in release.yml, after the bump commit and just
+  before GoReleaser, writes `DBC_STAMP=$(sh scripts/stamp.sh)` to
+  `$GITHUB_ENV`; an empty stamp is a `::warning::`, not a failure.
+  `.goreleaser.yml`'s ldflags gained `{{ index .Env "DBC_STAMP" }}`.
+  `index` is needed because goreleaser templates run with
+  `missingkey=error`, so `.Env.DBC_STAMP` would fail any build without the
+  variable, and `tmpl.NonEmpty()` then drops the empty entry (read in
+  goreleaser v2.20.3's source). Checked: the step's script, run under bash
+  against a scratch `$GITHUB_ENV`, wrote one `DBC_STAMP=` line. A Go
+  reproduction of goreleaser's template options gave `-s -w` with the
+  variable unset, failed the dot form, and joined the stamp in when set.
+  dbc built with that exact `-ldflags=` served `__buildInfo` with the
+  subject. Not run: goreleaser itself (auto mode refused to run a
+  downloaded binary). Check either `goreleaser build --snapshot --clean
+  --single-target` with and without `DBC_STAMP` (then `rm -rf dist`), or
+  the next release: its run log prints the stamp, and the released
+  binary's badge card names "Release vX.Y.Z [skip ci]".
 - **N-223** · raised `2026-1022-1450-auto-tab-groups-per-connection` · value low
   Hand-check automatic tab groups per connection in a real terminal (and
   inside cats) and in a real browser. Open a second tab, then move tabs

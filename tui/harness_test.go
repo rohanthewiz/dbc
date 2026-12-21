@@ -57,27 +57,44 @@ func init() {
 
 func newTestModel(t testing.TB) *Model {
 	t.Helper()
-	// Tests may themselves be running inside a cats pane (the developer's
-	// terminal often is one). Without this, every test run would report
-	// "dbc" states to that live pane and dial the real host's socket.
-	for _, k := range []string{cats.EnvMarker, cats.EnvPaneID, cats.EnvControlSocket, cats.EnvHookSocket} {
-		t.Setenv(k, "")
-	}
-	return newTestModelInHost(t)
-}
-
-// newTestModelInHost is newTestModel without clearing the cats environment,
-// for tests that point it at a fake host first.
-func newTestModelInHost(t testing.TB) *Model {
-	t.Helper()
 	return newTestModelCfg(t, nil)
 }
 
-// newTestModelCfg is newTestModelInHost with a say in the config before
-// the model is built (tweak may be nil): the jobs tests point the
-// pipelines, jobs and runs directories at temp dirs, which the engine
-// reads when it is made.
+// newTestModelCfg is newTestModel with a say in the config before the
+// model is built (tweak may be nil): the jobs tests point the pipelines,
+// jobs and runs directories at temp dirs, which the engine reads when it
+// is made.
 func newTestModelCfg(t testing.TB, tweak func(*config.Config)) *Model {
+	t.Helper()
+	clearCatsEnv(t)
+	return buildTestModel(t, tweak)
+}
+
+// newTestModelInHost builds the model without clearing the cats
+// environment, for tests that point it at a fake host first.
+func newTestModelInHost(t testing.TB) *Model {
+	t.Helper()
+	return buildTestModel(t, nil)
+}
+
+// clearCatsEnv takes the test out of any cats pane it is running in (the
+// developer's terminal often is one). Every builder but newTestModelInHost
+// calls it. Left set, the variables make catsInit probe the live host,
+// report "dbc" states to that pane, and, once the probe answers Tier 1,
+// subscribe to its event stream. The stream's callbacks call m.send from
+// the stream's goroutine, which the harness's unlocked sent queue cannot
+// take (go test -race fails in drive). CI has no cats variables, so only a
+// local run ever saw this.
+func clearCatsEnv(t testing.TB) {
+	t.Helper()
+	for _, k := range []string{cats.EnvMarker, cats.EnvPaneID, cats.EnvControlSocket, cats.EnvHookSocket} {
+		t.Setenv(k, "")
+	}
+}
+
+// buildTestModel is the build itself, shared by the builders above; it
+// leaves the cats environment as it finds it.
+func buildTestModel(t testing.TB, tweak func(*config.Config)) *Model {
 	t.Helper()
 	// the SQLite demo's name, since TestScriptRunsFromThePicker runs a shipped
 	// script that queries that connection by name

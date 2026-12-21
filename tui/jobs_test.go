@@ -11,7 +11,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/rohanthewiz/dbc/cats"
 	"github.com/rohanthewiz/dbc/config"
 	"github.com/rohanthewiz/dbc/jobs"
 	"github.com/rohanthewiz/dbc/pipeline"
@@ -37,9 +36,6 @@ type jobQueue struct {
 // own (runs stay in memory: NoPersist), and its pump's messages queued.
 func newJobsModel(t *testing.T) (*Model, *jobQueue, string, string) {
 	t.Helper()
-	for _, k := range []string{cats.EnvMarker, cats.EnvPaneID, cats.EnvControlSocket, cats.EnvHookSocket} {
-		t.Setenv(k, "")
-	}
 	// the harness runs the 1s refresh's command (a sleep) in line, and
 	// drops its message: no need to wait the second
 	prevTick := jobTickEvery

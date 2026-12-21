@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rohanthewiz/dbc/cats"
 	"github.com/rohanthewiz/dbc/config"
 )
 
@@ -67,9 +66,6 @@ func TestFormatSelection(t *testing.T) {
 // case and only the layout changes; with "lower" an upper-case one is
 // lowered. A laid-out buffer in the kept case is "already formatted".
 func TestFormatKeywordCaseFromConfig(t *testing.T) {
-	for _, k := range []string{cats.EnvMarker, cats.EnvPaneID, cats.EnvControlSocket, cats.EnvHookSocket} {
-		t.Setenv(k, "")
-	}
 	cases := []struct{ setting, in, want string }{
 		{"keep", "select a,b From t where x=1", "select a, b\nFrom t\nwhere x = 1"},
 		{"lower", "SELECT a,b FROM t WHERE x=1", "select a, b\nfrom t\nwhere x = 1"},

@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1221,6 +1222,59 @@ func TestDerived(t *testing.T) {
 		if got := w.Derived(name); got != want {
 			t.Errorf("Derived(%q) = %v, want %v", name, got, want)
 		}
+	}
+}
+
+// PoolsLeft is the one rule both UIs close pools by when a tab leaves a
+// connection (N-098): a configured connection's pool goes as a derived
+// one's does, once no tab is on it — but a server's base pool only once no
+// tab is on any of its databases, since db.Manager.Disconnect takes the
+// derived pools with it. The derived one comes first, so a UI logs both.
+func TestPoolsLeft(t *testing.T) {
+	w := newTestWorkspace(t)
+	addConn(w, config.Connection{Name: "pg", Driver: "postgres", DSN: "postgres://u@h/app"})
+	const der = "pg/analytics"
+	on := func(names ...string) func(string) bool {
+		return func(n string) bool { return slices.Contains(names, n) }
+	}
+	for _, c := range []struct {
+		left  string
+		inUse []string // what the UI's count reports as in use
+		want  []string
+	}{
+		{"", nil, nil},
+		{"nope", nil, nil}, // removed meanwhile: Drop closed it
+		{demo, nil, []string{demo}},
+		{demo, []string{demo}, nil},
+		{"pg", nil, []string{"pg"}},
+		// a tab on pg/<db> counts as on pg: closing pg would close its pool
+		{"pg", []string{"pg"}, nil},
+		{der, nil, []string{der, "pg"}},
+		{der, []string{"pg"}, []string{der}},
+		{der, []string{der, "pg"}, nil},
+	} {
+		if got := w.PoolsLeft(c.left, on(c.inUse...)); !slices.Equal(got, c.want) {
+			t.Errorf("PoolsLeft(%q) with %v in use = %v, want %v", c.left, c.inUse, got, c.want)
+		}
+	}
+}
+
+// Holds is what a UI asks, once a switch's release has run, before closing
+// a pool PoolsLeft named: whether the workspace has come back onto it, or
+// onto one of its databases, or is dialing there.
+func TestHolds(t *testing.T) {
+	w := newTestWorkspace(t)
+	addConn(w, config.Connection{Name: "pg", Driver: "postgres", DSN: "postgres://u@h/app"})
+	if !w.Holds(demo) || w.Holds("pg") || w.Holds("") {
+		t.Fatalf("on %s: Holds(%s) = %v, Holds(pg) = %v, Holds(\"\") = %v",
+			demo, demo, w.Holds(demo), w.Holds("pg"), w.Holds(""))
+	}
+	// a dial started and not run: the workspace is dialing pg/analytics,
+	// which closing pg's pool would take from under it
+	w.Switch("pg/analytics")
+	if !w.Holds("pg") || !w.Holds("pg/analytics") || w.Holds("pg/other") {
+		t.Errorf("dialing pg/analytics: Holds(pg) = %v, Holds(pg/analytics) = %v, Holds(pg/other) = %v",
+			w.Holds("pg"), w.Holds("pg/analytics"), w.Holds("pg/other"))
 	}
 }
 

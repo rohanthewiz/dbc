@@ -1544,7 +1544,11 @@ finished (in the error color if it failed), and its result is drawn when you
 come back to it. `◆` marks a tab whose session may hold a transaction, `SET`
 values or temp tables. In the connections list, `●` is the tab's connection
 and `○` one another tab is on; a connection a tab is on cannot be removed or
-re-pointed until that tab moves off it.
+re-pointed until that tab moves off it. Those two marks are the connections
+the tabs hold open: switching a tab away from a connection no other tab is
+on, closing the tab, or disconnecting closes its connection to the server
+(an in-memory SQLite database excepted, since its data lives there), and
+switching back dials afresh.
 
 #### Tab groups
 
@@ -1928,7 +1932,8 @@ an older `dbc web` kept in `web.bytdb` are moved to `connections.toml` the
 first time it starts. Connections added this way show a muted `✎` before their
 driver (the tab's connection is marked by the bar on its left; a dimmer bar
 marks one another query tab, here or in another browser window, is on — hover
-it to see which), and any
+it to see which; those are the connections the tabs hold open on their
+servers), and any
 connection with TLS on says `· tls` beside its driver. To change one,
 right-click it and pick *Edit…*: the same form, filled in. In fields, every
 part of the saved DSN comes back except the password (a `${VAR}` password
@@ -1943,7 +1948,11 @@ on it. To remove one, pick *Remove…*. *Disconnect*, on the row the tab is
 on, takes the tab off the connection and keeps the connection in the list.
 If the session may hold a transaction, it asks first, because disconnecting
 rolls it back. The connection to the server closes when no other tab is
-on it. A connection a tab is still on can't
+on it, and so does switching the tab to another connection, or closing the
+tab: one no tab is on holds nothing on the server, and switching back to it
+dials afresh (the log says "closed the connection to …"). Another of a
+server's databases (`pg/analytics`) keeps the server's own connection open
+until no tab is on any of its databases. A connection a tab is still on can't
 be removed, renamed or given a new DSN until you switch that tab away;
 whether the assistant may see its rows can be changed at any time. The
 file's connections are changed in the file. The TUI has the same form —

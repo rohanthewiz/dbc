@@ -278,7 +278,13 @@ func (h *hub) tabsOfLocked(w *window) []*tab {
 // transaction it held rolled back — and its id forgotten. The window and
 // its other query tabs are untouched. Releasing waits for a statement to
 // return from its cancel, so it runs on its own goroutine.
-func (h *hub) close(id string) (*tab, error) {
+//
+// then, when non-nil, runs on that goroutine once the session is closed,
+// with the connection the tab was on (or dialing; "" for none): the
+// caller's chance to close a pool no other tab is on (Server.closeUnused).
+// It is read before the stop, which cancels a dial and so forgets its
+// target; the tab is already out of h.tabs, so tabsOn does not count it.
+func (h *hub) close(id string, then func(t *tab, left string)) (*tab, error) {
 	h.mu.Lock()
 	t, ok := h.tabs[id]
 	delete(h.tabs, id)
@@ -286,8 +292,14 @@ func (h *hub) close(id string) (*tab, error) {
 	if !ok {
 		return nil, notFound("no workspace %q — it was closed or dbc web restarted", id)
 	}
+	left := t.on()
 	t.ws.Stop()
-	goSafe(nil, "closing a tab", t.ws.Close)
+	goSafe(nil, "closing a tab", func() {
+		t.ws.Close()
+		if then != nil {
+			then(t, left)
+		}
+	})
 	return t, nil
 }
 
@@ -885,22 +897,40 @@ func sidebar(cfg *config.Config, ws *workspace.Workspace) sideState {
 	return st
 }
 
-// closeLeft closes the pool of the derived connection ("<conn>/<database>")
-// a switch moved t away from, once no query tab in any window is on it, so
-// browsing a server's databases does not leave a pool open per database
-// visited (see workspace.Derived). It runs after the switch's Release, so
-// t's own session there is already closed and t is not counted.
+// closeLeft closes the pools a switch moved t away from, once no query tab
+// in any window is on them (workspace.PoolsLeft): a derived
+// "<conn>/<database>", so browsing a server's databases does not leave a
+// pool open per database visited, and — N-098 — a configured connection
+// too, so its idle connection does not linger on the server for up to
+// conn_idle_timeout with nothing on screen saying so. Then the tab's own
+// connection and the other tabs' (the in-use mark, inuse.go) are all that
+// is open. It runs after the switch's Release, so t's own session there is
+// already closed, and t, now elsewhere, is not counted.
 //
 // A tab still on it, or connecting to it, keeps it open; the next tab to
-// leave it closes it. A configured connection's pool is never closed here:
-// that is Disconnect's to do.
+// leave it closes it. Each pool that was open says so in t's log, so a
+// fresh dial on the way back is not a surprise.
 func (s *Server) closeLeft(t *tab, left string) {
-	if left == "" || !t.ws.Derived(left) || s.hub.tabsOn(left) > 0 {
-		return
+	for _, name := range s.closeUnused(t.ws, left) {
+		t.send("log", logLine{Level: "muted", Text: fmt.Sprintf("closed the connection to %s: no tab is on it", name)})
 	}
-	if s.mgr.Disconnect(left) {
-		t.send("log", logLine{Level: "muted", Text: fmt.Sprintf("closed the connection to %s: no tab is on it", left)})
+}
+
+// closeUnused closes the pools a tab that left connection left no longer
+// shares with any query tab (workspace.PoolsLeft, counted by tabsOn) and
+// returns the ones that were open. Call it once the tab's session there is
+// closed, and off a request: tabsOn takes every workspace's lock.
+//
+// It is the one rule for every way a tab leaves a connection — a switch
+// (closeLeft), a Disconnect, a closed tab — so the three cannot drift.
+func (s *Server) closeUnused(ws *workspace.Workspace, left string) []string {
+	var closed []string
+	for _, name := range ws.PoolsLeft(left, func(n string) bool { return s.hub.tabsOn(n) > 0 }) {
+		if s.mgr.Disconnect(name) {
+			closed = append(closed, name)
+		}
 	}
+	return closed
 }
 
 // countsEvent brings the row counts, seconds after the "conn" that drew the

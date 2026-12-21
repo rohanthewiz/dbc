@@ -586,6 +586,17 @@ func (m *Manager) Disconnect(name string) bool {
 	return open
 }
 
+// IsOpen reports whether name has a pool open, without opening one. A UI
+// closes a pool when the last tab leaves it (workspace.PoolsLeft); this is
+// how a test, or a status line, can tell that it did without closing it
+// itself the way Disconnect's answer would.
+func (m *Manager) IsOpen(name string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	_, ok := m.conns[name]
+	return ok
+}
+
 // droppedWith is name and every open pool derived from it: the keys with
 // name + "/" in front that are not configured connections of their own (a
 // connection really named "a/b" is not a's). It reads the pools by key

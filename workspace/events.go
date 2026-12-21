@@ -120,9 +120,9 @@ type Connected struct {
 	// started it, so a UI leaves it as it is rather than saying "ready".
 	Relisted bool
 	// Left is the connection Changed moved away from, "" when there was
-	// none (the first connect, or one after a Disconnect). A UI that knows
-	// no other workspace is on it may close its pool once Release has run
-	// — see Workspace.Derived for the one kind worth closing.
+	// none (the first connect, or one after a Disconnect). A UI closes the
+	// pools Workspace.PoolsLeft names for it once Release has run, so a
+	// connection no tab is on holds nothing on the server.
 	Left string
 	// Stale reports a connect superseded by a newer one: nothing landed,
 	// and a UI draws nothing.

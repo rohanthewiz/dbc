@@ -15,6 +15,10 @@ import (
 // open for the other; the last to leave closes it, and says so. The close
 // is the only thing that logs "closed the connection", and only when a pool
 // was open, so the second tab's line also proves the first left it alone.
+//
+// N-098: with no tab left on any of the server's databases, the configured
+// connection's own pool (open since the setup's CREATE DATABASE) goes too,
+// named in a line of its own after the derived one's.
 func TestLiveDerivedPoolClosedWhenLeft(t *testing.T) {
 	dsn := os.Getenv("DBC_LIVE_PG_DSN")
 	if dsn == "" {
@@ -63,7 +67,11 @@ func TestLiveDerivedPoolClosedWhenLeft(t *testing.T) {
 	connect(a, sa, "demo-sqlite") // b is still on it: kept
 	connect(b, sb, "demo-sqlite") // the last tab off it: closed
 	sb.awaitLog(t, "closed the connection to "+derived+": no tab is on it")
+	sb.awaitLog(t, "closed the connection to live: no tab is on it")
 	if mgr.Disconnect(derived) {
 		t.Errorf("%s's pool was still open", derived)
+	}
+	if mgr.IsOpen("live") {
+		t.Error("live's pool was still open")
 	}
 }

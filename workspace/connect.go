@@ -1059,17 +1059,99 @@ func (w *Workspace) Disconnect() (left string, st Start, err error) {
 // its base's databases ("<conn>/<database>", config.DatabaseSep) rather
 // than a configured one.
 //
-// It is what a UI asks of Connected.Left before closing the pool a switch
-// left. A derived pool is the one worth closing: browsing a server's
-// databases opens one per database picked, and without a close each stays
-// open (its *sql.DB until dbc exits, its idle connections until
-// conn_idle_timeout), so the count grows with the browsing rather than with
-// the configured connections. A configured connection's pool is kept, as
-// it always was: there is one per row of the Connections list, and
-// switching back to it should not dial again.
+// A derived pool is closed when the last tab leaves it (PoolsLeft): browsing
+// a server's databases opens one per database picked, and without a close
+// each stays open (its *sql.DB until dbc exits, its idle connections until
+// conn_idle_timeout), so the count would grow with the browsing rather than
+// with the configured connections.
 func (w *Workspace) Derived(name string) bool {
 	cc, ok := w.cfg.ConnByName(name)
 	return ok && cc.Base != ""
+}
+
+// PoolsLeft is which pools to close now that a tab has left connection
+// left — switched away from it, disconnected from it, or closed while on
+// it — in the order to close them. inUse reports whether any tab (this one
+// included, wherever it is now) is on or dialing a connection or one of its
+// other databases, as the UIs count them (dbc web's hub.tabsOn, the TUI's
+// tabOn).
+//
+//   - left itself, when it is another database of a configured connection
+//     ("<conn>/<db>", Derived) and no tab is on it;
+//   - then the configured connection it belongs to (left, or left's base),
+//     when no tab is on it or on any of its other databases.
+//
+// So a pool is open only while some tab is on it: what a UI marks as
+// focused (or, in dbc web, as another tab's) is what holds a connection on
+// the server (N-098). Kept, an idle connection would linger there for up to
+// conn_idle_timeout with nothing on screen saying so. The cost is a fresh
+// dial when the user switches back.
+//
+// WHY THE BASE WAITS FOR ITS WHOLE FAMILY: db.Manager.Disconnect of a
+// configured connection closes the pools derived from it as well, so it
+// must not run while any tab is on one of them — moving from pg to
+// pg/analytics keeps pg's pool until the tab leaves the server altogether.
+// And the derived name goes first, under its own name, so a UI that says
+// what it closed names both.
+//
+//	left = pg/analytics            left = pg
+//	   │ a tab on pg/analytics?       │
+//	   ├─ yes ─► keep all             │
+//	   └─ no ──► close pg/analytics   │
+//	             │                    │
+//	             └──── a tab on pg or any pg/<db>? ─┬─ yes ─► keep pg
+//	                                                └─ no ──► close pg (and every pg/<db>)
+//
+// An in-memory SQLite pool is listed like any other; db.Manager.Disconnect
+// is what keeps it open, since its contents live there. A name the config
+// no longer knows (removed meanwhile) gives none: removing a connection
+// drops its pools itself (db.Manager.Drop).
+func (w *Workspace) PoolsLeft(left string, inUse func(name string) bool) []string {
+	if left == "" {
+		return nil
+	}
+	cc, ok := w.cfg.ConnByName(left)
+	if !ok {
+		return nil
+	}
+	var out []string
+	base := left
+	if cc.Base != "" {
+		// a tab on left is on base's family too, so neither may close
+		if inUse(left) {
+			return nil
+		}
+		out, base = append(out, left), cc.Base
+	}
+	if !inUse(base) {
+		out = append(out, base)
+	}
+	return out
+}
+
+// Holds reports whether w is on, or dialing, connection name or one of its
+// other databases ("<name>/<db>") — what closing name's pool would take
+// from under it, since db.Manager.Disconnect closes the derived pools with
+// their base. A UI asks it once a close's release has run, off the UI
+// goroutine: the user may have switched back meanwhile.
+//
+// Active counts only once a connect has landed (Connected): a workspace
+// that never connected names the config's default without holding it.
+func (w *Workspace) Holds(name string) bool {
+	if name == "" {
+		return false
+	}
+	in := func(c string) bool {
+		if c == name {
+			return true
+		}
+		cc, ok := w.cfg.ConnByName(c)
+		return ok && cc.Base == name
+	}
+	if c, dialing := w.Connecting(); dialing && in(c) {
+		return true
+	}
+	return w.Connected() && in(w.Active())
 }
 
 // releaseJob closes the session pinned to any connection other than keep, so

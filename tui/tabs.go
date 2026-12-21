@@ -523,15 +523,18 @@ func (m *Model) closeTab(i int, confirmed bool) tea.Cmd {
 	arrived := m.arrive()
 
 	// the workspace is let go off the UI goroutine: Close waits for a
-	// statement still running to return from its cancel. A derived
-	// <conn>/<database> pool no other tab is on is closed with it, as a
-	// switch away from one does (releaseThenClose).
-	closeDerived := left != "" && ws.Derived(left) && !m.tabOn(left)
-	mgr := m.mgr
+	// statement still running to return from its cancel. The pools of the
+	// connection it was on that no other tab is on are closed with it, as
+	// a switch away from one does (releaseThenClose, workspace.PoolsLeft):
+	// a derived <conn>/<database>, and — N-098 — a configured connection.
+	// Counted now, with the tab already out of m.tabs. Not closePools: the
+	// closed workspace still names left as its active connection, and so
+	// would hold every pool it was asked about.
+	pools, mgr := ws.PoolsLeft(left, m.tabOn), m.mgr
 	return tea.Batch(arrived, func() tea.Msg {
 		ws.Close()
-		if closeDerived {
-			mgr.Disconnect(left)
+		for _, name := range pools {
+			mgr.Disconnect(name)
 		}
 		return nil
 	})

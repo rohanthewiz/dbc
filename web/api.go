@@ -319,8 +319,14 @@ func (s *Server) handleOpen(ctx rweb.Context) error {
 // handleClose closes a query tab: its run stopped and its session released
 // — an open transaction rolled back, as switching connections does. The
 // page asks first when the tab's session may hold state.
+//
+// Then, as a switch away does, the pool of the connection the tab was on
+// is closed when no other query tab is on it (closeUnused). The tab has no
+// log left to say so in, and nothing on screen marked it but this tab.
 func (s *Server) handleClose(ctx rweb.Context) error {
-	t, err := s.hub.close(ctx.Request().PathParam("id"))
+	t, err := s.hub.close(ctx.Request().PathParam("id"), func(t *tab, left string) {
+		s.closeUnused(t.ws, left)
+	})
 	if err != nil {
 		return fail(ctx, err)
 	}
@@ -486,10 +492,13 @@ func (s *Server) handleRefresh(ctx rweb.Context) error {
 // otherwise lose its connection, and any transaction on it, to this tab's
 // gesture. The log says which happened, so "disconnected" is never taken to
 // mean the server has no connection open when another tab still holds one.
+// Leaving another of a server's databases ("pg/analytics") closes the
+// configured connection's pool too when no tab is on that server at all
+// (closeUnused), as a switch away does.
 //
 //	POST /disconnect ─► ws.Disconnect ─► "conn" {active: ""}
 //	                       └─ go: session closed ─► tabsOn(left) == 0 ?
-//	                                                 ├─ yes ─► mgr.Disconnect
+//	                                                 ├─ yes ─► closeUnused
 //	                                                 └─ no ──► pool kept, said so
 func (s *Server) handleDisconnect(ctx rweb.Context) error {
 	t, err := s.hub.get(ctx.Request().PathParam("id"))
@@ -515,7 +524,7 @@ func (s *Server) handleDisconnect(ctx rweb.Context) error {
 			t.send("log", logLine{Level: "muted", Text: fmt.Sprintf(
 				"%s still on %s: its connection stays open for %s", tabsAre(n), left, itThem(n))})
 		} else {
-			s.mgr.Disconnect(left)
+			s.closeUnused(t.ws, left)
 		}
 	})
 	return ok(ctx, map[string]any{"disconnected": left})

@@ -518,25 +518,32 @@ func (m *Model) disconnectNow() tea.Cmd {
 	m.refreshConns()
 	m.refreshTables()
 	m.catsAfterTransition()
-	mgr, release, shared := m.mgr, st.Job, m.tabOn(left)
+	// which pools go is workspace.PoolsLeft's rule, read here, on the UI
+	// goroutine, since the tabs are the Model's: left's own when no other
+	// tab is on it, and — leaving another of a server's databases — the
+	// configured connection's too when no tab is on that server at all
+	mgr, ws, release := m.mgr, m.ws, st.Job
+	pools := ws.PoolsLeft(left, m.tabOn)
 	return m.tag(func() tea.Msg {
 		var out tea.Msg
 		if ev := release(); ev != nil {
 			out = ev
 		}
-		if !shared {
-			mgr.Disconnect(left)
-		}
+		closePools(mgr, ws, pools)
 		return out
 	})
 }
 
-// releaseThenClose is a switch's Release job, followed — when the switch
-// left a derived connection ("<conn>/<database>") — by closing that pool,
-// so browsing a server's databases does not leave one open per database
-// visited (see workspace.Derived). The close is skipped when the sidebar is
-// back on that connection, or dialing it, by the time the release is done,
-// and when another query tab is on it (tabs.go).
+// releaseThenClose is a switch's Release job, followed by closing the pools
+// the switch left that no query tab is on (workspace.PoolsLeft): a derived
+// connection's ("<conn>/<database>"), so browsing a server's databases
+// does not leave one open per database visited, and — N-098 — a configured
+// connection's, so its idle connection does not linger on the server for
+// up to conn_idle_timeout with nothing on screen saying so. Then the
+// Connections list's ● (this tab) and ○ (other tabs) mark everything open.
+// The close is skipped when the sidebar is back on that connection, or
+// dialing it, by the time the release is done, and when another query tab
+// is on it (tabs.go).
 func (m *Model) releaseThenClose(ev *workspace.Connected) tea.Cmd {
 	return m.releaseThenCloseOn(m.ws, ev)
 }
@@ -547,10 +554,11 @@ func (m *Model) releaseThenClose(ev *workspace.Connected) tea.Cmd {
 // the tabs are the Model's — and the workspace's own state when the
 // release is done.
 func (m *Model) releaseThenCloseOn(ws *workspace.Workspace, ev *workspace.Connected) tea.Cmd {
-	if ev.Left == "" || !ws.Derived(ev.Left) || m.tabOn(ev.Left) {
+	pools := ws.PoolsLeft(ev.Left, m.tabOn)
+	if len(pools) == 0 {
 		return job(ev.Release)
 	}
-	mgr, left, release := m.mgr, ev.Left, ev.Release
+	mgr, release := m.mgr, ev.Release
 	return func() tea.Msg {
 		var out tea.Msg
 		if release != nil {
@@ -558,10 +566,21 @@ func (m *Model) releaseThenCloseOn(ws *workspace.Workspace, ev *workspace.Connec
 				out = e
 			}
 		}
-		connecting, dialing := ws.Connecting()
-		if ws.Active() != left && (!dialing || connecting != left) {
-			mgr.Disconnect(left)
-		}
+		closePools(mgr, ws, pools)
 		return out
+	}
+}
+
+// closePools closes each of pools (workspace.PoolsLeft's, in its order)
+// that ws does not hold by now: between the count on the UI goroutine and
+// this, off it, the user may have switched back, or started dialing back.
+// Another tab moving onto one meanwhile is not seen: the same window the
+// derived close has always had, and the reason tabOn counts a tab that is
+// still dialing.
+func closePools(mgr *db.Manager, ws *workspace.Workspace, pools []string) {
+	for _, name := range pools {
+		if !ws.Holds(name) {
+			mgr.Disconnect(name)
+		}
 	}
 }

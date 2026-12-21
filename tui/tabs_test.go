@@ -413,3 +413,47 @@ func TestNewQueryConsoleFromConnMenu(t *testing.T) {
 		t.Errorf("with %d tabs the row's why is %q", maxTabs, why)
 	}
 }
+
+// N-098: a configured connection's pool is closed once the last query tab
+// leaves it — by a switch, a Disconnect or closing the tab — as a derived
+// <conn>/<db> one's always was. Then the Connections list's ● and ○ are
+// every connection the tabs hold open. a and b are SQLite files: an
+// in-memory database, like demo-sqlite, is kept open whatever is asked,
+// its contents living in the pool, so it could not show a close.
+func TestPoolClosedWhenTheLastTabLeaves(t *testing.T) {
+	m, _ := consoleModel(t)
+	drive(t, m, nil, m.setActive("a"))
+	key(t, m, "alt+t") // a second tab, on a too
+	if m.ws.Active() != "a" || !m.mgr.IsOpen("a") {
+		t.Fatalf("tab 2 on %q, a open %v", m.ws.Active(), m.mgr.IsOpen("a"))
+	}
+
+	drive(t, m, nil, m.setActive("b")) // tab 2 leaves; tab 1 is still on a
+	if !m.mgr.IsOpen("a") {
+		t.Fatal("a's pool closed while tab 1 is on it")
+	}
+	key(t, m, "alt+1")
+	drive(t, m, nil, m.setActive("b")) // the last tab off a
+	if m.mgr.IsOpen("a") {
+		t.Fatal("a's pool still open after the last tab switched away")
+	}
+
+	drive(t, m, nil, m.setActive("a")) // back: a fresh dial
+	if m.ws.Active() != "a" || !m.mgr.IsOpen("a") {
+		t.Fatalf("back on %q, a open %v", m.ws.Active(), m.mgr.IsOpen("a"))
+	}
+	drive(t, m, nil, m.disconnectNow())
+	if m.mgr.IsOpen("a") {
+		t.Fatal("a's pool still open after a Disconnect")
+	}
+
+	// tab 2 is the only tab on b now: closing it closes b
+	key(t, m, "alt+2")
+	if !m.mgr.IsOpen("b") {
+		t.Fatal("b not open with tab 2 on it")
+	}
+	key(t, m, "alt+w")
+	if len(m.tabs) != 1 || m.mgr.IsOpen("b") {
+		t.Fatalf("after closing tab 2: %d tabs, b open %v", len(m.tabs), m.mgr.IsOpen("b"))
+	}
+}

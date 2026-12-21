@@ -34,7 +34,7 @@ ten session docs in `ai_docs/claude_sessions/`
   reason). Moving among Open, Validate and Roadmap is fine.
 - Open, Validate and Roadmap stay in ID order. Never renumber, never delete.
 
-**Next ID:** N-342
+**Next ID:** N-343
 
 ## Open
 
@@ -70,6 +70,17 @@ ten session docs in `ai_docs/claude_sessions/`
   lint and the README paragraph. Value is now low, since it waits on upstream.
   Updated 2026-10-27 (`/next-list`): #1736 is still open (last activity
   2026-10-11), and dbc is still on yaegi v0.16.1.
+
+- **N-342** · raised `2026-1220-2353-n098-close-left-configured-pools` · value low
+  `go test -race ./tui` fails locally in `TestBigSortThroughUpdate` and
+  `TestHintsFollowFocus`. The cats subscription's callback
+  (`tui/cats.go` `catsSubscribe` → `m.send`, i.e. the harness's `sent`
+  append, `harness_test.go:118`) runs on the stream's goroutine, and
+  `drive` reads the same `sent` (`harness_test.go:161`). It fails on
+  HEAD before N-098 too. CI's `go test -race ./...` passes, so the
+  subscription must start only where a cats host is reachable, even with
+  the `CATS_*` variables cleared (`newTestModel`). The harness should keep
+  the model from subscribing, or lock `sent`.
 
 ## Validate
 
@@ -532,16 +543,6 @@ call.
   and its flexbox clamp (`.pinsp` `flex-shrink` against `.pcanvas`'s
   `min-width`).
 
-- **N-098** · raised `2026-1002-1239-web-conn-marks` · value medium
-  Close a configured connection's pool when a tab switches away from it and
-  no other tab is on it, as is already done for a derived `<conn>/<database>`
-  (`web/hub.go` closeLeft, the TUI's releaseThenClose). Today a switch keeps
-  the pool, and its idle connection lingers on the server for up to
-  `conn_idle_timeout` (1h) with nothing in either UI showing it. Then
-  "focused" means "connected", and the web's in-use mark covers the rest.
-  The cost is a fresh dial on switching back. Deferred by the user ("for now"
-  the in-use mark alone).
-
 - **N-107** · raised `2026-1005-1132-assistant-code-highlighting` · value low
   Highlight TypeScript blocks in the assistant's answers. `ts`/`tsx` would
   map onto the JS spec in `codehl` and `hl.js` plus a TS keyword list
@@ -739,6 +740,20 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-098** · raised `2026-1002-1239-web-conn-marks` · value medium
+  Close a configured connection's pool when a tab switches away from it and
+  no other tab is on it, as is already done for a derived `<conn>/<database>`
+  (`web/hub.go` closeLeft, the TUI's releaseThenClose). Today a switch keeps
+  the pool, and its idle connection lingers on the server for up to
+  `conn_idle_timeout` (1h) with nothing in either UI showing it. Then
+  "focused" means "connected", and the web's in-use mark covers the rest.
+  The cost is a fresh dial on switching back. Deferred by the user ("for now"
+  the in-use mark alone).
+  closed 2026-12-20, `2026-1220-2353-n098-close-left-configured-pools`, commit `4479a4e`. One rule for both UIs, `workspace.PoolsLeft(left, inUse)`. When a tab leaves `left`, it closes `left` if it is a derived `<conn>/<db>` no tab is on. Then it closes the configured connection (`left`, or its base) once no tab is on it or on any of its databases. `db.Manager.Disconnect` takes the derived pools with their base, so the base waits for the whole family: pg → pg/analytics keeps pg. The derived pool closes first, so each close gets its own log line.
+  - **Where.** Every way a tab leaves a connection. A switch: web `closeLeft`, TUI `releaseThenCloseOn`. A Disconnect: web `handleDisconnect` → `closeUnused`, TUI `disconnectNow`. A closed tab: web `hub.close` gained a `then` callback → `closeUnused`, where before it closed nothing, not even a derived pool; TUI `closeTab`. After the release, the TUI re-checks with the new `Workspace.Holds` (back on it, dialing it, or on one of its databases).
+  - **What shows.** dbc web logs "closed the connection to X: no tab is on it" for each pool that was open. An in-memory SQLite pool stays open (`Manager.Disconnect` keeps it). The README's TUI query-tabs and dbc web connection paragraphs say when a connection closes.
+  - **Tests.** `TestPoolsLeft` and `TestHolds` (workspace). `TestPoolClosedWhenTheLastTabLeaves` in web and tui covers switch, switch back, Disconnect and tab close over SQLite files, and both fail with configured pools kept. `TestLiveDerivedPoolClosedWhenLeft` now also awaits the base's line. The new read-only `db.Manager.IsOpen` lets tests check a pool without closing it. Live suites (web, tui, workspace, db) passed on a throwaway postgres:16, and the web e2e suite passed.
 
 - **N-335** · raised `2026-1118-0111-n284-n290-n295-web-small-events-columns-load-errors` · value low
   Drop a dbc web tab's result sets at the idle release? This is the part

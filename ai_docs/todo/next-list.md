@@ -71,17 +71,6 @@ ten session docs in `ai_docs/claude_sessions/`
   Updated 2026-10-27 (`/next-list`): #1736 is still open (last activity
   2026-10-11), and dbc is still on yaegi v0.16.1.
 
-- **N-342** · raised `2026-1220-2353-n098-close-left-configured-pools` · value low
-  `go test -race ./tui` fails locally in `TestBigSortThroughUpdate` and
-  `TestHintsFollowFocus`. The cats subscription's callback
-  (`tui/cats.go` `catsSubscribe` → `m.send`, i.e. the harness's `sent`
-  append, `harness_test.go:118`) runs on the stream's goroutine, and
-  `drive` reads the same `sent` (`harness_test.go:161`). It fails on
-  HEAD before N-098 too. CI's `go test -race ./...` passes, so the
-  subscription must start only where a cats host is reachable, even with
-  the `CATS_*` variables cleared (`newTestModel`). The harness should keep
-  the model from subscribing, or lock `sent`.
-
 ## Validate
 
 Items whose remaining work is purely testing: hand checks in a real terminal
@@ -740,6 +729,18 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-342** · raised `2026-1220-2353-n098-close-left-configured-pools` · value low
+  `go test -race ./tui` fails locally in `TestBigSortThroughUpdate` and
+  `TestHintsFollowFocus`. The cats subscription's callback
+  (`tui/cats.go` `catsSubscribe` → `m.send`, i.e. the harness's `sent`
+  append, `harness_test.go:118`) runs on the stream's goroutine, and
+  `drive` reads the same `sent` (`harness_test.go:161`). It fails on
+  HEAD before N-098 too. CI's `go test -race ./...` passes, so the
+  subscription must start only where a cats host is reachable, even with
+  the `CATS_*` variables cleared (`newTestModel`). The harness should keep
+  the model from subscribing, or lock `sent`.
+  closed 2026-12-21, `2026-1221-0013-n342-test-builders-clear-cats-env`, commit `447b179`. The variables were never cleared for these two tests: only `newTestModel` cleared them, and both tests call `newTestModelCfg` directly. The developer's terminal is a cats pane, so they probed the live host, got Tier 1 and subscribed. (`format_test.go` and `jobs_test.go` had cleared them by hand.) Now `newTestModel` and `newTestModelCfg` both call `clearCatsEnv`, and only `newTestModelInHost` (fake-host tests) keeps the environment. The build moved to `buildTestModel`, and the two hand-written clears were removed. `sent` stays unlocked: a lock would hide tests talking to a real host. `go test -race ./...` passes from a cats pane.
 
 - **N-098** · raised `2026-1002-1239-web-conn-marks` · value medium
   Close a configured connection's pool when a tab switches away from it and

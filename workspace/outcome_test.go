@@ -1,9 +1,13 @@
 package workspace
 
 import (
+	"net"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/rohanthewiz/dbc/config"
+	"github.com/rohanthewiz/dbc/errtext"
 )
 
 // A failed run leaves the result before it on screen, and says that it is
@@ -130,5 +134,52 @@ func TestFailedConnectStatus(t *testing.T) {
 	}
 	if w.Active() != demo {
 		t.Errorf("active = %q", w.Active())
+	}
+}
+
+// The log says an error in plain words: no call locations, unless
+// DBC_LOG_ERRORS asks for them, and a Postgres server that is down once
+// (N-348). The status bar's one line has the reason.
+func TestLoggedErrorsArePlain(t *testing.T) {
+	w := newTestWorkspace(t)
+	lastErr := func(notes []Note) string {
+		t.Helper()
+		for i := len(notes) - 1; i >= 0; i-- {
+			if notes[i].Level == Err {
+				return notes[i].Text
+			}
+		}
+		t.Fatalf("no error in %v", notes)
+		return ""
+	}
+	t.Setenv(errtext.LogErrorsEnv, "")
+	ev := run(t, w, "SELECT nope FROM cats")
+	if got, want := lastErr(ev.Notes), "SQL logic error: no such column: nope (1) [conn="+demo+"]"; got != want {
+		t.Errorf("log = %q, want %q", got, want)
+	}
+	t.Setenv(errtext.LogErrorsEnv, "1")
+	if ev = run(t, w, "SELECT nope FROM cats"); !strings.Contains(lastErr(ev.Notes), "location[") {
+		t.Errorf("with %s=1 the log = %q", errtext.LogErrorsEnv, lastErr(ev.Notes))
+	}
+	if strings.Contains(w.LastErr(), "location[") {
+		t.Errorf("the assistant is handed call locations: %q", w.LastErr())
+	}
+
+	// a port nothing listens on: one held and let go by this test
+	t.Setenv(errtext.LogErrorsEnv, "")
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	_ = ln.Close()
+	w.cfg.Connections = append(w.cfg.Connections, config.Connection{Name: "pgdown", Driver: "postgres", DSN: "postgres://u:s3cret@" + addr + "/x"})
+	cev := w.Connect("pgdown").Job().(*Connected)
+	got := lastErr(cev.Notes)
+	if strings.Count(got, addr) != 1 || !strings.Contains(got, "refused") || strings.ContainsAny(got, "\n\t") || strings.Contains(got, "s3cret") {
+		t.Errorf("the log of a dead server = %q, want its address once, on one line", got)
+	}
+	if !strings.Contains(cev.Status, "refused") {
+		t.Errorf("status = %q, want the reason in it", cev.Status)
 	}
 }

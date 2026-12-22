@@ -6,8 +6,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/rohanthewiz/serr"
 
+	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/explain"
 	"github.com/rohanthewiz/dbc/theme"
 	"github.com/rohanthewiz/dbc/workspace"
@@ -380,7 +380,7 @@ func (m *Model) planInBrowser() tea.Cmd {
 	}
 	path, err := p.WriteHTML(planDir())
 	if err != nil {
-		m.logf(logErr, "could not save the plan: %s", serr.StringFromErr(err))
+		m.logf(logErr, "could not save the plan: %s", errtext.ForLog(err))
 		return nil
 	}
 	openURL("file://" + path)
@@ -432,7 +432,7 @@ func (m *Model) planFile(ext string) tea.Cmd {
 			return nil
 		}
 	}
-	m.logf(logErr, "could not save the plan: %s", serr.StringFromErr(err))
+	m.logf(logErr, "could not save the plan: %s", errtext.ForLog(err))
 	return nil
 }
 

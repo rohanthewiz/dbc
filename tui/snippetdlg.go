@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/rohanthewiz/serr"
 
+	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/snippet"
 	"github.com/rohanthewiz/dbc/userdata"
 )
@@ -51,7 +51,7 @@ func (m *Model) openSnippetsAt(sel string) {
 	s, _, _ := m.editor.Selection()
 	sd.wraps = s != ""
 	if err := sd.load(m); err != nil {
-		m.logf(logErr, "snippets: %s", serr.StringFromErr(err))
+		m.logf(logErr, "snippets: %s", errtext.ForLog(err))
 		return
 	}
 	sd.build(sel)
@@ -245,12 +245,12 @@ func (sd *snippetsModal) confirmDelete(m *Model, x, y int) {
 		heading("delete snippet " + sn.Name + "?"),
 		{label: "✕ Delete " + sn.Name, act: func(m *Model) tea.Cmd {
 			if err := m.snips.Delete(sn.Name); err != nil {
-				m.logf(logErr, "snippets: %s", serr.StringFromErr(err))
+				m.logf(logErr, "snippets: %s", errtext.ForLog(err))
 				return nil
 			}
 			m.logf(logOk, "deleted snippet %s", sn.Name)
 			if err := sd.load(m); err != nil {
-				m.logf(logErr, "snippets: %s", serr.StringFromErr(err))
+				m.logf(logErr, "snippets: %s", errtext.ForLog(err))
 			}
 			sd.build("")
 			return nil
@@ -364,7 +364,7 @@ func (m *Model) openSnippetForm(name, suggest string) {
 	if name != "" {
 		sn, ok, err := m.snips.Get(name)
 		if err != nil || !ok {
-			m.logf(logErr, "snippets: %s", orDefault(serr.StringFromErr(err), "no snippet "+name+" — deleted elsewhere?"))
+			m.logf(logErr, "snippets: %s", orDefault(errtext.ForLog(err), "no snippet "+name+" — deleted elsewhere?"))
 			return
 		}
 		f.fields[sfName].SetText(sn.Name)
@@ -495,7 +495,7 @@ func (f *snippetForm) save(m *Model) (tea.Cmd, bool) {
 		case errors.Is(err, userdata.ErrNoSnippet):
 			f.errMsg = "snippet " + f.old + " is gone (deleted elsewhere) — Esc, then ^N to make it again"
 		default:
-			f.errMsg = serr.StringFromErr(err)
+			f.errMsg = errtext.ForLog(err)
 		}
 		return nil, false
 	}

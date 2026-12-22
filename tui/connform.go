@@ -13,6 +13,7 @@ import (
 	"github.com/rohanthewiz/dbc/config"
 	"github.com/rohanthewiz/dbc/connedit"
 	"github.com/rohanthewiz/dbc/db"
+	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/userdata"
 )
 
@@ -210,7 +211,7 @@ func (m *Model) openConnForm(name string) {
 		}
 		sc, found, err := m.saved.Get(name)
 		if err != nil {
-			m.logf(logErr, "could not read the saved connections: %s", serr.StringFromErr(err))
+			m.logf(logErr, "could not read the saved connections: %s", errtext.ForLog(err))
 			return
 		}
 		if !found {
@@ -833,7 +834,7 @@ func connErrText(err error) string {
 	if errors.As(err, &ce) {
 		return ce.Msg
 	}
-	return serr.StringFromErr(err)
+	return errtext.ForLog(err)
 }
 
 // save adds or edits the connection. A refusal stays in the form, for the
@@ -963,7 +964,7 @@ func (m *Model) connRenamed(from, to string) {
 	m.renameGroupConns(rename)
 	if err := userdata.MovePicks(m.picksFile, rename); err != nil {
 		m.logf(logWarn, "saved schema picks on %q were not moved to %q, and it will open on its default schema: %s",
-			from, to, serr.StringFromErr(err))
+			from, to, errtext.ForLog(err))
 	}
 }
 

@@ -12,6 +12,7 @@ import (
 	"github.com/rohanthewiz/serr"
 	"github.com/urfave/cli/v3"
 
+	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/tutorial"
 )
 
@@ -193,7 +194,7 @@ func requireWorkspace() {
 	err := tutorial.CheckWorkspace(flagTutDir)
 	if errors.Is(err, tutorial.ErrNotWorkspace) {
 		usage(fmt.Sprintf("%s is not a tutorial workspace (%v).\nMake one with `dbc tutorial init`, then cd into it or pass --dir.",
-			flagTutDir, serr.StringFromErr(err)))
+			flagTutDir, errtext.ForLog(err)))
 	}
 	if err != nil {
 		fail(err, "could not read the tutorial workspace")

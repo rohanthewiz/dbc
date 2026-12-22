@@ -4,9 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/rohanthewiz/serr"
-
 	"github.com/rohanthewiz/dbc/db"
+	"github.com/rohanthewiz/dbc/errtext"
 )
 
 // The sidebar's three sections — Tables, Views, Routines — each headed and
@@ -127,7 +126,7 @@ func (w *Workspace) ViewDDL(view db.TableRef) (Start, error) {
 			ev := &ViewDDL{Conn: name, View: view}
 			ev.DDL, ev.Err = mgr.ViewDDL(ctx, name, view)
 			if ev.Err != nil {
-				ev.Notes = append(ev.Notes, notef(Err, "no definition of %s: %s", qname, serr.StringFromErr(ev.Err)))
+				ev.Notes = append(ev.Notes, notef(Err, "no definition of %s: %s", qname, errtext.ForLog(ev.Err)))
 			}
 			return ev
 		},

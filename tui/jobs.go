@@ -13,6 +13,7 @@ import (
 	"github.com/rohanthewiz/serr"
 
 	"github.com/rohanthewiz/dbc/config"
+	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/export"
 	"github.com/rohanthewiz/dbc/jobs"
 	"github.com/rohanthewiz/dbc/pipeline"
@@ -147,7 +148,7 @@ func (m *Model) initJobs(noPersist bool) {
 	m.jobs = jobs.New(m.cfg, m.mgr, jobs.Options{Sink: m.jobPump.push, RunsDir: runsDir, RunsKeep: m.cfg.RunsKeep})
 	if runsDir != "" {
 		if n, err := m.jobs.Recover(); err != nil {
-			m.jobsNote = "could not settle old run records: " + serr.StringFromErr(err)
+			m.jobsNote = "could not settle old run records: " + errtext.ForLog(err)
 		} else if n > 0 {
 			m.jobsNote = fmt.Sprintf("%s left running by a process that is gone marked interrupted (⌥J lists the runs)",
 				plural(n, "run record"))
@@ -554,7 +555,7 @@ func (m *Model) started(head jobs.Run, err error) tea.Cmd {
 		if id := jobs.BusyRun(err); id != "" {
 			m.logf(logWarn, "%s — ⌥J lists the runs (run %s)", serr.UserMsgFromErr(err, err.Error()), id)
 		} else {
-			m.logf(logErr, "did not start: %s", serr.StringFromErr(err))
+			m.logf(logErr, "did not start: %s", errtext.ForLog(err))
 		}
 		return nil
 	}

@@ -4,9 +4,9 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/rohanthewiz/serr"
 
 	"github.com/rohanthewiz/dbc/clip"
+	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/export"
 	"github.com/rohanthewiz/dbc/model"
 )
@@ -176,7 +176,7 @@ const clipMax = 1 << 20
 // was unreachable.
 func (m *Model) clipDone(msg clipDoneMsg) tea.Cmd {
 	if msg.failed != nil {
-		m.logf(logErr, "copy failed: %s", serr.StringFromErr(msg.failed))
+		m.logf(logErr, "copy failed: %s", errtext.ForLog(msg.failed))
 		return nil
 	}
 	if msg.err == nil {
@@ -191,7 +191,7 @@ func (m *Model) clipDone(msg clipDoneMsg) tea.Cmd {
 		return nil
 	}
 	if len(msg.text) > clipMax {
-		m.logf(logErr, "copy failed: %s", serr.StringFromErr(msg.err))
+		m.logf(logErr, "copy failed: %s", errtext.ForLog(msg.err))
 		return nil
 	}
 	note := ""

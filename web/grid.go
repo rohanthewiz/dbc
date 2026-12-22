@@ -11,8 +11,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/rohanthewiz/rweb"
-	"github.com/rohanthewiz/serr"
 
+	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/export"
 	"github.com/rohanthewiz/dbc/model"
 	"github.com/rohanthewiz/dbc/sqlsplit"
@@ -445,7 +445,7 @@ func (s *Server) handleCopy(ctx rweb.Context) error {
 	}
 	f, err := export.ParseFormat(req.Format)
 	if err != nil {
-		return fail(ctx, badRequest("%s", serr.StringFromErr(err)))
+		return fail(ctx, badRequest("%s", errtext.ForLog(err)))
 	}
 	how := ""
 	if req.Transpose {
@@ -480,7 +480,7 @@ func (s *Server) handleExport(ctx rweb.Context) error {
 	q := ctx.Request()
 	f, err := export.ParseFormat(q.QueryParam("format"))
 	if err != nil {
-		return fail(ctx, badRequest("%s", serr.StringFromErr(err)))
+		return fail(ctx, badRequest("%s", errtext.ForLog(err)))
 	}
 	req := viewReq{
 		Seq: intParam(q.QueryParam("seq"), 0), Sort: intParam(q.QueryParam("sort"), -1),

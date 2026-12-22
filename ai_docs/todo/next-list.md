@@ -38,15 +38,6 @@ ten session docs in `ai_docs/claude_sessions/`
 
 ## Open
 
-- **N-348** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
-  Plain errors in the UI. An error in the log ends in Go internals
-  (`location[db/manager.go:1078], function[dbc/db.wrapRunErr]`), and at
-  80×24 those are the only lines left in view. Headless output was already
-  cleaned up (`errline.go`). Fix: move that wording into a shared package
-  and use it for the log in `workspace`; print Postgres's repeated dial
-  error once. `DBC_LOG_ERRORS=1` keeps the internals. Seen in both UIs.
-  (UI/UX plan U-3, phase 1)
-
 - **N-349** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   The web keys dialog reads top to bottom. F1's content is 7,722 px wide in
   an 858 px box, 115 rows, no filter: `max-height` on a multi-column box
@@ -981,6 +972,16 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-348** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  Plain errors in the UI. An error in the log ends in Go internals
+  (`location[db/manager.go:1078], function[dbc/db.wrapRunErr]`), and at
+  80×24 those are the only lines left in view. Headless output was already
+  cleaned up (`errline.go`). Fix: move that wording into a shared package
+  and use it for the log in `workspace`; print Postgres's repeated dial
+  error once. `DBC_LOG_ERRORS=1` keeps the internals. Seen in both UIs.
+  (UI/UX plan U-3, phase 1)
+  closed 2026-12-22, `2026-1222-1304-n347-n353-failures-and-runs-over-the-grid`: the headless wording moved to a package of its own, `errtext` (`Line`, `Cause`, `ForLog`); main's `errLine` only adds "dbc: ". Every log line in `workspace`, `tui` and `web` that printed serr's string now goes through `errtext.ForLog`, and the assistant is handed the plain line too. `errtext.Cause` puts a failed Postgres connect on one line with each address once, which also gives the status bar its reason (it showed the first line, "failed to connect to …: …", and stopped there). `DBC_LOG_ERRORS=1` brings the call locations back in the UIs' logs. Tests: `errtext/errtext_test.go` (pgx's own texts), `TestLoggedErrorsArePlain`, and the web e2e step "a run going or failed says so over the grid".
 
 - **N-353** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   Run and Stop tell the truth. Run stays enabled during a run, and the

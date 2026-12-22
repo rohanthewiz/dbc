@@ -13,6 +13,7 @@ import (
 	"github.com/rohanthewiz/serr"
 
 	"github.com/rohanthewiz/dbc/db"
+	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/explain"
 	"github.com/rohanthewiz/dbc/model"
 	"github.com/rohanthewiz/dbc/script"
@@ -86,7 +87,7 @@ func (w *Workspace) record(stmt string) (Note, bool) {
 		return Note{}, false
 	}
 	w.histWarned = true
-	return notef(Warn, "query history is not being saved: %s", serr.StringFromErr(err)), true
+	return notef(Warn, "query history is not being saved: %s", errtext.ForLog(err)), true
 }
 
 // dbKey is the database connection conn lands on, as a history entry
@@ -121,7 +122,7 @@ func (w *Workspace) ListTables() (Start, error) {
 	}
 	q, err := db.TablesQuery(cc.Driver)
 	if err != nil {
-		return Start{}, refuse(Invalid, Err, "%s", serr.StringFromErr(err))
+		return Start{}, refuse(Invalid, Err, "%s", errtext.ForLog(err))
 	}
 	return w.Run([]string{q}, "list tables")
 }
@@ -149,7 +150,7 @@ func (w *Workspace) ShowColumns(qname string) (Start, error) {
 	}
 	q, err := db.InfoColumnsQuery(cc.Driver, t)
 	if err != nil {
-		return Start{}, refuse(Invalid, Err, "%s", serr.StringFromErr(err))
+		return Start{}, refuse(Invalid, Err, "%s", errtext.ForLog(err))
 	}
 	return w.RunStmts([]string{q}, "columns "+qname)
 }
@@ -934,8 +935,8 @@ func (w *Workspace) failedLocked(set *resultSet, err error, tag string, elapsed 
 		}
 		return
 	}
-	set.lastErr = serr.StringFromErr(err)
-	*notes = append(*notes, Note{Err, set.lastErr})
+	set.lastErr = errtext.Line(err, "") // for the assistant, who has no use for call locations
+	*notes = append(*notes, Note{Err, errtext.ForLog(err)})
 	*status = fmt.Sprintf("error after %s: %s — ✦ ask the assistant why", took, statusErr(err))
 }
 
@@ -953,7 +954,7 @@ const statusErrMax = 160
 // CONTEXT and a SQLite one may quote the statement; clipped to
 // statusErrMax runes with an ellipsis.
 func statusErr(err error) string {
-	msg := strings.TrimSpace(err.Error())
+	msg := errtext.Cause(err)
 	if i := strings.IndexAny(msg, "\r\n"); i >= 0 {
 		msg = strings.TrimSpace(msg[:i]) + " …"
 	}

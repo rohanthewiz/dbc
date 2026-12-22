@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/rohanthewiz/serr"
 
+	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/snippet"
 	"github.com/rohanthewiz/dbc/sqlcomplete"
 	"github.com/rohanthewiz/dbc/userdata"
@@ -416,7 +416,7 @@ func (m *Model) expandWord() (tea.Cmd, bool) {
 	if err != nil {
 		// Tab still does what it did before snippets: the error is said,
 		// not allowed to take the key
-		m.logf(logWarn, "snippets: %s", serr.StringFromErr(err))
+		m.logf(logWarn, "snippets: %s", errtext.ForLog(err))
 		return nil, false
 	}
 	if !found {
@@ -452,7 +452,7 @@ func (m *Model) pickSnippet(name string, from, to int) {
 	sn, found, err := m.snips.GetFor(name, editorLang)
 	switch {
 	case err != nil:
-		m.logf(logWarn, "snippets: %s", serr.StringFromErr(err))
+		m.logf(logWarn, "snippets: %s", errtext.ForLog(err))
 	case !found:
 		m.logf(logWarn, "snippet %s: no longer there — deleted in another window?", name)
 	default:

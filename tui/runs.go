@@ -8,8 +8,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/rohanthewiz/serr"
 
+	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/jobs"
 	"github.com/rohanthewiz/dbc/pipeline"
 	"github.com/rohanthewiz/dbc/userdata"
@@ -91,7 +91,7 @@ func (rm *runsModal) reload(m *Model) {
 	rm.stamp = userdata.RunsStamp(m.runsDir)
 	heads, err := m.jobs.History(userdata.RunFilter{Kind: rm.kind, Name: rm.name, Limit: runsListMax})
 	if err != nil {
-		rm.note = "could not read the run records: " + serr.StringFromErr(err)
+		rm.note = "could not read the run records: " + errtext.ForLog(err)
 	}
 	rm.heads = heads
 	rm.build(m)
@@ -364,7 +364,7 @@ func (m *Model) stopRun(id, status string) string {
 		m.log(logWarn, msg)
 		return msg
 	case err != nil:
-		msg := "could not stop run " + id + ": " + serr.StringFromErr(err)
+		msg := "could not stop run " + id + ": " + errtext.ForLog(err)
 		m.log(logErr, msg)
 		return msg
 	}

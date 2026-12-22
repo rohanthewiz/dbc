@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/rohanthewiz/rweb"
-	"github.com/rohanthewiz/serr"
 
+	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/sqlcomplete"
 	"github.com/rohanthewiz/dbc/workspace"
 )
@@ -167,7 +167,7 @@ func (s *Server) handleComplete(ctx rweb.Context) error {
 	}
 	note := ""
 	if lerr := t.ws.CompletionErr(); lerr != nil {
-		note = "completion is without the schema: " + serr.StringFromErr(lerr)
+		note = "completion is without the schema: " + errtext.ForLog(lerr)
 	}
 	// a query tab's list has the user's snippets too (N-228), by the
 	// TUI's rule; a pipeline field (handleConnComplete) is not where a
@@ -251,7 +251,7 @@ func (s *Server) handleConnComplete(ctx rweb.Context) error {
 	}
 	note := ""
 	if err != nil {
-		note = "completion on " + req.Conn + " is without the schema: " + serr.StringFromErr(err)
+		note = "completion on " + req.Conn + " is without the schema: " + errtext.ForLog(err)
 	}
 	return ok(ctx, completeAnswer(req.Buffer, res, note))
 }
@@ -266,7 +266,7 @@ func (s *Server) handleConnTables(ctx rweb.Context) error {
 	tables, err := s.connCompl.Tables(context.Background(), conn)
 	out := map[string]any{"tables": tables}
 	if err != nil {
-		out["error"] = serr.StringFromErr(err)
+		out["error"] = errtext.ForLog(err)
 	}
 	return ok(ctx, out)
 }

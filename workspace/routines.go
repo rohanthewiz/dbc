@@ -3,9 +3,8 @@ package workspace
 import (
 	"context"
 
-	"github.com/rohanthewiz/serr"
-
 	"github.com/rohanthewiz/dbc/db"
+	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/model"
 )
 
@@ -139,7 +138,7 @@ func (w *Workspace) routinesJobLocked(name string, gen int) Job {
 		}
 		w.routineCancel = nil
 		if err != nil {
-			ev.Notes = append(ev.Notes, notef(Warn, "routines list unavailable: %s", serr.StringFromErr(err)))
+			ev.Notes = append(ev.Notes, notef(Warn, "routines list unavailable: %s", errtext.ForLog(err)))
 		}
 		if routines == nil {
 			routines = []model.Routine{} // read: "none", not "not yet" (see above)
@@ -178,7 +177,7 @@ func (w *Workspace) RoutineDDL(r model.Routine) (Start, error) {
 			ev := &RoutineDDL{Conn: name, Routine: r}
 			ev.DDL, ev.Err = mgr.RoutineDDL(ctx, name, r)
 			if ev.Err != nil {
-				ev.Notes = append(ev.Notes, notef(Err, "no definition of %s: %s", r.QName(), serr.StringFromErr(ev.Err)))
+				ev.Notes = append(ev.Notes, notef(Err, "no definition of %s: %s", r.QName(), errtext.ForLog(ev.Err)))
 			}
 			return ev
 		},

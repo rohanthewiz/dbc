@@ -9,9 +9,9 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/rohanthewiz/serr"
 
 	"github.com/rohanthewiz/dbc/db"
+	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/userdata"
 )
 
@@ -134,7 +134,7 @@ func (m *Model) saveConsole() error {
 // happened.
 func (m *Model) openInEditor(d userdata.ConsoleDB, name string) bool {
 	if err := m.saveConsole(); err != nil {
-		m.logf(logWarn, "kept the editor's SQL: could not save its console: %s", serr.StringFromErr(err))
+		m.logf(logWarn, "kept the editor's SQL: could not save its console: %s", errtext.ForLog(err))
 		return false
 	}
 	// park the console being left with its caret, scroll and undo, so a
@@ -228,7 +228,7 @@ func (m *Model) newConsole() tea.Cmd {
 	// the current console is saved before the listing, so an empty one
 	// that is about to get its file counts as taken
 	if err := m.saveConsole(); err != nil {
-		m.logf(logWarn, "kept the editor's SQL: could not save its console: %s", serr.StringFromErr(err))
+		m.logf(logWarn, "kept the editor's SQL: could not save its console: %s", errtext.ForLog(err))
 		return nil
 	}
 	m.openInEditor(m.consoleDB, userdata.NextConsoleName(m.consoleNames()))
@@ -336,7 +336,7 @@ func (m *Model) renameConsole(to string) error {
 		return fmt.Errorf("%s already has a console named %s", m.consoleDB.Database, to)
 	}
 	if err := m.saveConsole(); err != nil {
-		return fmt.Errorf("could not save the console first: %s", serr.StringFromErr(err))
+		return fmt.Errorf("could not save the console first: %s", errtext.ForLog(err))
 	}
 	if err := userdata.RenameConsole(m.consoleDir, m.consoleDB, from, to); err != nil {
 		if errors.Is(err, userdata.ErrConsoleExists) {
@@ -344,7 +344,7 @@ func (m *Model) renameConsole(to string) error {
 			// (dbc web, an editor): refused, never overwritten
 			return fmt.Errorf("%s already has a console named %s", m.consoleDB.Database, to)
 		}
-		return errors.New(serr.StringFromErr(err))
+		return errors.New(errtext.ForLog(err))
 	}
 	// The editor keeps its text, caret and undo: only the file under it
 	// moved. setConsole would clear consoleText, which is still the
@@ -389,7 +389,7 @@ func (m *Model) deleteConsole() {
 	}
 	d, name := m.consoleDB, m.consoleName
 	if err := userdata.DeleteConsole(m.consoleDir, d, name); err != nil {
-		m.logf(logErr, "could not delete console %s: %s", name, serr.StringFromErr(err))
+		m.logf(logErr, "could not delete console %s: %s", name, errtext.ForLog(err))
 		return
 	}
 	delete(m.consoleViews, m.console)

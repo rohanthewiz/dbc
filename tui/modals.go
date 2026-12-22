@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/rohanthewiz/serr"
 
+	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/export"
 	"github.com/rohanthewiz/dbc/userdata"
 )
@@ -285,7 +285,7 @@ func (e *exportModal) run(m *Model, toClipboard bool) (tea.Cmd, bool) {
 	// frozen. The file goes into place when it is whole (export.File).
 	out, err := export.Create(path)
 	if err != nil {
-		m.logf(logErr, "export failed: %s", serr.StringFromErr(err))
+		m.logf(logErr, "export failed: %s", errtext.ForLog(err))
 		return nil, false
 	}
 	if n := len(p.rows); n > asyncSortRows {
@@ -323,7 +323,7 @@ func exportCmd(p *piece, f export.Format, o export.CSVOptions, out *export.File,
 // exportDone logs how an export to a file went.
 func (m *Model) exportDone(msg exportDoneMsg) tea.Cmd {
 	if msg.err != nil {
-		m.logf(logErr, "export failed: %s", serr.StringFromErr(msg.err))
+		m.logf(logErr, "export failed: %s", errtext.ForLog(msg.err))
 		return nil
 	}
 	m.logf(logOk, "exported %s as %s to %s", msg.what, msg.f, msg.path)

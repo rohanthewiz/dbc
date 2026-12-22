@@ -11,9 +11,9 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/rohanthewiz/serr"
 
 	"github.com/rohanthewiz/dbc/config"
+	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/pipeline"
 	"github.com/rohanthewiz/dbc/script"
 	"github.com/rohanthewiz/dbc/scripts"
@@ -141,7 +141,7 @@ func (m *Model) openScripts(sel string) {
 		filter: newEditor(true), lst: newList(), now: time.Now}
 	md.filter.placeholder = "/ filters by name and description"
 	if err := md.load(); err != nil {
-		m.logf(logErr, "scripts: %s", serr.StringFromErr(err))
+		m.logf(logErr, "scripts: %s", errtext.ForLog(err))
 		return
 	}
 	md.build()
@@ -171,7 +171,7 @@ func (sm *scriptsModal) load() error {
 // (else as near where it was as the new rows allow).
 func (sm *scriptsModal) reload(m *Model, sel string) {
 	if err := sm.load(); err != nil {
-		m.logf(logErr, "scripts: %s", serr.StringFromErr(err))
+		m.logf(logErr, "scripts: %s", errtext.ForLog(err))
 	}
 	cur := sm.lst.cur
 	sm.build()
@@ -706,7 +706,7 @@ func (sm *scriptsModal) duplicate(m *Model) (tea.Cmd, bool) {
 	if r.kind == rowPlugin {
 		text, _, err := userdata.ReadPlugin(sm.pdir, name)
 		if err != nil {
-			m.logf(logErr, "could not read %s: %s", name, serr.StringFromErr(err))
+			m.logf(logErr, "could not read %s: %s", name, errtext.ForLog(err))
 			return nil, false
 		}
 		m.makePlugin(sm.pdir, name, text, "Duplicate "+name)
@@ -714,7 +714,7 @@ func (sm *scriptsModal) duplicate(m *Model) (tea.Cmd, bool) {
 	}
 	text, _, err := userdata.ReadScript(sm.dir, name)
 	if err != nil {
-		m.logf(logErr, "could not read %s: %s", name, serr.StringFromErr(err))
+		m.logf(logErr, "could not read %s: %s", name, errtext.ForLog(err))
 		return nil, false
 	}
 	m.makeScript(sm.dir, name, text, "Duplicate "+name)
@@ -766,7 +766,7 @@ func (sm *scriptsModal) trashIt(m *Model) {
 		trash, dir = userdata.TrashPlugin, sm.pdir
 	}
 	if _, err := trash(dir, name); err != nil {
-		m.logf(logErr, "could not trash %s: %s", name, serr.StringFromErr(err))
+		m.logf(logErr, "could not trash %s: %s", name, errtext.ForLog(err))
 		return
 	}
 	m.logf(logInfo, "moved %s to the trash — Ctrl+O, t shows the Trash, Enter there restores it", name)
@@ -830,7 +830,7 @@ func scriptNameErr(err error, name string) error {
 	case errors.Is(err, userdata.ErrBadScriptName) || !userdata.ValidScriptName(name):
 		return errors.New("not a script name: " + scriptNameHint)
 	}
-	return errors.New(serr.StringFromErr(err))
+	return errors.New(errtext.ForLog(err))
 }
 
 // newFromTemplate starts a script from template t, filled with the active
@@ -885,7 +885,7 @@ func (m *Model) restoreScript(dir string, t userdata.TrashInfo) {
 		return
 	}
 	if !errors.Is(err, userdata.ErrScriptExists) {
-		m.logf(logErr, "could not restore %s: %s", t.Name, serr.StringFromErr(err))
+		m.logf(logErr, "could not restore %s: %s", t.Name, errtext.ForLog(err))
 		return
 	}
 	var taken []string
@@ -952,7 +952,7 @@ func (m *Model) restorePlugin(dir string, t userdata.PluginTrashInfo) {
 		return
 	}
 	if !errors.Is(err, userdata.ErrScriptExists) {
-		m.logf(logErr, "could not restore %s: %s", t.Name, serr.StringFromErr(err))
+		m.logf(logErr, "could not restore %s: %s", t.Name, errtext.ForLog(err))
 		return
 	}
 	var taken []string
@@ -1016,7 +1016,7 @@ func (m *Model) editFile(dir, name string, plugin bool) tea.Cmd {
 	path := filepath.Join(dir, name)
 	_, before, err := userdata.ReadScript(dir, name)
 	if err != nil {
-		m.logf(logErr, "could not open %s: %s", name, serr.StringFromErr(err))
+		m.logf(logErr, "could not open %s: %s", name, errtext.ForLog(err))
 		return nil
 	}
 	line := editorLine()
@@ -1046,7 +1046,7 @@ func (m *Model) scriptEdited(msg scriptEditedMsg) tea.Cmd {
 	}
 	text, rev, err := userdata.ReadScript(msg.dir, msg.name)
 	if err != nil {
-		m.logf(logWarn, "%s is gone: %s", msg.name, serr.StringFromErr(err))
+		m.logf(logWarn, "%s is gone: %s", msg.name, errtext.ForLog(err))
 		m.openScripts("")
 		return nil
 	}

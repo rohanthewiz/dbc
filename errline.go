@@ -4,14 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/rohanthewiz/dbc/config"
+	"github.com/rohanthewiz/dbc/errtext"
 
 	"github.com/rohanthewiz/logger"
-	"github.com/rohanthewiz/serr"
 	"github.com/urfave/cli/v3"
 )
 
@@ -30,118 +28,24 @@ import (
 // DBC_LOG_ERRORS=1 brings the old line back (logger.LogErr, as before) for
 // anyone who parses it or wants the call locations.
 //
-// The fields come from serr's UserFields — what the code that failed chose to
-// say (the connection, the statement's position, a path) — never the
-// location/function frames serr adds on each wrap. They go last, in square
-// brackets: an error's own text often ends in a parenthesis ("(1)", "(SQLSTATE
-// 23505)"), so a bracket is the one ending a reader (or tutorial.lastLine)
-// can cut off without guessing.
-
-// logErrorsEnv names the environment variable that restores the structured
-// log line for headless failures.
-const logErrorsEnv = "DBC_LOG_ERRORS"
-
-// structuredErrors reports whether DBC_LOG_ERRORS asks for the old line.
-// "", "0" and "false" leave it off, so `DBC_LOG_ERRORS=0` in a script reads
-// as meant.
-func structuredErrors() bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv(logErrorsEnv))) {
-	case "", "0", "false", "no", "off":
-		return false
-	}
-	return true
-}
+// What goes into the line, and why, is package errtext's.
 
 // reportErr writes a failure to stderr without ending the run: the plain
 // line, or the structured one under DBC_LOG_ERRORS. fail and the
 // --keep-going report go through it, so every failure a run prints has the
 // one shape.
 func reportErr(err error, msg string) {
-	if structuredErrors() {
+	if errtext.Structured() {
 		logger.LogErr(err, msg)
 		return
 	}
 	fmt.Fprintln(os.Stderr, errLine(err, msg))
 }
 
-// errLine is the plain report of err: "dbc: msg: wraps: error [k=v …]".
-// msg is the caller's account of what failed ("query failed"); it may be
-// empty. See the diagram at the top of this file.
+// errLine is the plain report of err: "dbc: msg: wraps: error [k=v …]". The
+// words are errtext's, which the UIs' logs use too.
 func errLine(err error, msg string) string {
-	var b strings.Builder
-	b.WriteString("dbc: ")
-	if msg != "" {
-		b.WriteString(msg)
-		b.WriteString(": ")
-	}
-	if err == nil {
-		// fail is never handed a nil error on purpose; say something rather
-		// than print "dbc: msg: <nil>"
-		b.WriteString("unknown error")
-		return b.String()
-	}
-	var se *serr.SErr
-	if !errors.As(err, &se) {
-		b.WriteString(err.Error())
-		return b.String()
-	}
-	// Wrap messages (serr.Wrap(err, "reading x")) are stored under "msg",
-	// innermost first, since each wrap appends its fields after the ones it
-	// was handed. Printed outermost first they read as Go's own
-	// "outer: inner: cause" chain does. One equal to msg (or to the error's
-	// text) is said once.
-	text := err.Error()
-	fields := se.Fields()
-	var wraps []string
-	for i := 0; i+1 < len(fields); i += 2 {
-		if fields[i] == serr.MsgKey {
-			wraps = append(wraps, fields[i+1])
-		}
-	}
-	slices.Reverse(wraps)
-	for _, w := range wraps {
-		if w == "" || w == msg || w == text {
-			continue
-		}
-		b.WriteString(w)
-		b.WriteString(": ")
-	}
-	b.WriteString(text)
-
-	// The user's fields, each pair once: a value wrapped twice with the same
-	// key (the connection, by two layers that both know it) is noise.
-	user := se.UserFields()
-	seen := map[string]bool{}
-	var pairs []string
-	for i := 0; i+1 < len(user); i += 2 {
-		kv := user[i] + "=" + fieldValue(user[i+1])
-		if seen[kv] {
-			continue
-		}
-		seen[kv] = true
-		pairs = append(pairs, kv)
-	}
-	if len(pairs) > 0 {
-		b.WriteString(" [")
-		b.WriteString(strings.Join(pairs, " "))
-		b.WriteString("]")
-	}
-	return b.String()
-}
-
-// fieldValue is a field's value as errLine writes it: bare when it is one
-// plain token, quoted (Go syntax) when a space, quote, bracket or control
-// character would make the pair ambiguous to read or to split.
-func fieldValue(v string) string {
-	if v == "" {
-		return `""`
-	}
-	if strings.ContainsFunc(v, func(r rune) bool {
-		return r <= ' ' || r == '"' || r == '[' || r == ']' || r == '=' || r == 0x7f
-	}) {
-		return strconv.Quote(v)
-	}
-	return v
+	return "dbc: " + errtext.Line(err, msg)
 }
 
 // unknownConn is the usage message for a connection name the config does

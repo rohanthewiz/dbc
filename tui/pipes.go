@@ -13,6 +13,7 @@ import (
 	"github.com/rohanthewiz/serr"
 
 	"github.com/rohanthewiz/dbc/config"
+	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/jobs"
 	"github.com/rohanthewiz/dbc/pipeline"
 	"github.com/rohanthewiz/dbc/scripts"
@@ -139,7 +140,7 @@ func (m *Model) openPipes(sel pipeSel) {
 		pipesDir: m.cfg.PipelinesDir, jobsDir: m.cfg.JobsDir}
 	pm.filter.placeholder = "/ filters by name and description"
 	if err := pm.load(); err != nil {
-		m.logf(logErr, "pipelines & jobs: %s", serr.StringFromErr(err))
+		m.logf(logErr, "pipelines & jobs: %s", errtext.ForLog(err))
 		return
 	}
 	pm.build(m)
@@ -181,7 +182,7 @@ func (pm *pipesModal) load() error {
 // and the fold, the cursor on sel if given (else near where it was).
 func (pm *pipesModal) reload(m *Model, sel pipeSel) {
 	if err := pm.load(); err != nil {
-		m.logf(logErr, "pipelines & jobs: %s", serr.StringFromErr(err))
+		m.logf(logErr, "pipelines & jobs: %s", errtext.ForLog(err))
 	}
 	cur := pm.lst.cur
 	pm.build(m)
@@ -566,7 +567,7 @@ func (pm *pipesModal) run(m *Model, all bool) (tea.Cmd, bool) {
 	}
 	text, err := m.specText(r)
 	if err != nil {
-		m.logf(logErr, "could not read %s: %s", r.name, serr.StringFromErr(err))
+		m.logf(logErr, "could not read %s: %s", r.name, errtext.ForLog(err))
 		return nil, false
 	}
 	return m.runSpec(r.spec, r.name, text, all), false
@@ -626,7 +627,7 @@ func (pm *pipesModal) duplicate(m *Model) (tea.Cmd, bool) {
 	}
 	text, err := m.specText(r)
 	if err != nil {
-		m.logf(logErr, "could not read %s: %s", r.name, serr.StringFromErr(err))
+		m.logf(logErr, "could not read %s: %s", r.name, errtext.ForLog(err))
 		return nil, false
 	}
 	what := "Duplicate " + r.name
@@ -671,7 +672,7 @@ func (pm *pipesModal) trashIt(m *Model) {
 	}
 	kit := m.specKit(r.spec)
 	if _, err := kit.trash(kit.dir, r.name); err != nil {
-		m.logf(logErr, "could not trash %s: %s", r.name, serr.StringFromErr(err))
+		m.logf(logErr, "could not trash %s: %s", r.name, errtext.ForLog(err))
 		return
 	}
 	m.logf(logInfo, "moved the %s %s to the trash — t shows the Trash, Enter there restores it", r.spec.word(), r.name)
@@ -840,7 +841,7 @@ func specNameErr(kit specKit, err error, name string) error {
 	case errors.Is(err, kit.badName) || !userdata.ValidPipelineName(name):
 		return errors.New("not a name: " + specNameHint)
 	}
-	return errors.New(serr.StringFromErr(err))
+	return errors.New(errtext.ForLog(err))
 }
 
 // named is text with the spec's own "name" set to the file's stem, as dbc
@@ -886,7 +887,7 @@ func (m *Model) newSpec(k specKind) {
 		spec := &jobs.Spec{Name: "job", Desc: "", Pipelines: []jobs.Step{{ID: "first", Pipeline: first}}}
 		text, err := spec.JSON()
 		if err != nil {
-			m.logf(logErr, "new job: %s", serr.StringFromErr(err))
+			m.logf(logErr, "new job: %s", errtext.ForLog(err))
 			return
 		}
 		m.makeSpec(specJob, "job.json", text, "New job")
@@ -903,7 +904,7 @@ func (m *Model) newSpec(k specKind) {
 	}}}
 	text, err := spec.JSON()
 	if err != nil {
-		m.logf(logErr, "new pipeline: %s", serr.StringFromErr(err))
+		m.logf(logErr, "new pipeline: %s", errtext.ForLog(err))
 		return
 	}
 	m.makeSpec(specPipeline, "pipeline.json", text, "New pipeline")
@@ -950,7 +951,7 @@ func (m *Model) restoreSpec(k specKind, t userdata.SpecTrashInfo) {
 		return
 	}
 	if !errors.Is(err, kit.exists) {
-		m.logf(logErr, "could not restore %s: %s", t.Name, serr.StringFromErr(err))
+		m.logf(logErr, "could not restore %s: %s", t.Name, errtext.ForLog(err))
 		return
 	}
 	p := m.openPromptCmd("Restore "+t.Name+" as…", "a "+k.word()+" named "+t.Name+" exists — restore this one under another name",
@@ -983,7 +984,7 @@ func (m *Model) editSpec(k specKind, name string) tea.Cmd {
 	path := filepath.Join(kit.dir, name)
 	_, before, err := kit.read(kit.dir, name)
 	if err != nil {
-		m.logf(logErr, "could not open %s: %s", name, serr.StringFromErr(err))
+		m.logf(logErr, "could not open %s: %s", name, errtext.ForLog(err))
 		return nil
 	}
 	line := editorLine()
@@ -1053,7 +1054,7 @@ func (m *Model) specEdited(msg specEditedMsg) tea.Cmd {
 	kit := m.specKit(msg.spec)
 	text, rev, err := kit.read(msg.dir, msg.name)
 	if err != nil {
-		m.logf(logWarn, "%s is gone: %s", msg.name, serr.StringFromErr(err))
+		m.logf(logWarn, "%s is gone: %s", msg.name, errtext.ForLog(err))
 		m.openPipes(pipeSel{})
 		return nil
 	}

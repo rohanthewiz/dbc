@@ -5,9 +5,9 @@ import (
 	"errors"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/rohanthewiz/serr"
 
 	"github.com/rohanthewiz/dbc/erd"
+	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/theme"
 	"github.com/rohanthewiz/dbc/workspace"
 )
@@ -86,7 +86,7 @@ func (m *Model) erdDone(msg erdMsg) tea.Cmd {
 		if errors.As(msg.err, &r) {
 			m.log(logWarn, r.Note.Text)
 		} else {
-			m.logf(logErr, "could not draw the diagram: %s", serr.StringFromErr(msg.err))
+			m.logf(logErr, "could not draw the diagram: %s", errtext.ForLog(msg.err))
 		}
 		return nil
 	}

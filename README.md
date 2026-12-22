@@ -3856,9 +3856,13 @@ $ dbc "selec 1"
 dbc: query failed: SQL logic error: near "selec": syntax error (1) [conn=lite]
 ```
 
+The logs of the TUI and of dbc web say an error the same way. A Postgres
+server that cannot be reached is one line there and here, each address tried
+named once.
+
 `DBC_LOG_ERRORS=1` prints the structured log line instead (`time=…
 level=error msg=… error=…`, with the call locations), for a log collector or
-a bug report. A `-c` name the config does not have is a usage error (exit
+a bug report, and puts the call locations back in the UIs' logs. A `-c` name the config does not have is a usage error (exit
 2) that lists the names it does have, and a lone word that is neither a
 command nor SQL (`dbc wbe`) is refused with the nearest command
 (`did you mean "dbc web"?`) rather than sent to the database; end it with a

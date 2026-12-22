@@ -2,10 +2,10 @@ package workspace
 
 import (
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/rohanthewiz/dbc/db"
+	"github.com/rohanthewiz/dbc/errtext"
 )
 
 // What the results pane says ABOVE its grid (N-347, N-353).
@@ -103,7 +103,7 @@ func (w *Workspace) failLocked(set *resultSet, err error, tag string, took time.
 	cur := set.current()
 	f := &Failure{Tag: tag, Took: took, Behind: !landed && cur != nil && !cur.released}
 	if f.Stopped = errors.Is(err, db.ErrCanceled); !f.Stopped {
-		f.Text = strings.TrimSpace(err.Error())
+		f.Text = errtext.Cause(err)
 	}
 	set.failure = f
 }

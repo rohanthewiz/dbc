@@ -6,9 +6,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/rohanthewiz/serr"
-
 	"github.com/rohanthewiz/dbc/db"
+	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/model"
 )
 
@@ -492,7 +491,7 @@ func listSchemas(ctx context.Context, mgr *db.Manager, name string, names bool) 
 		return nil, nil, err // the summary's error: the one worth reading
 	}
 	notes := []Note{notef(Warn, "schema table counts unavailable, listing schemas without them: %s",
-		serr.StringFromErr(err))}
+		errtext.ForLog(err))}
 	if timedOut {
 		mgr.MarkSummarySlow(name)
 		// The window is said in whole minutes: the TTL is minutes long,
@@ -525,13 +524,13 @@ func loadTables(ctx, outer context.Context, mgr *db.Manager, name, driver string
 		if schemasErr == nil {
 			schema, notes = resolvePick(schemas, pick)
 		} else if outer.Err() == nil {
-			notes = append(notes, notef(Warn, "schema list unavailable, listing every table: %s", serr.StringFromErr(schemasErr)))
+			notes = append(notes, notef(Warn, "schema list unavailable, listing every table: %s", errtext.ForLog(schemasErr)))
 		}
 	}
 	cat, err := mgr.Catalog(ctx, name, schema)
 	switch {
 	case err != nil && outer.Err() == nil:
-		notes = append(notes, notef(Warn, "tables list unavailable: %s", serr.StringFromErr(err)))
+		notes = append(notes, notef(Warn, "tables list unavailable: %s", errtext.ForLog(err)))
 	case err == nil && cat.Truncated:
 		notes = append(notes, notef(Warn, "tables list cut at %d tables", len(cat.Rows)))
 	}
@@ -689,11 +688,11 @@ func (w *Workspace) landConnect(ev *Connected, gen int, kind connectKind, pick S
 	}
 	if ev.Err != nil {
 		if reread {
-			ev.Notes = append(ev.Notes, notef(Err, "%s of %s failed: %s", noun, ev.Name, serr.StringFromErr(ev.Err)))
+			ev.Notes = append(ev.Notes, notef(Err, "%s of %s failed: %s", noun, ev.Name, errtext.ForLog(ev.Err)))
 			status("error: " + noun + " of " + ev.Name + " failed: " + statusErr(ev.Err))
 			return
 		}
-		ev.Notes = append(ev.Notes, notef(Err, "connect failed: %s", serr.StringFromErr(ev.Err)))
+		ev.Notes = append(ev.Notes, notef(Err, "connect failed: %s", errtext.ForLog(ev.Err)))
 		// the status bar too (N-347): it kept saying "ready on" the
 		// connection before, or the last result's summary, with the
 		// reason in the log alone. It opens with "error", as a failed
@@ -950,7 +949,7 @@ func (w *Workspace) countsJobLocked(name string, gen int, tables []db.TableRef) 
 		if err != nil {
 			// the list is still there, just without numbers: background
 			// detail, not a failure worth a warning
-			ev.Notes = append(ev.Notes, notef(Muted, "row counts unavailable: %s", serr.StringFromErr(err)))
+			ev.Notes = append(ev.Notes, notef(Muted, "row counts unavailable: %s", errtext.ForLog(err)))
 			return ev
 		}
 		w.rowCounts, ev.Counts = counts, counts

@@ -32,6 +32,9 @@ func runNote(t *testing.T, _ *env, p *rod.Page) {
 	    document.querySelector("#grid .gc").textContent === "7";
 	}`
 	waitFor(t, p, "the failure over the dimmed rows", failed)
+	if log := evalStr(t, p, `() => document.getElementById("log").textContent`); !strings.Contains(log, "no such column: nope (1) [conn=lite]") || strings.Contains(log, "location[") {
+		t.Errorf("the log should have the error in plain words (N-348): %q", log)
+	}
 
 	defer p.MustSetViewport(1400, 900, 1, false)
 	for _, w := range []int{1400, 900, 420} {

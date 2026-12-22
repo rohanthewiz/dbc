@@ -4,8 +4,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/rohanthewiz/serr"
 
+	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/userdata"
 )
 
@@ -137,7 +137,7 @@ func (m *Model) saveEdited() {
 		if err != nil && !m.autosave.warned {
 			// once: a full disk would otherwise say so at every pause
 			m.autosave.warned = true
-			m.logf(logWarn, "could not save the editor's SQL (it is kept here; ^Q tries again): %s", serr.StringFromErr(err))
+			m.logf(logWarn, "could not save the editor's SQL (it is kept here; ^Q tries again): %s", errtext.ForLog(err))
 		}
 	}
 }

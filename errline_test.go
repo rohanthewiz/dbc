@@ -48,16 +48,6 @@ func TestErrLine(t *testing.T) {
 	}
 }
 
-func TestStructuredErrorsEnv(t *testing.T) {
-	for v, want := range map[string]bool{"": false, "0": false, "false": false, "off": false,
-		"1": true, "true": true, "yes": true} {
-		t.Setenv(logErrorsEnv, v)
-		if got := structuredErrors(); got != want {
-			t.Errorf("%s=%q: structured %v, want %v", logErrorsEnv, v, got, want)
-		}
-	}
-}
-
 // A lone bare word that is neither a command nor a one-word statement is
 // refused, with the nearest command when one is close; SQL gets through.
 func TestCheckBareWord(t *testing.T) {

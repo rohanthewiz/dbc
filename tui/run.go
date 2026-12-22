@@ -6,9 +6,9 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/rohanthewiz/serr"
 
 	"github.com/rohanthewiz/dbc/db"
+	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/model"
 	"github.com/rohanthewiz/dbc/sqlsplit"
 	"github.com/rohanthewiz/dbc/workspace"
@@ -101,7 +101,7 @@ func (m *Model) refused(err error) {
 		m.note(r.Note)
 		return
 	}
-	m.log(logErr, serr.StringFromErr(err))
+	m.log(logErr, errtext.ForLog(err))
 }
 
 // startRun lands what a run-slot request (a run, an explain, a script)

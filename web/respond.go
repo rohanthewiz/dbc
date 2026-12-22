@@ -11,6 +11,7 @@ import (
 	"github.com/rohanthewiz/serr"
 
 	"github.com/rohanthewiz/dbc/db"
+	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/workspace"
 )
 
@@ -100,7 +101,7 @@ func classify(err error) (int, envelope) {
 // userMsg is what the browser is told about an error: the user message a
 // layer set with SetUserMsg, else the core error's own text.
 func userMsg(err error) string {
-	return serr.UserMsgFromErr(err, err.Error())
+	return serr.UserMsgFromErr(err, errtext.Cause(err))
 }
 
 func writeJSON(ctx rweb.Context, status int, v any) error {

@@ -9,7 +9,7 @@
 //   y / Y                                         copy the plan as text / the engine's own output
 //   m                                             copy the plan as a Mermaid chart
 //   b                                             open it as the standalone page (a tab of its own)
-//   s, ⤓ Save                                     save or share it: the page, a PDF, a JPEG or PNG,
+//   s, ⧉ Copy / save ▾                            a menu of the copies, and saves: the page, a PDF, a JPEG or PNG,
 //                                                 the Mermaid source
 //   p                                             back to the results (and, from the grid, to the plan)
 //   A, ✦ Send to chat                             send the plan to the assistant: it goes with every
@@ -101,10 +101,7 @@
         actions: [
           { label: "◈ Again", title: "Explain it again (e) — after an index, say; the comparison shows the change", act: () => explainAgain(false) },
           { label: "▶ Analyze", title: "Explain analyze: runs the statement to time each step (a)", act: () => explainAgain(true) },
-          { label: "⧉ Text", title: "Copy the plan as text, findings included (y)", act: () => copyPlan("text") },
-          { label: "⧉ Engine", title: "Copy the engine's own output (Y)", act: () => copyPlan("raw") },
-          { label: "↗ Page", title: "Open as the standalone page, to keep or send (b)", act: openPage },
-          { label: "⤓ Save ▾", id: "save", title: "Save or share the plan: the page, a PDF, a picture, a Mermaid chart (s)", act: saveMenu },
+          { label: "⧉ Copy / save ▾", id: "save", title: "Copy, open or save the plan: text, the engine's output, the page, a PDF, a picture, a Mermaid chart (s)", act: saveMenu },
           { label: "✦ Send to chat", id: "chat", title: "Send the plan to the assistant — it goes with every question until you stop — and draft a question about it (A)", act: askPlan },
           { label: "✕ Stop sending", id: "unshare", title: "Stop sending the plan with every question; it still goes with questions about its own statement", act: unsharePlan },
         ],
@@ -187,10 +184,10 @@
 
   function openPage() {
     window.open(dbc.wsPath("/plan.html"), "_blank", "noopener");
-    log("ok", "opened the plan as a page of its own — save it from there, or ⤓ Save");
+    log("ok", "opened the plan as a page of its own — save it from there, or ⧉ Copy / save");
   }
 
-  // saveMenu is ⤓ Save: every form the plan can leave in. The page is the
+  // saveMenu is ⧉ Copy / save: every form the plan can leave in. The page is the
   // interactive one; the PDF and the pictures are the graph and findings
   // drawn by the server (explain.Picture) for places a page will not go —
   // a chat, a ticket, a slide; Mermaid is for a pull request or a wiki,
@@ -199,15 +196,19 @@
   function saveMenu(button) {
     const b = button || host.querySelector('[data-act="save"]');
     if (!b) return;
+    // the copies and the page were buttons of their own: with them the
+    // plan's header did not fit a row (N-375)
     dbc.menu.at(b, [
+      { label: "⧉ Copy as text, with the findings", key: "y", act: () => copyPlan("text") },
+      { label: "⧉ Copy the engine's own output", key: "Y", act: () => copyPlan("raw") },
+      { label: "⧉ Copy as Mermaid", key: "m", act: () => copyPlan("mermaid") },
+      { label: "↗ Open as a page", key: "b", act: openPage },
       { head: "save as" },
       { label: "Page — interactive (.html)", act: savePage },
       { label: "PDF — graph and findings", act: () => download("pdf") },
       { label: "JPEG picture", act: () => download("jpg") },
       { label: "PNG picture — lossless", act: () => download("png") },
       { label: "Mermaid chart (.mmd)", act: () => download("mmd") },
-      { head: "" },
-      { label: "⧉ Copy as Mermaid", key: "m", act: () => copyPlan("mermaid") },
     ]);
   }
 

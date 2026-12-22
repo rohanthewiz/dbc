@@ -158,9 +158,26 @@
    The view fills the results pane instead of the window: it scrolls as a
    whole on a short pane, and the graph takes what the pane can give it. */
 .dbc-plan.embedded { height: 100%; overflow: auto; }
-.dbc-plan.embedded > header { padding: 8px 14px 6px; }
-.dbc-plan.embedded .viz { min-height: 340px; }
+.dbc-plan.embedded > header { padding: 5px 10px; }
+.dbc-plan.embedded .badge { display: none; } /* the tab says ◈ Plan already */
+.dbc-plan.embedded .hrow { gap: 6px 8px; }
+/* the title is cut rather than the row broken, down to what still says what
+   the plan is; under that the buttons take a row of their own */
+.dbc-plan.embedded h1 { font-size: 13.5px; flex: 1 1 200px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dbc-plan.embedded .hrow > .iconbtn, .dbc-plan.embedded .acts .iconbtn { padding: 1px 8px; font-size: 12.5px; white-space: nowrap; }
+.dbc-plan.embedded .hrow [data-p="vs"] { flex: none; }
+.dbc-plan.embedded .notes:empty { display: none; }
+.dbc-plan.embedded .acts { flex-wrap: nowrap; }
+.dbc-plan.embedded .toolbar { padding: 4px 10px; gap: 6px 10px; }
+.dbc-plan.embedded .toolbar .seg button { padding: 2px 9px; font-size: 12.5px; }
+.dbc-plan.embedded .viz { min-height: 240px; }
 .dbc-plan.embedded:focus { outline: none; }
 @container (max-width: 900px) {
-  .dbc-plan.embedded .viz { min-height: 340px; }
+  .dbc-plan.embedded .viz { min-height: 240px; }
+  .dbc-plan.embedded .legend { display: none; } /* the lit metric's title says the same */
+  .dbc-plan.embedded [data-p="themeBtn"] { display: none; } /* the workbench has one */
+}
+/* a phone's width: the title and ▸ SQL, then the actions */
+@container (max-width: 520px) {
+  .dbc-plan.embedded .acts { order: 1; }
 }

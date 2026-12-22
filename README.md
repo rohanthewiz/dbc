@@ -1098,9 +1098,9 @@ works from the shell and on CI too).
 
 | Form | For | From |
 | --- | --- | --- |
-| PDF | a document, an email, a printer | web: ⤓ Save ▸ PDF · TUI: right-click ▸ **Save as PDF** · shell: `-t pdf -o plan.pdf` |
-| JPEG / PNG | a chat, a ticket, a slide | web: ⤓ Save ▸ JPEG / PNG · TUI: right-click ▸ **Save as JPEG** / **Save as PNG** · shell: `-t jpeg` / `-t png` |
-| Mermaid | a pull request or wiki (GitHub, GitLab and Notion draw ` ```mermaid ` blocks) | web: `m` or ⤓ Save ▸ Copy as Mermaid · TUI: right-click ▸ **Copy as Mermaid chart** or **Save as Mermaid chart (.mmd)** · shell: `-t mermaid` |
+| PDF | a document, an email, a printer | web: ⧉ Copy / save ▸ PDF · TUI: right-click ▸ **Save as PDF** · shell: `-t pdf -o plan.pdf` |
+| JPEG / PNG | a chat, a ticket, a slide | web: ⧉ Copy / save ▸ JPEG / PNG · TUI: right-click ▸ **Save as JPEG** / **Save as PNG** · shell: `-t jpeg` / `-t png` |
+| Mermaid | a pull request or wiki (GitHub, GitLab and Notion draw ` ```mermaid ` blocks) | web: `m` or ⧉ Copy / save ▸ Copy as Mermaid · TUI: right-click ▸ **Copy as Mermaid chart** or **Save as Mermaid chart (.mmd)** · shell: `-t mermaid` |
 
 The web's files are drawn as the view is showing them: sized by its metric,
 in its light or dark, with the before/after comparison when there is one.
@@ -2139,8 +2139,9 @@ On a Mac, `⌘` works wherever `Ctrl` is listed.
 **What a browser adds.** Copy puts a real HTML table on the clipboard (the
 browser writes `text/html` itself, so "copy for Teams" works over SSH too);
 exports are downloads; the plan view is the interactive page's own, with
-before/after comparison when you explain again; findings' SQL goes into the
-editor with ⤓ Insert.
+before/after comparison when you explain again (its header is one row here:
+**▸ SQL** opens the statement and the `EXPLAIN` dbc sent); findings' SQL goes
+into the editor with ⤓ Insert.
 
 **The assistant** (`Ctrl+I`, or ✦ Assistant) is the TUI's: the same agent,
 the same data rule — rows only on connections with `ai_rows = true`, in the

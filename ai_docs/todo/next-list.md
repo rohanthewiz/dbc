@@ -123,12 +123,6 @@ ten session docs in `ai_docs/claude_sessions/`
   it, and add "run again" in a new tab. Show the database's name, not its
   key (`shop.db-938973a1`). (UI/UX plan U-28, phase 5)
 
-- **N-375** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
-  The plan starts at the plan. In dbc web the title, buttons, facts and
-  statement take about 250 px before the graph, which had about 90 px at
-  1440×900. Use one header row and fold the statement. Seen. (UI/UX plan
-  U-31, phase 6)
-
 - **N-376** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   Targets you can hit. In dbc web the sidebar's `+` and `‹` are 17×14 px,
   and the log's buttons 16 px tall. Make them at least 24×24. Offer
@@ -840,6 +834,13 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-375** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  The plan starts at the plan. In dbc web the title, buttons, facts and
+  statement take about 250 px before the graph, which had about 90 px at
+  1440×900. Use one header row and fold the statement. Seen. (UI/UX plan
+  U-31, phase 6)
+  closed 2026-12-22, `SESSION`: the Plan tab's header is one row in dbc web: the headline, the comparison with the last plan, `◈ Again`, `▶ Analyze`, `⧉ Copy / save ▾`, `✦ Send to chat` and `▸ SQL`, which opens the engine, the connection, the `EXPLAIN` dbc sent and the statement, and stays as it was left for the next plan. The copies as text and as the engine's output and the page, once buttons, are rows of the menu, with their keys. Before, the header took 222 px of the pane's 336 at 1440×900, and the graph had 68; now the header is one row there and at 900 px, two at 420 px, and the graph has over 55% of the pane at each. The standalone page keeps its header in rows: it has a window to itself. Checked: the browser step "the plan starts at the plan", screenshots at the three widths and of the standalone page (dark theme), and all the suites but the live ones, the web shards after a fix to the harness.
 
 - **N-373** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   The log folds to one line. At 80×24 the log takes 7 of 24 rows and the

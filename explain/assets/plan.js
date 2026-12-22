@@ -17,7 +17,8 @@
 //
 // opts, all optional (the standalone page passes only hash):
 //   hash      "#flame" opens on the flame view (a deep link)
-//   embedded  sized to fill a pane, not a window
+//   embedded  sized to fill a pane, not a window: the header is one row,
+//             and the facts and the statement are folded behind its ▸
 //   keys(e)   false when a key is not the view's (the host's editor has it)
 //   copy(text, what)   the host's clipboard — it logs the copy
 //   onInsert(sql)      offer "⤓ Insert" beside a finding's Copy: the host
@@ -38,12 +39,23 @@
 
   // The skeleton every mount draws. data-p names the parts; nothing has an
   // id, so two views (or a view and the workbench) never collide.
+  //
+  // The page has a window to itself, and spells the header out in rows. In
+  // the workbench's pane those took 222 px of 336 and left the graph 68
+  // (N-375), so there it is one row, and the rest is a press away:
+  //
+  //   page       ◈ dbc  headline …                         [acts] ◐
+  //              engine · connection · chip · vs last · EXPLAIN …
+  //              ▾ Statement  SELECT …
+  //   embedded   headline …  (vs last)      [acts] ▸ SQL ◐
   const SKELETON =
     '<header>' +
     '<div class="hrow"><span class="badge">◈ dbc</span><h1 data-p="headline"></h1>' +
+    '<span data-p="vs" hidden></span>' +
     '<div class="acts" data-p="acts"></div>' +
+    '<button class="iconbtn" data-p="factsBtn" type="button" title="The statement, the engine, and the EXPLAIN dbc sent" hidden></button>' +
     '<button class="iconbtn" data-p="themeBtn" title="Switch light / dark">◐</button></div>' +
-    '<div class="meta" data-p="meta"></div>' +
+    '<div data-p="facts"><div class="meta" data-p="meta"></div></div>' +
     '<div class="notes" data-p="notes"></div>' +
     '<details class="stmt" data-p="stmtBox" hidden><summary>Statement</summary><pre data-p="stmt"></pre></details>' +
     '</header>' +
@@ -175,6 +187,10 @@
   // mount draws one plan into root and wires it up. Everything a view
   // remembers lives in this closure, so views are independent.
   // ==========================================================================
+  // Whether the embedded header's facts are open: kept for the next plan,
+  // which is a mount of its own, so that comparing two does not fold them.
+  let factsOpen = false;
+
   function mount(root, DOC, opts) {
     opts = opts || {};
     root.classList.add("dbc-plan");
@@ -254,10 +270,13 @@
       if (DOC.conn) meta.push("<span>connection <b>" + esc(DOC.conn) + "</b></span>");
       meta.push('<span class="chip ' + (DOC.analyzed ? "on" : "") + '">' +
         (DOC.analyzed ? "analyzed — measured per step" : DOC.measured ? "estimated plan · measured run" : "estimated — not executed") + "</span>");
-      if (opts.compare && opts.compare.text) {
-        meta.push('<span class="chip ' + (opts.compare.good ? "good" : "bad") + '" title="Against the last plan of this statement">vs last: ' +
-          esc(opts.compare.text) + "</span>");
-      }
+      const vs = opts.compare && opts.compare.text ? '<span class="chip ' + (opts.compare.good ? "good" : "bad") +
+        '" title="Against the last plan of this statement">vs last: ' + esc(opts.compare.text) + "</span>" : "";
+      if (opts.embedded) { // in the row: the one fact the headline does not have
+        $("vs").innerHTML = vs;
+        $("vs").hidden = !vs;
+        $("headline").title = DOC.headline || "";
+      } else if (vs) meta.push(vs);
       if (DOC.command) meta.push('<span class="mono" title="The EXPLAIN dbc sent: ' + esc(DOC.command) + '">' +
         esc(DOC.command.length > 90 ? DOC.command.slice(0, 89) + "…" : DOC.command) + "</span>");
       $("meta").innerHTML = meta.join("");
@@ -265,7 +284,7 @@
       if (DOC.statement) {
         const box = $("stmtBox");
         box.hidden = false;
-        box.open = DOC.statement.length < 600;
+        box.open = opts.embedded || DOC.statement.length < 600; // embedded, it is folded with the facts
         $("stmt").innerHTML = highlightSQL(DOC.statement);
       }
       const ms = $("metrics");
@@ -275,6 +294,15 @@
           : "Size and color by " + m + " (key " + (i + 1) + ")") + '">' + METRIC_LABEL[m] + (m === "shape" ? " ≈" : "") + "</button>").join("");
       ms.onclick = e => { const b = e.target.closest("button"); if (b) setMetric(b.dataset.m); };
       $("ramp").style.background = "linear-gradient(90deg," + heat(0) + "," + heat(0.4) + "," + heat(0.8) + ")";
+    }
+    // renderFacts folds the facts and the statement behind the row's ▸.
+    function renderFacts() {
+      const btn = $("factsBtn");
+      btn.hidden = false;
+      btn.textContent = (factsOpen ? "▾" : "▸") + " SQL";
+      btn.setAttribute("aria-expanded", factsOpen ? "true" : "false");
+      $("facts").hidden = !factsOpen;
+      $("stmtBox").hidden = !factsOpen || !DOC.statement;
     }
     function renderActions() {
       const acts = $("acts");
@@ -653,6 +681,7 @@
       if (t === "flame") renderFlame(); else fit();
     }
     $("tabs").onclick = e => { const b = e.target.closest("button"); if (b) setTab(b.dataset.tab); };
+    $("factsBtn").onclick = () => { factsOpen = !factsOpen; renderFacts(); };
     $("themeBtn").onclick = () => {
       root.dataset.theme = root.dataset.theme === "light" ? "dark" : "light";
       renderHeader(); setMetric(state.metric);
@@ -692,6 +721,7 @@
 
     renderHeader();
     renderActions();
+    if (opts.embedded) renderFacts();
     renderInsights();
     bindGraph();
     bindFlame();

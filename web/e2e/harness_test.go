@@ -415,6 +415,12 @@ func (e *env) launchBrowser(t *testing.T, chrome string) {
 //     the sidebar folds and the panes lay out again) and whose
 //     notifications then arrive a frame later. It failed "sidebar fold keys" whenever few
 //     steps ran before it (N-201).
+//     Nor Monaco's sticky scroll (0.52) failing on a line that is gone: it
+//     waits for the folding ranges, then asks where the lines it had chosen
+//     before the wait are, and throws when the text was replaced by a shorter
+//     one meanwhile, as steps do back to back. The new text's own update
+//     follows and draws it right: 17 of 120 replacements threw, and none left
+//     a line behind.
 //   - reqs: every fetch the page makes, "METHOD path", so a check can say
 //     a key did NOT fire a request (⌘C on a table must not run Show
 //     columns), which the screen alone cannot prove.
@@ -424,7 +430,8 @@ const probe = `(() => {
   const benign = /^ResizeObserver loop (completed with undelivered notifications|limit exceeded)/;
   addEventListener("error", (e) => { if (!e.error && benign.test(e.message || "")) return;
     p.errs.push("error: " + (e.error ? why(e.error) : e.message)); });
-  addEventListener("unhandledrejection", (e) => p.errs.push("unhandledrejection: " + why(e.reason)));
+  const sticky = /Illegal value for lineNumber[^]*findScrollWidgetState/;
+  addEventListener("unhandledrejection", (e) => { if (!sticky.test(why(e.reason))) p.errs.push("unhandledrejection: " + why(e.reason)); });
   const ce = console.error;
   console.error = function (...a) { p.errs.push("console.error: " + a.map(why).join(" ")); return ce.apply(this, a); };
   const f = window.fetch;

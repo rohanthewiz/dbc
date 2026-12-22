@@ -177,6 +177,16 @@
       ed.focus();
       ed.trigger("dbc", id, null);
     },
+    // format formats the selection when there is one, as the TUI's ⌥⇧F
+    // does (Monaco's Format Document ignores it), else the whole buffer.
+    // Shift+Alt+F is Monaco's own key on Windows and macOS, but Linux's is
+    // Ctrl+Shift+I: bound from the table, it is one key everywhere. Script
+    // and pipeline tabs (Go, dbcjson) have no formatter, so there it does
+    // nothing.
+    format() {
+      const s = ed && ed.getSelection();
+      this.trigger(s && !s.isEmpty() ? "editor.action.formatSelection" : "editor.action.formatDocument");
+    },
     // cut and paste are the menu's clipboard rows (copy is the selection
     // through dbc.clip.copyText). Monaco's own clipboard actions are not
     // used: run from outside a keystroke, their copy and cut go through
@@ -1151,45 +1161,36 @@
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   function bindKeys() {
     const K = monaco.KeyMod, C = monaco.KeyCode;
-    const bind = (mods, key, fn, when) => {
-      ed.addCommand(K.CtrlCmd | mods | key, fn, when);
-      if (isMac) ed.addCommand(K.WinCtrl | mods | key, fn, when);
-    };
-    const explain = (analyze) => () => dbc.cmd.explain && dbc.cmd.explain(analyze);
-    bind(0, C.Enter, () => dbc.cmd.run(false));
-    bind(K.Shift, C.Enter, () => dbc.cmd.run(true));
-    bind(0, C.KeyR, () => dbc.cmd.run(false));
-    bind(K.Shift, C.KeyR, () => dbc.cmd.run(true));
-    bind(0, C.KeyK, () => dbc.cmd.stop());
-    bind(0, C.KeyP, () => dbc.cmd.history());
-    bind(0, C.KeyE, () => dbc.cmd.exportMenu());
-    // explain is SQL's: in a script tab these step aside (dbcScript), and
-    // Ctrl+X with nothing selected cuts the line as Monaco does by default
-    bind(0, C.KeyX, explain(false), "!editorHasSelection && !dbcScript");
-    bind(K.Shift, C.KeyX, explain(true), "!dbcScript");
-    ed.addCommand(K.Alt | C.KeyX, explain(true), "!dbcScript"); // the TUI's Alt+X
-    // save: a script tab's explicit save; a query tab's console saves
-    // itself, and this only flushes it — either way the browser's "save
-    // the page" dialog stays out of it
-    bind(0, C.KeyS, () => dbc.cmd.save && dbc.cmd.save());
-    bind(0, C.KeyI, () => dbc.cmd.assistant());
-    // query tabs (Alt: the browser keeps Ctrl+T/W/1…9) and the key list —
-    // Monaco's own, or it would type "†" for Alt+T on a Mac and open its
-    // command palette on F1 (still in its right-click menu)
-    ed.addCommand(K.Alt | C.KeyT, () => dbc.cmd.newTab());
-    ed.addCommand(K.Alt | C.KeyW, () => dbc.cmd.closeTab());
-    ed.addCommand(K.Alt | C.KeyN, () => dbc.cmd.newConsole());
-    ed.addCommand(K.Alt | C.KeyC, () => dbc.cmd.nextConsole());
+    // The table's page-wide chords (commands.js), in Monaco too: it would
+    // otherwise type "†" for Alt+T on a Mac, or open its own command
+    // palette on F1 (still in the editor's right-click menu). A plain
+    // character ("?") stays one here. The editor commands' keys (F12, F2,
+    // Ctrl+Space, …) are Monaco's own.
+    //
+    // A when is where a chord steps aside. Explain is SQL's: in a script tab
+    // (dbcScript), and with something selected, Ctrl+X cuts as Monaco does.
+    // Save is bound in every tab: a query tab's console saves itself, and
+    // this only flushes it, but the browser's "save the page" dialog must
+    // stay out of it.
+    const WHEN = { explain: "!editorHasSelection && !dbcScript", analyze: "!dbcScript" };
+    for (const { id, chord } of dbc.commands.everywhere) {
+      const parts = chord.split("+"), key = parts.pop();
+      if (!parts.length && key.length === 1) continue;
+      const code = key.length === 1 ? C["Key" + key.toUpperCase()] : C[key[0].toUpperCase() + key.slice(1)];
+      const mods = (parts.includes("shift") ? K.Shift : 0) | (parts.includes("alt") ? K.Alt : 0) | code;
+      const give = () => dbc.commands.give(id);
+      if (!parts.includes("ctrl")) { ed.addCommand(mods, give, WHEN[id]); continue; }
+      ed.addCommand(K.CtrlCmd | mods, give, WHEN[id]);
+      if (isMac) ed.addCommand(K.WinCtrl | mods, give, WHEN[id]);
+    }
     for (let n = 1; n <= 9; n++) ed.addCommand(K.Alt | C["Digit" + n], () => dbc.cmd.pickTab(n - 1));
-    ed.addCommand(C.F1, () => dbc.cmd.help());
-    // snippets: the name before the caret then Tab (see "live snippets"),
-    // and Alt+S, the dialog — the TUI's ⌥S. Not in a snippet already being
-    // filled: there Tab is Monaco's, to the next stop.
+    // snippets: the name before the caret then Tab (see "live snippets").
+    // Not in a snippet already being filled: there Tab is Monaco's, to the
+    // next stop.
     ed.addCommand(C.Tab, () => {
       const w = snippetWord();
       if (w) expandSnippet(w.word, w.range, false);
     }, "dbcSnippetWord && !inSnippetMode");
-    ed.addCommand(K.Alt | C.KeyS, () => dbc.snippets && dbc.snippets.open());
     // A snippet row picked in the suggestion list (N-228) has just put its
     // name before the caret; this expands it there. The name is found by
     // its length back from the caret rather than by snippetWord, so a pick
@@ -1201,25 +1202,6 @@
       if (ed.getModel().getValueInRange(range) !== name) return;
       expandSnippet(name, range, false);
     });
-    // a new design tab (app.js newDesign): page-wide too, bound here so a
-    // Mac's Option+D does not type "∂" into the editor first
-    ed.addCommand(K.Alt | C.KeyD, () => dbc.cmd.newDesign && dbc.cmd.newDesign());
-    // and with Shift the saved designs (designer.js pickSaved)
-    ed.addCommand(K.Alt | K.Shift | C.KeyD, () => dbc.cmd.savedDesigns && dbc.cmd.savedDesigns());
-    // Format: Shift+Alt+F is Monaco's own key on Windows and macOS, but
-    // Linux's is Ctrl+Shift+I — bound here so the key list names one key
-    // everywhere, and so a selection formats just the selection, as the
-    // TUI's ⌥⇧F does (Monaco's Format Document ignores it). Script and
-    // pipeline tabs (Go, dbcjson) have no formatter, so there it does
-    // nothing.
-    ed.addCommand(K.Shift | K.Alt | C.KeyF, () => {
-      const s = ed.getSelection();
-      ed.trigger("dbc", s && !s.isEmpty() ? "editor.action.formatSelection" : "editor.action.formatDocument", null);
-    });
-    bind(0, C.KeyO, () => dbc.cmd.scripts());
-    // the sidebar fold: on a Mac, Ctrl+B is otherwise Monaco's cursor-left
-    // and never reaches the page's own Ctrl+B / ⌘B
-    bind(0, C.KeyB, () => dbc.cmd.toggleSidebar && dbc.cmd.toggleSidebar());
     // Fold and unfold at the caret: Monaco's Ctrl+Shift+[ and ] elsewhere,
     // but ⌘⌥[ and ] on a Mac — so Ctrl+Shift+[ and ] are added there, and
     // the menu's Fold rows can name one key for every platform. Not

@@ -10,9 +10,11 @@ package pages
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/rohanthewiz/element"
 
+	"github.com/rohanthewiz/dbc/commands"
 	"github.com/rohanthewiz/dbc/config"
 )
 
@@ -73,6 +75,9 @@ func (p Workbench) Render() string {
 	b.Html("lang", "en", "data-theme", theme).R(
 		head(b, "dbc web", p.Ver),
 		b.Body("data-ver", p.Ver).R(
+			// the commands table, for commands.js: data, not a script, so
+			// the CSP has nothing to say about it
+			b.Script("type", "application/json", "id", "commands").T(commands.PageJSON),
 			b.DivClass(p.appClass()).R(
 				p.topbar(b),
 				p.sidebar(b),
@@ -87,7 +92,7 @@ func (p Workbench) Render() string {
 					// the ▾ list are beside it, not in it, so they stay in reach
 					b.DivClass("qbar", "id", "qbar").R(
 						b.DivClass("qtabs", "id", "qtabs", "role", "tablist", "aria-label", "Query tabs").R(),
-						b.ButtonClass("qnew", "id", "qnew", "type", "button", "title", "New query tab (Alt+T)").T("+"),
+						b.ButtonClass("qnew", "id", "qnew", "type", "button", "title", tip("New query tab", "new-tab")).T("+"),
 						b.ButtonClass("qall", "id", "qall", "type", "button", "hidden", "hidden", "aria-haspopup", "menu",
 							"title", "All tabs", "aria-label", "All tabs").T("▾"),
 					),
@@ -136,7 +141,7 @@ func (p Workbench) Render() string {
 									b.Button("id", "flip-btn", "type", "button", "aria-pressed", "false",
 										"title", "Transpose: each row becomes a column — copies and exports follow (t)").T("⇄ Transpose"),
 									b.Button("id", "copy-btn", "type", "button", "title", "Copy the result or the selection").T("⧉ Copy ▾"),
-									b.Button("id", "export-btn", "type", "button", "title", "Download the result (Ctrl+E)").T("⤓ Export ▾"),
+									b.Button("id", "export-btn", "type", "button", "title", tip("Download the result", "export")).T("⤓ Export ▾"),
 								),
 							),
 						),
@@ -190,8 +195,8 @@ func (p Workbench) Render() string {
 					// the status line's spoken copy: a live region the
 					// ticking status bar can't be (dbc.setStatus, core.js)
 					b.SpanClass("sr-only", "id", "announce", "role", "status", "aria-live", "polite", "aria-atomic", "true").R(),
-					b.SpanClass("keys").T("Ctrl+Enter run · Ctrl+X explain · Ctrl+K stop · Ctrl+P history · Ctrl+I assistant · Alt+T new tab"),
-					b.ButtonClass("help-btn", "id", "help-btn", "type", "button", "title", "Every key (F1 or ?)").T("⌨ keys"),
+					b.SpanClass("keys").T(hints("run", "run", "explain", "explain", "stop", "stop", "history", "history", "chat", "assistant", "new-tab", "new tab")),
+					b.ButtonClass("help-btn", "id", "help-btn", "type", "button", "title", tip("Every command and key", "keys")).T("⌨ keys"),
 				),
 			),
 		),
@@ -213,9 +218,9 @@ func (p Workbench) appClass() string {
 // page is live; the wording must match there.
 func sideSplitTitle(hidden bool) string {
 	if hidden {
-		return "Show the sidebar (Ctrl+B)"
+		return tip("Show the sidebar", "sidebar")
 	}
-	return "Drag to resize the sidebar (double-click to reset, Ctrl+B to hide)"
+	return "Drag to resize the sidebar (double-click to reset, " + key("sidebar") + " to hide)"
 }
 
 func (p Workbench) topbar(b *element.Builder) any {
@@ -241,25 +246,25 @@ func (p Workbench) topbar(b *element.Builder) any {
 		),
 		b.SpanClass("busy", "id", "busy", "hidden", "hidden").T("●"),
 		b.DivClass("actions").R(
-			b.Button("id", "run", "type", "button", "title", "Run the statement under the caret (Ctrl+Enter)").T("▶ Run"),
-			b.Button("id", "run-all", "type", "button", "title", "Run every statement (Ctrl+Shift+Enter)").T("▶▶ Run all"),
+			b.Button("id", "run", "type", "button", "title", tip("Run the statement under the caret", "run")).T("▶ Run"),
+			b.Button("id", "run-all", "type", "button", "title", tip("Run every statement", "run-all")).T("▶▶ Run all"),
 			// a script tab's two (app.js "script tabs"); hidden in a query
 			// tab by the stylesheet, as Run all and Explain are in a script tab
 			b.Button("id", "check-btn", "type", "button",
 				"title", "Compile the script without running it, and list what is wrong (errors are also marked as you type)").T("✓ Check"),
-			b.Button("id", "save-btn", "type", "button", "title", "Save the script (Ctrl+S) — Run saves first too").T("⤓ Save"),
+			b.Button("id", "save-btn", "type", "button", "title", tip("Save the script", "save")+" — Run saves first too").T("⤓ Save"),
 			b.Button("id", "explain-btn", "type", "button",
-				"title", "Explain the statement under the caret (Ctrl+X with nothing selected; Ctrl+Shift+X analyzes)").T("◈ Explain"),
+				"title", "Explain the statement under the caret ("+key("explain")+" with nothing selected; "+key("analyze")+" analyzes)").T("◈ Explain"),
 			// a new design tab: the query designer (designer.js, web/design.go)
 			b.Button("id", "design-btn", "type", "button",
-				"title", "Design a query on a canvas — checked for correctness and speed as you build it (Alt+D)").T("◇ Design"),
-			b.Button("id", "stop", "type", "button", "disabled", "disabled", "title", "Stop the run or connect (Ctrl+K)").T("■ Stop"),
-			b.Button("id", "history-btn", "type", "button", "title", "Past statements, here and in the TUI (Ctrl+P)").T("⟲ History"),
-			b.Button("id", "scripts-btn", "type", "button", "title", "Go scripts, pipelines and jobs: run, edit, start one (Ctrl+O)").T("▷ Scripts"),
-			b.Button("id", "runs-btn", "type", "button", "title", "Every run of a job or a pipeline, drilled into (Alt+R)").T("◷ Runs"),
-			b.Button("id", "chat-btn", "type", "button", "title", "The assistant: ask about the query or result (Ctrl+I)").T("✦ Assistant"),
+				"title", tip("Design a query on a canvas — checked for correctness and speed as you build it", "design")).T("◇ Design"),
+			b.Button("id", "stop", "type", "button", "disabled", "disabled", "title", tip("Stop the run or connect", "stop")).T("■ Stop"),
+			b.Button("id", "history-btn", "type", "button", "title", tip("Past statements, here and in the TUI", "history")).T("⟲ History"),
+			b.Button("id", "scripts-btn", "type", "button", "title", tip("Go scripts, pipelines and jobs: run, edit, start one", "scripts")).T("▷ Scripts"),
+			b.Button("id", "runs-btn", "type", "button", "title", tip("Every run of a job or a pipeline, drilled into", "runs")).T("◷ Runs"),
+			b.Button("id", "chat-btn", "type", "button", "title", tip("The assistant: ask about the query or result", "chat")).T("✦ Assistant"),
 			// the Learn SQL pane (learn.js): the interactive SQL course
-			b.Button("id", "learn-btn", "type", "button", "title", "Learn SQL: an interactive course, from SELECT to window functions (Alt+L)").T("✎ Learn"),
+			b.Button("id", "learn-btn", "type", "button", "title", tip("Learn SQL: an interactive course, from SELECT to window functions", "learn")).T("✎ Learn"),
 			b.ButtonClass("iconbtn", "id", "theme-btn", "type", "button", "title", "Switch light / dark", "aria-label", "Switch light / dark").T("◐"),
 		),
 	)
@@ -388,7 +393,7 @@ func (p Workbench) connsList(b *element.Builder) any {
 				// folds the column away; the › tab on the edge (side-split)
 				// is its mirror and brings it back
 				b.ButtonClass("hadd side-fold", "id", "side-fold", "type", "button",
-					"title", "Hide the sidebar (Ctrl+B)", "aria-label", "Hide the sidebar").T("‹"),
+					"title", tip("Hide the sidebar", "sidebar"), "aria-label", "Hide the sidebar").T("‹"),
 			),
 		)
 		// conns.js redraws this list when a connection is added, edited or
@@ -462,7 +467,7 @@ func (p Workbench) chat(b *element.Builder) any {
 			"title", "Drag to resize (double-click to reset)").R(),
 		b.DivClass("cbar").R(
 			b.ButtonClass("cmodel", "id", "chat-model", "type", "button", "title", "Model, effort and assistant").T("✦ Assistant ▾"),
-			b.ButtonClass("cstop", "id", "chat-stop", "type", "button", "hidden", "hidden", "title", "Stop the answer (Ctrl+K)").T("■ stop"),
+			b.ButtonClass("cstop", "id", "chat-stop", "type", "button", "hidden", "hidden", "title", tip("Stop the answer", "stop")).T("■ stop"),
 			b.Button("id", "chat-new", "type", "button", "title", "Save this conversation and start a new one").T("⟲ new"),
 			b.ButtonClass("mclose", "id", "chat-close", "type", "button", "title", "Close the pane (the conversation stays)").T("✕"),
 		),
@@ -517,9 +522,26 @@ func (p Workbench) learn(b *element.Builder) any {
 	return nil
 }
 
+// key is the key that gives a command in the page (package commands, the
+// one table of them), as it is shown: "Ctrl+Enter".
+func key(id string) string { return commands.Key(commands.Web, id) }
+
+// tip is a button's title: what it does, then its command's key.
+func tip(what, id string) string { return what + " (" + key(id) + ")" }
+
+// hints is the status bar's row of keys, from pairs of a command and the
+// word for it.
+func hints(pairs ...string) string {
+	var out []string
+	for i := 0; i+1 < len(pairs); i += 2 {
+		out = append(out, key(pairs[i])+" "+pairs[i+1])
+	}
+	return strings.Join(out, " · ")
+}
+
 // scripts are the workbench's modules, in load order: core first (the
 // shared API, log and state), app last (boot, which uses all the others).
-var scripts = []string{"core.js", "ui.js", "editor.js", "grid.js", "plan.js", "planview.js", "erdview.js", "hl.js", "chat.js", "conns.js", "tabgroups.js", "drafts.js", "snippets.js", "scripts.js", "stage.js", "pipelines.js", "runs.js", "jobs.js", "designer.js", "learn.js", "app.js"}
+var scripts = []string{"core.js", "ui.js", "commands.js", "editor.js", "grid.js", "plan.js", "planview.js", "erdview.js", "hl.js", "chat.js", "conns.js", "tabgroups.js", "drafts.js", "snippets.js", "scripts.js", "stage.js", "pipelines.js", "runs.js", "jobs.js", "designer.js", "learn.js", "palette.js", "app.js"}
 
 // head is the <head> every page shares: the theme as CSS variables, the
 // stylesheet, and the script (deferred, so it runs once the DOM is parsed).

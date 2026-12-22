@@ -38,20 +38,6 @@ ten session docs in `ai_docs/claude_sessions/`
 
 ## Open
 
-- **N-358** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
-  One command table, one palette. The same keys are written by hand in
-  `tui/help.go`, `KEYS` in `web/static/js/app.js:5283`, the README and the
-  menus. Put them in one Go package: id, name, keys per UI, where it
-  applies, and why it can't run now. **Decided 2026-12-22: F1 becomes the
-  palette** in both UIs, and an empty box shows the keys list, so nothing is
-  lost. Type "transp", press Enter, it runs. Tables, connections, consoles
-  and scripts are findable in the same box. A test fails when a command has
-  no entry. Keep the keystroke budgets in the tests. Large: several commits.
-  N-359 builds on it. (UI/UX plan U-14, phase 3)
-  **Done 2026-12-22:** the table (package `commands`) and the TUI: its keys,
-  menu rows, keys list and palette all read it. **Left:** dbc web, whose
-  `KEYS` is still by hand.
-
 - **N-359** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   A toolbar in groups. Web: eleven controls of equal weight become `Run ▾`
   (run, run all, explain, analyze) with Stop, then `New ▾` (query, design,
@@ -886,6 +872,18 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-358** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  One command table, one palette. The same keys are written by hand in
+  `tui/help.go`, `KEYS` in `web/static/js/app.js:5283`, the README and the
+  menus. Put them in one Go package: id, name, keys per UI, where it
+  applies, and why it can't run now. **Decided 2026-12-22: F1 becomes the
+  palette** in both UIs, and an empty box shows the keys list, so nothing is
+  lost. Type "transp", press Enter, it runs. Tables, connections, consoles
+  and scripts are findable in the same box. A test fails when a command has
+  no entry. Keep the keystroke budgets in the tests. Large: several commits.
+  N-359 builds on it. (UI/UX plan U-14, phase 3)
+  closed 2026-12-22, `SESSION`: package `commands` is the one table: 100 commands (89 the TUI has, 69 dbc web has) with their name, other words for them, keys in each UI, pane and needs. Both UIs take their keys, their menus' key hints, the web's button titles and the keys list from it. F1 is the palette in both: type, Enter; tables, connections, consoles and scripts are in the same box; what cannot run now is dim and says why; with nothing typed it is the keys list. A script opens rather than runs. A pane's own command is given by pressing its key in the pane. Tests hold the table, the two UIs' key switches, the page's acts and both README tables to each other (the README had never listed 30 keys), each UI has a test that gives every command and looks for a change, and the two scorers share one file of cases. Found on the way and fixed: in dbc web a transposed grid carried over to a tab with no result.
 
 - **N-357** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   Show the real transaction. The "session state" badge appears after any

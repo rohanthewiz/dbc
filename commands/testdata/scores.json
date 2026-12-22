@@ -1,0 +1,16 @@
+[
+  {"name": "Transpose the result", "also": "turn flip side", "q": "transp", "score": 8},
+  {"name": "Transpose the result", "also": "turn flip side", "q": "TRANS res", "score": 13},
+  {"name": "Transpose the result", "also": "turn flip side", "q": "flip", "score": 1},
+  {"name": "Transpose the result", "also": "turn flip side", "q": "lip", "score": 0},
+  {"name": "Transpose the result", "also": "turn flip side", "q": "transp zzz", "score": 0},
+  {"name": "Roll back the transaction", "also": "rollback undo", "q": "trans", "score": 5},
+  {"name": "Roll back the transaction", "also": "rollback undo", "q": "action", "score": 2},
+  {"name": "Undo", "also": "", "q": " undo ", "score": 16},
+  {"name": "audit_log", "also": "", "q": "log", "score": 5},
+  {"name": "public.orders", "also": "", "q": "orders", "score": 5},
+  {"name": "analog_log", "also": "", "q": "log", "score": 5},
+  {"name": "old_transfers", "also": "", "q": "old trans", "score": 13},
+  {"name": "Größe", "also": "", "q": "GRÖ", "score": 8},
+  {"name": "cats", "also": "", "q": "", "score": 0}
+]

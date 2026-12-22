@@ -2166,7 +2166,7 @@
     function items(name) {
       return [
         { label: "Open in a tab", act: () => edit(name) },
-        { label: "Save and run", key: "Ctrl+Enter", act: async () => { await edit(name); run(name, ""); } },
+        { label: "Save and run", key: dbc.commands.keyOf("run"), act: async () => { await edit(name); run(name, ""); } },
         { label: "Run with parameters…", act: async () => { await edit(name); run(name, "", true); } },
         { label: "Preview", act: async () => { await edit(name); preview(name, ""); } },
         { label: "Export as Go…", act: () => exportGo(name) },

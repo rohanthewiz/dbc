@@ -4,12 +4,14 @@
 //
 //   core.js    dbc.api, dbc.putLayout, dbc.log (one per connection), dbc.setStatus, dbc.state, dbc.cmd
 //   ui.js      dbc.menu, dbc.modal, dbc.clip        (menus, dialogs, clipboard)
+//   commands.js dbc.commands                        (the commands table: what each does, its keys)
 //   editor.js  dbc.editor                           (textarea → Monaco)
 //   grid.js    dbc.grid                             (the virtualized results grid)
 //   plan.js    DbcPlan                              (the plan view, shared with the standalone page)
 //   hl.js      dbc.hl                               (code-block syntax highlighting)
 //   chat.js    dbc.chat                             (the assistant pane)
 //   tabgroups.js dbc.groups                         (query-tab groups: the model and its menus)
+//   palette.js dbc.palette                          (F1: find a command, a table, a script; every key)
 //   app.js     boot, query tabs, the event stream, commands, keys
 //
 // dbc.cmd is the command table (run, stop, explain, history, …). app.js

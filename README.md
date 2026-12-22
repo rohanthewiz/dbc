@@ -2110,7 +2110,12 @@ file's connections are changed in the file. The TUI has the same form —
 | `Alt+D` · `Alt+Shift+D` | a new design tab: [the query designer](#the-query-designer) · the saved designs, to reopen one |
 | `{` · `}` · `P` · `r` · `S` · `x` | in the results: previous · next result tab · pin · rerun its query into it · share with the assistant · close |
 | `F2` · double-click a result tab | rename it (↻ keeps the name, another query run into the tab clears it; an empty name gives back its query's) |
-| `F1` or `?` | every key, with a box to filter them: what a key does (`copy`), the key itself (`ctrl+e`) or a heading (`plan`) |
+| `Enter` · `y` · `Y` · `c` | in the grid: inspect the value · copy the value or range · the row · the copy menu |
+| `t` · `s` · `-` · `+` · `=` · `p` | in the grid: transpose · sort by the column · hide it · show every hidden one · fit it · over to the plan |
+| `e` · `a` · `y` · `Y` · `m` · `s` · `b` · `A` · `p` | in the plan: explain again · analyze · copy as text · the engine's own output · as Mermaid · save as an image or PDF · open as a page · ask the assistant · back to the results |
+| `Ctrl+Z` · `Ctrl+Shift+Z` · `Ctrl+A` | in the editor: undo · redo · select all |
+| `Alt+L` · `Ctrl+B` | the Learn SQL pane · hide the sidebar, and back |
+| `F1` or `?` | the palette, as in the TUI: type what to do (`transp`, `docker`, `light`) or the name of a table, a connection, a console or a script, and `Enter` does it; what cannot run now is dim and says why. With nothing typed it is every key, and typing finds those too: what a key does (`copy`), the key itself (`ctrl+e`) or a heading (`plan`) |
 
 On a Mac, `⌘` works wherever `Ctrl` is listed.
 

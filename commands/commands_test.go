@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
@@ -80,9 +81,16 @@ func TestReadmeHasEveryKey(t *testing.T) {
 		t.Fatal("the README has no Keys section")
 	}
 	keys, _, _ = strings.Cut(keys, "\n## ")
-	for _, c := range Of(TUI) {
-		if ch := c.Chords(TUI); len(ch) > 0 && !strings.Contains(keys, "`"+Spell(Web, ch[0])+"`") {
-			t.Errorf("the README's Keys has no `%s` (%s)", Spell(Web, ch[0]), c.ID)
+	_, page, ok := strings.Cut(string(b), "\n**Keys.** The TUI's, bent")
+	if !ok {
+		t.Fatal("the README has no Keys table for dbc web")
+	}
+	page, _, _ = strings.Cut(page, "\nOn a Mac,")
+	for ui, table := range map[UI]string{TUI: keys, Web: page} {
+		for _, c := range Of(ui) {
+			if ch := c.Chords(ui); len(ch) > 0 && !strings.Contains(table, "`"+Spell(Web, ch[0])+"`") {
+				t.Errorf("the README's Keys (%s) has no `%s` (%s)", map[UI]string{TUI: "TUI", Web: "web"}[ui], Spell(Web, ch[0]), c.ID)
+			}
 		}
 	}
 }
@@ -99,6 +107,27 @@ func TestSpell(t *testing.T) {
 	}
 	if got := Keys(Web, "run"); got != "Ctrl+Enter · Ctrl+R" {
 		t.Errorf("run's keys are %q", got)
+	}
+}
+
+// Score's rules as numbers. The page's own score (web/static/js/palette.js)
+// is held to the same file by web/e2e, so the two cannot drift apart.
+func TestScores(t *testing.T) {
+	b, err := os.ReadFile("testdata/scores.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Name, Also, Q string
+		Score         int
+	}
+	if err := json.Unmarshal(b, &cases); err != nil || len(cases) < 10 {
+		t.Fatalf("%d cases: %v", len(cases), err)
+	}
+	for _, c := range cases {
+		if got := Score(c.Name, c.Also, c.Q); got != c.Score {
+			t.Errorf("Score(%q, %q, %q) = %d, want %d", c.Name, c.Also, c.Q, got, c.Score)
+		}
 	}
 }
 

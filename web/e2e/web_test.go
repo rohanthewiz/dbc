@@ -80,6 +80,7 @@ func TestWeb(t *testing.T) {
 		{"code blocks highlighted", codeHighlight},
 		{"tab groups", tabGroups},
 		{"many tabs stay findable", manyTabs},
+		{"F1 finds and runs, every command does something", palette},
 		{"fold the recent conversations", foldRecentChats},
 		{"script tabs", scriptTabs},
 		{"pipeline tabs", pipelineTabs},

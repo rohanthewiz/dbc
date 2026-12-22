@@ -32,6 +32,7 @@
 
   const dbc = window.dbc;
   const { api, log, setStatus, state, el } = dbc;
+  const { keyOf } = dbc.commands; // the key shown beside a menu row
 
   // sessionStorage keys: the window, and each query tab's workspace. Per
   // browser tab, so two browser tabs of dbc web are two windows.
@@ -1377,7 +1378,7 @@
       { label: "Preview rows", key: "Enter", act: () => preview(name) },
       { label: "Show columns", key: "c", act: () => columns(name) },
       { label: "Diagram around it (ERD)", key: "e", act: () => dbc.erd.open(name) },
-      { label: "Design a query from it", key: "Alt+D", act: () => newDesign(name) },
+      { label: "Design a query from it", key: keyOf("design"), act: () => newDesign(name) },
       { label: "Insert the name at the caret", act: () => dbc.editor.insert(name) },
       { label: "Copy name", act: () => dbc.clip.copyText(name, view ? "the view name" : "the table name") },
       ...foldItems(),
@@ -1841,6 +1842,7 @@
       const pc = cons.get(docOf(prev));
       if (pc) pc.text = prev.buffer; // what a textarea editor reopens it with
       prev.grid = dbc.grid.snapshot();
+      prev.flip = dbc.grid.view().flip; // the tab's, with a result or without
       keepView(prev, prev.grid);
       prev.planOpen = dbc.cmd.planOpen();
       // A tab just closed is not saved: reallyClose brings its neighbour on
@@ -1888,6 +1890,7 @@
     renderTabs();
     saveLayout(Object.assign({ tab: t.key }, plansChanged()));
     dbc.cmd.resetPlan();
+    dbc.grid.orient(t.flip);
     dbc.grid.clear();
     drawResultTabs(null);
     drawSets(null);
@@ -2366,85 +2369,28 @@
     learnTab,
     nextConsole: () => nextConsole(state.tab),
     exportMenu: () => dbc.grid.exportMenu(),
+    // what commands.js gives and asks beside the above
+    endTx, focusTables,
+    toggleTheme: () => toggleTheme(),
+    showSidebar: () => setSideHidden(false),
+    resultTab: () => curResultTab(),
+    tabCount: () => tabs.length,
   });
 
   // ── keys ───────────────────────────────────────────────────────────────
-  // The TUI's chords where the browser lets a page take them (Ctrl+R would
-  // otherwise reload, Ctrl+P print), and the web's usual Ctrl+Enter beside
-  // them. On a Mac Cmd works as Ctrl. Monaco binds the same chords itself
-  // (editor.js) and marks the event handled, so they do not fire twice.
+  // The table's chords (commands.js) and Alt+1…9. They are the TUI's where
+  // the browser lets a page take them (Ctrl+R would otherwise reload,
+  // Ctrl+P print), and the web's usual Ctrl+Enter beside them. Query tabs
+  // are on Alt: a page cannot have Ctrl+T, Ctrl+W or Ctrl+1…9 — the browser
+  // keeps its own tabs' keys. Monaco binds the same chords itself
+  // (editor.js bindKeys) and marks the event handled, so they do not fire
+  // twice.
   document.addEventListener("keydown", (e) => {
-    if (e.defaultPrevented || dbc.modal.isOpen() || dbc.menu.isOpen()) return;
-    // Query tabs are on Alt: a page cannot have Ctrl+T, Ctrl+W or
-    // Ctrl+1…9 — the browser keeps its own tabs' keys. e.code, not e.key:
-    // on a Mac, Alt+T types "†".
-    if (e.altKey && !e.ctrlKey && !e.metaKey) {
-      if (e.code === "KeyT") { e.preventDefault(); newTab(); return; }
-      if (e.code === "KeyW") { e.preventDefault(); closeTab(state.tab); return; }
-      if (e.code === "KeyN") { e.preventDefault(); newConsole(state.tab); return; }
-      if (e.code === "KeyC") { e.preventDefault(); nextConsole(state.tab); return; }
-      // the Runs view: every run of a job or a pipeline (runs.js)
-      if (e.code === "KeyR") { e.preventDefault(); runsKit.open(); return; }
-      // the snippets dialog (snippets.js); Monaco binds it too, for focus
-      // in the editor
-      if (e.code === "KeyS") { e.preventDefault(); dbc.snippets.open(); return; }
-      // a new design tab: the query designer (designer.js); with Shift,
-      // the saved designs to reopen one
-      if (e.code === "KeyD") { e.preventDefault(); if (e.shiftKey) designKit.pickSaved(); else newDesign(""); return; }
-      // the Learn SQL pane (learn.js)
-      if (e.code === "KeyL") { e.preventDefault(); dbc.learn.toggle(); return; }
-      const n = /^Digit([1-9])$/.exec(e.code);
-      if (n) { e.preventDefault(); pickTab(+n[1] - 1); return; }
-    }
-    if (e.key === "F1" || (e.key === "?" && !typing(e.target))) {
-      e.preventDefault();
-      help();
-      return;
-    }
-    const mod = e.ctrlKey || e.metaKey;
-    if (!mod) return;
-    const k = e.key.toLowerCase();
-    if (k === "enter" || k === "r") {
-      e.preventDefault();
-      run(e.shiftKey);
-    } else if (k === "k") {
-      e.preventDefault();
-      stop();
-    } else if (k === "p") {
-      e.preventDefault();
-      history();
-    } else if (k === "e") {
-      e.preventDefault();
-      dbc.grid.exportMenu();
-    } else if (k === "b" && !e.shiftKey && !e.altKey) {
-      // the sidebar, folded and back — VS Code's key for its own side bar
-      e.preventDefault();
-      setSideHidden(!sideHidden());
-    } else if (k === "i" && !e.shiftKey) {
-      e.preventDefault();
-      dbc.cmd.assistant();
-    } else if (k === "o" && !e.shiftKey) {
-      e.preventDefault();
-      scripts();
-    } else if (k === "s" && !e.shiftKey && !e.altKey) {
-      // a script tab's save; a query tab's console flush — and never the
-      // browser's "save page" dialog
-      e.preventDefault();
-      saveNow(state.tab);
-    } else if (k === "x" && (e.shiftKey || !dbc.editor.selection())) {
-      // explain; with a selection and no Shift it is cut, as ever (the
-      // plain editor's path — Monaco binds these itself, see editor.js)
-      const design = state.tab && state.tab.design;
-      if ((!dbc.editor.hasFocus() && !design) || (state.tab && (state.tab.script || state.tab.pipeline || state.tab.job))) return;
-      if (design && typing(e.target)) return; // a field of the designer's: its own cut
-      e.preventDefault();
-      dbc.cmd.explain(e.shiftKey);
-    }
+    if (e.defaultPrevented || dbc.modal.isOpen() || dbc.menu.isOpen() || dbc.commands.key(e)) return;
+    // e.code, not e.key: on a Mac, Alt+1 types "¡"
+    const n = e.altKey && !e.ctrlKey && !e.metaKey && /^Digit([1-9])$/.exec(e.code);
+    if (n) { e.preventDefault(); pickTab(+n[1] - 1); }
   });
-
-  // typing is whether a key is going into text — where "?" is a character,
-  // not a request for help.
-  const typing = (t) => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
   const held = (b) => b.getAttribute("aria-disabled") === "true"; // see setBusy
   els.run.addEventListener("click", () => { if (!held(els.run)) run(false); });
@@ -3086,8 +3032,8 @@
         why: n === t.console ? "it is the one in this tab" : "", act: () => showConsole(t, t.cdb, n, "") });
     }
     return items.concat([
-      { label: "+ New console", key: "Alt+N", act: () => newConsole(t) },
-      { label: "Next console", key: "Alt+C", act: () => nextConsole(t) },
+      { label: "+ New console", key: keyOf("new-console"), act: () => newConsole(t) },
+      { label: "Next console", key: keyOf("next-console"), act: () => nextConsole(t) },
       { label: "Rename console…", act: () => renameConsole(t) },
       { label: "Delete console…", act: () => deleteConsole(t) },
     ]);
@@ -4100,20 +4046,20 @@
       { head: "result tab" },
       // picking the row is the ask, but a write still gets rerun's
       // confirm: a menu row is one misclick away from its neighbours
-      { label: "↻ Rerun query" + (r.writes ? " — it writes again" : ""), key: "r",
+      { label: "↻ Rerun query" + (r.writes ? " — it writes again" : ""), key: keyOf("rerun"),
         why: r.stmt ? "" : "a script's results — run the script again to refresh them", act: () => rerun(r) },
       // the tab's whole statement as it was run (r.stmt, the tooltip's
       // text — not the title, a cut preview or the user's name for the
       // tab); a script's tab has none, and the row says so, as rerun's
       { label: "⧉ Copy query", why: r.stmt ? "" : "a script's results — there is no single query to copy",
         act: () => dbc.clip.copyText(r.stmt, "the query") },
-      { label: r.pinned ? "Unpin — a run may replace it" : "Pin — a run opens a new tab instead", key: "P",
+      { label: r.pinned ? "Unpin — a run may replace it" : "Pin — a run opens a new tab instead", key: keyOf("pin"),
         act: () => resultTabOp(r.pinned ? "unpin" : "pin", r.id) },
-      { label: r.shared ? "✦ Stop sharing with the assistant" : "✦ Share with the assistant", key: "S",
+      { label: r.shared ? "✦ Stop sharing with the assistant" : "✦ Share with the assistant", key: keyOf("share"),
         why: r.shared || rtabState.canShare ? "" : noShare(),
         act: () => resultTabOp(r.shared ? "unshare" : "share", r.id) },
       { label: "Rename…", key: "F2", act: () => renameResultTab(r) },
-      { label: "Close this result tab", key: "x", act: () => resultTabOp("close", r.id) },
+      { label: "Close this result tab", key: keyOf("close-result"), act: () => resultTabOp("close", r.id) },
       { label: "Close unpinned tabs", why: unpinned ? "" : "every tab is pinned", act: () => resultTabOp("close-unpinned", 0) },
     ];
   }
@@ -4436,8 +4382,8 @@
     const name = t.job;
     return [
       { head: name },
-      { label: "Save", key: "Ctrl+S", act: () => saveNow(t) },
-      { label: "Save and run", key: "Ctrl+Enter", act: () => jobKit.run(name) },
+      { label: "Save", key: keyOf("save"), act: () => saveNow(t) },
+      { label: "Save and run", key: keyOf("run"), act: () => jobKit.run(name) },
       { label: "Run with parameters…", act: () => jobKit.run(name, true) },
       { label: "Check", act: () => checkNow(t) },
       { label: jobKit.face(name) === "runs" ? "Back to the canvas" : "Its runs", act: () => jobKit.setFace(name, jobKit.face(name) === "runs" ? "design" : "runs") },
@@ -4447,10 +4393,10 @@
       { label: "Move to the trash", act: () => jobKit.trash(name) },
       { label: "Copy path", act: () => jobKit.copyPath(name) },
       { head: "" },
-      { label: "Close tab", key: "Alt+W", why: tabs.length > 1 ? "" : "the last tab stays", act: () => closeTab(t) },
-      { label: "New query tab", key: "Alt+T", act: newTab },
-      { label: "Every run…", key: "Alt+R", act: () => runsKit.open() },
-      { label: "Scripts, pipelines and jobs…", key: "Ctrl+O", act: scripts },
+      { label: "Close tab", key: keyOf("close-tab"), why: tabs.length > 1 ? "" : "the last tab stays", act: () => closeTab(t) },
+      { label: "New query tab", key: keyOf("new-tab"), act: newTab },
+      { label: "Every run…", key: keyOf("runs"), act: () => runsKit.open() },
+      { label: "Scripts, pipelines and jobs…", key: keyOf("scripts"), act: scripts },
     ].concat(groups.tabItems(t, x, y));
   }
 
@@ -4459,8 +4405,8 @@
     const name = t.pipeline;
     return [
       { head: name },
-      { label: "Save", key: "Ctrl+S", act: () => saveNow(t) },
-      { label: "Save and run", key: "Ctrl+Enter", act: () => pipeKit.run(name, "") },
+      { label: "Save", key: keyOf("save"), act: () => saveNow(t) },
+      { label: "Save and run", key: keyOf("run"), act: () => pipeKit.run(name, "") },
       { label: "Run with parameters…", act: () => pipeKit.run(name, "", true) },
       { label: "Preview", act: () => pipeKit.preview(name, "") },
       { label: "Check", act: () => checkNow(t) },
@@ -4471,9 +4417,9 @@
       { label: "Move to the trash", act: () => pipeKit.trash(name) },
       { label: "Copy path", act: () => pipeKit.copyPath(name) },
       { head: "" },
-      { label: "Close tab", key: "Alt+W", why: tabs.length > 1 ? "" : "the last tab stays", act: () => closeTab(t) },
-      { label: "New query tab", key: "Alt+T", act: newTab },
-      { label: "Scripts and pipelines…", key: "Ctrl+O", act: scripts },
+      { label: "Close tab", key: keyOf("close-tab"), why: tabs.length > 1 ? "" : "the last tab stays", act: () => closeTab(t) },
+      { label: "New query tab", key: keyOf("new-tab"), act: newTab },
+      { label: "Scripts and pipelines…", key: keyOf("scripts"), act: scripts },
     ].concat(groups.tabItems(t, x, y));
   }
 
@@ -4482,17 +4428,17 @@
     const name = t.script;
     return [
       { head: name },
-      { label: "Save", key: "Ctrl+S", act: () => saveNow(t) },
-      { label: "Save and run", key: "Ctrl+Enter", act: () => runScriptTab(t) },
+      { label: "Save", key: keyOf("save"), act: () => saveNow(t) },
+      { label: "Save and run", key: keyOf("run"), act: () => runScriptTab(t) },
       { label: "Check", act: () => checkNow(t) },
       { label: "Rename…", act: () => scriptKit.rename(name) },
       { label: "Duplicate…", act: () => scriptKit.duplicate(name) },
       { label: "Move to the trash", act: () => scriptKit.trash(name) },
       { label: "Copy path", act: () => scriptKit.copyPath(name) },
       { head: "" },
-      { label: "Close tab", key: "Alt+W", why: tabs.length > 1 ? "" : "the last tab stays", act: () => closeTab(t) },
-      { label: "New query tab", key: "Alt+T", act: newTab },
-      { label: "Scripts…", key: "Ctrl+O", act: scripts },
+      { label: "Close tab", key: keyOf("close-tab"), why: tabs.length > 1 ? "" : "the last tab stays", act: () => closeTab(t) },
+      { label: "New query tab", key: keyOf("new-tab"), act: newTab },
+      { label: "Scripts…", key: keyOf("scripts"), act: scripts },
     ].concat(groups.tabItems(t, x, y));
   }
 
@@ -5103,12 +5049,12 @@
     const items = () => [
       { head: t.title },
       { label: "Rename…", act: () => rename(t) },
-      { label: "Close tab", key: "Alt+W", why: tabs.length > 1 ? "" : "the last tab stays — clear its editor instead",
+      { label: "Close tab", key: keyOf("close-tab"), why: tabs.length > 1 ? "" : "the last tab stays — clear its editor instead",
         act: () => closeTab(t) },
       { head: "" },
-      { label: "New query tab", key: "Alt+T", act: newTab },
-      { label: "New design tab", key: "Alt+D", act: () => newDesign("") },
-      { label: "Open a saved design…", key: "Alt+Shift+D", act: () => designKit.pickSaved() },
+      { label: "New query tab", key: keyOf("new-tab"), act: newTab },
+      { label: "New design tab", key: keyOf("design"), act: () => newDesign("") },
+      { label: "Open a saved design…", key: keyOf("designs"), act: () => designKit.pickSaved() },
     ].concat(t.design ? [{ label: t.designName ? "Save the design as… (a copy)" : "Save the design as…", act: () => saveDesignAs(t) }] : [],
       groups.tabItems(t, x, y), t.design ? [] : consoleItems(t));
     // the database's consoles as they are now — another window or the
@@ -5170,18 +5116,18 @@
       { label: "Cut", why: noSel, act: () => dbc.editor.cut() },
       { label: "Copy", why: noSel, act: () => dbc.clip.copyText(sel, "the selection") },
       { label: "Paste", act: () => dbc.editor.paste() },
-      { label: "Select all", key: "Ctrl+A", act: trigger("editor.action.selectAll") },
-      { label: "Undo", key: "Ctrl+Z", why: can.undo ? "" : "nothing to undo", act: trigger("undo") },
-      { label: "Redo", key: "Ctrl+Shift+Z", why: can.redo ? "" : "nothing to redo", act: trigger("redo") },
+      { label: "Select all", key: keyOf("select-all"), act: trigger("editor.action.selectAll") },
+      { label: "Undo", key: keyOf("undo"), why: can.undo ? "" : "nothing to undo", act: trigger("undo") },
+      { label: "Redo", key: keyOf("redo"), why: can.redo ? "" : "nothing to redo", act: trigger("redo") },
     ];
     // SQL only (editor.js registerFormatting): the selection when there is
     // one, as the TUI's row, else the whole buffer
     const format = sel
-      ? { label: "Format selection", key: "Shift+Alt+F", act: trigger("editor.action.formatSelection") }
-      : { label: "Format SQL", key: "Shift+Alt+F", act: trigger("editor.action.formatDocument") };
+      ? { label: "Format selection", key: keyOf("format"), act: trigger("editor.action.formatSelection") }
+      : { label: "Format SQL", key: keyOf("format"), act: trigger("editor.action.formatDocument") };
     // with a selection, the dialog's pick wraps it ($SELECTION$): the row
     // says so, as the TUI's
-    const snippets = { label: sel ? "Surround with snippet…" : "Insert snippet…", key: "Alt+S", act: () => dbc.snippets.open() };
+    const snippets = { label: sel ? "Surround with snippet…" : "Insert snippet…", key: keyOf("snippets"), act: () => dbc.snippets.open() };
     // the language's providers answer these — registerSymbols for SQL,
     // scripts.js for Go — and Monaco says so in place when the caret is
     // on nothing they know ("No definition found"), so they are never
@@ -5189,20 +5135,20 @@
     // symbol rules. A pipeline's JSON has no providers, so no such rows.
     const symbols = [
       { head: "" },
-      { label: "Go to definition", key: "F12", act: trigger("editor.action.revealDefinition") },
-      { label: "Go to usages", key: "Shift+F12", act: trigger("dbc.goToUsages") },
-      { label: "Rename…", key: "F2", act: trigger("editor.action.rename") },
+      { label: "Go to definition", key: keyOf("definition"), act: trigger("editor.action.revealDefinition") },
+      { label: "Go to usages", key: keyOf("usages"), act: trigger("dbc.goToUsages") },
+      { label: "Rename…", key: keyOf("rename"), act: trigger("editor.action.rename") },
     ];
     // Monaco's own command palette was reached through its right-click
     // menu (F1 is dbc's key list), so it moves here
     const palette = { label: "Command palette…", act: trigger("editor.action.quickCommand") };
-    const suggest = { label: "Suggest…", key: "Ctrl+Space", act: trigger("editor.action.triggerSuggest") };
+    const suggest = { label: "Suggest…", key: keyOf("suggest"), act: trigger("editor.action.triggerSuggest") };
     let items;
     if (t.script) {
       items = [
-        { label: "▶ Save and run", key: "Ctrl+Enter", act: () => runScriptTab(t) },
-        { label: "■ Stop", key: "Ctrl+K", why: stopWhy, act: stop },
-        { label: "Save", key: "Ctrl+S", act: () => saveNow(t) },
+        { label: "▶ Save and run", key: keyOf("run"), act: () => runScriptTab(t) },
+        { label: "■ Stop", key: keyOf("stop"), why: stopWhy, act: stop },
+        { label: "Save", key: keyOf("save"), act: () => saveNow(t) },
         { label: "Check", act: () => checkNow(t) },
         ...edit,
         // the Go snippets (N-229): the dialog lists them first here
@@ -5217,9 +5163,9 @@
       // or the job's own. Stop is not dimmed — the Stop button follows the
       // workspace's runs, not these.
       items = [
-        { label: "▶ Save and run", key: "Ctrl+Enter", act: () => run(false) },
-        { label: "■ Stop", key: "Ctrl+K", act: stop },
-        { label: "Save", key: "Ctrl+S", act: () => saveNow(t) },
+        { label: "▶ Save and run", key: keyOf("run"), act: () => run(false) },
+        { label: "■ Stop", key: keyOf("stop"), act: stop },
+        { label: "Save", key: keyOf("save"), act: () => saveNow(t) },
         { label: "Check", act: () => checkNow(t) },
         ...edit,
         { head: "" },
@@ -5233,16 +5179,16 @@
       else if (p && p.all === 1) [allWhy, allLabel] = ["the buffer holds one statement — Ctrl+Enter runs it", "all"];
       else if (p && p.same) allWhy = "the selection already covers every statement";
       items = [
-        { label: "▶ Run " + tag, key: "Ctrl+Enter", why: runWhy, act: () => run(false) },
-        { label: "▶ Run " + allLabel, key: "Ctrl+Shift+Enter", why: allWhy, act: () => run(true) },
-        { label: "■ Stop", key: "Ctrl+K", why: stopWhy, act: stop },
-        { label: "◈ Explain " + tag, key: "Ctrl+X", why: runWhy, act: () => dbc.cmd.explain(false) },
-        { label: "◈ Explain analyze (runs it, timed)", key: "Ctrl+Shift+X", why: runWhy, act: () => dbc.cmd.explain(true) },
+        { label: "▶ Run " + tag, key: keyOf("run"), why: runWhy, act: () => run(false) },
+        { label: "▶ Run " + allLabel, key: keyOf("run-all"), why: allWhy, act: () => run(true) },
+        { label: "■ Stop", key: keyOf("stop"), why: stopWhy, act: stop },
+        { label: "◈ Explain " + tag, key: keyOf("explain"), why: runWhy, act: () => dbc.cmd.explain(false) },
+        { label: "◈ Explain analyze (runs it, timed)", key: keyOf("analyze"), why: runWhy, act: () => dbc.cmd.explain(true) },
         ...edit,
         format,
         snippets,
         { head: "" },
-        { label: "History…", key: "Ctrl+P", act: history },
+        { label: "History…", key: keyOf("history"), act: history },
         // the right-click put the caret where it was clicked (editor.js
         // bindMenu), so the suggestions are for that spot
         suggest,
@@ -5259,8 +5205,8 @@
         // a line between statements, every one folds). Monaco's fold-all
         // chords start with Ctrl+K, which is Stop's — hence these rows.
         { head: "" },
-        { label: "Fold", key: "Ctrl+Shift+[", act: trigger("editor.fold") },
-        { label: "Unfold", key: "Ctrl+Shift+]", act: trigger("editor.unfold") },
+        { label: "Fold", key: keyOf("fold"), act: trigger("editor.fold") },
+        { label: "Unfold", key: keyOf("unfold"), act: trigger("editor.unfold") },
         { label: "Fold the other statements", act: trigger("editor.foldLevel1") },
         { label: "Unfold all", act: trigger("editor.unfoldAll") },
         palette,
@@ -5282,7 +5228,7 @@
       items.push({ label: (g === land ? "● " : "") + g.name + "  · " + groups.describe(g), act: () => newTab(g) });
     }
     if (!groups.count()) items.push({ label: "no groups yet — right-click a tab → Add to group…", why: "nothing to pick" });
-    items.push({ head: "" }, { label: "Beside " + state.tab.title + (land ? " (" + land.name + ")" : ""), key: "Alt+T", act: () => newTab() });
+    items.push({ head: "" }, { label: "Beside " + state.tab.title + (land ? " (" + land.name + ")" : ""), key: keyOf("new-tab"), act: () => newTab() });
     dbc.menu.open(x, y, items);
   }
 
@@ -5536,194 +5482,26 @@
   }
   els.theme.addEventListener("click", toggleTheme);
 
-  // ── keyboard help ──────────────────────────────────────────────────────
-  // F1, ?, or the ⌨ button. Grouped by where the keys work; the chords
-  // bent to fit a browser (Ctrl+I, Alt+T, …) are the ones listed.
-  const KEYS = [
-    ["Editor", [
-      ["Ctrl+Enter · Ctrl+R", "run the statement under the caret (or the selection)"],
-      ["Ctrl+Shift+Enter · Ctrl+Shift+R", "run every statement — either asks before a risky one"],
-      ["Ctrl+X (nothing selected)", "explain the statement"],
-      ["Ctrl+Shift+X · Alt+X", "explain analyze — runs it to time each step"],
-      ["Ctrl+K", "stop the run or the connect"],
-      ["Shift+Alt+F", "format the selection, or the whole buffer (unwraps a query pasted from a log line: its quotes and \\n escapes)"],
-      ["name Tab", "expand the snippet of that name — a SQL one in a query tab, a Go one in a script tab; then Tab / Shift+Tab step through its fields, Esc ends"],
-      ["Alt+S", "snippets — insert one (a $SELECTION$ snippet wraps the selection), new, edit, delete"],
-      ["Ctrl+P", "history of the tab's database (Tab: every database) — insert a past statement"],
-      ["Ctrl+E", "export the result"],
-      ["Ctrl+O", "scripts, pipelines and jobs — run, edit or start one (see Script tabs, Pipeline tabs, Job tabs)"],
-      ["Alt+R", "every run of a job or a pipeline, and each one drilled into (see Runs)"],
-      ["Ctrl+I", "the assistant — and back"],
-      ["Alt+L", "Learn SQL: the interactive SQL course, in a pane beside the editor — and back"],
-      ["Ctrl+B", "hide the sidebar — and back"],
-      ["Ctrl+Space", "suggestions from the schema (also as you type, and after “.”)"],
-      ["Tab · Enter · Esc", "in the suggestions: pick · pick · close"],
-      ["F12 · Ctrl+click", "on a table alias, a CTE name or a column the query names: go to where it is declared"],
-      ["Shift+F12", "Go to Usages: list its uses in the statement"],
-      ["F2", "rename it everywhere in the statement (also in the right-click menu)"],
-      ["Ctrl+Shift+[ · Ctrl+Shift+]", "fold · unfold the statement or (…) block at the caret — also the gutter's arrows; fold the other statements in the right-click menu (on a Mac: Ctrl, or ⌘⌥)"],
-      ["right-click · Shift+F10", "the editor's menu: run, explain, stop, the clipboard, history, folding, the tab's consoles"],
-    ]],
-    ["Query tabs", [
-      ["▾ beside the tabs", "every tab by name, once they do not all fit"], ["Alt+T", "new tab"], ["Alt+W", "close the tab"], ["Alt+1 … Alt+9", "go to tab N"],
-      ["Alt+N · Alt+C", "new console · next console of the tab's database (right-click a tab for the list)"],
-      ["double-click a tab", "rename it"],
-      ["right-click a tab → Add to group…", "group tabs: by hand, or every tab on a connection"],
-      ["right-click +", "new tab in a group of your choice (+ is coloured for the group Alt+T joins)"],
-      ["click · right-click a group's chip", "collapse or expand it · its menu (rename, ungroup, its tabs)"],
-    ]],
-    ["Script tabs", [
-      ["Ctrl+O · ▷ Scripts", "the scripts browser: Enter runs · Shift+Enter edits · F2 renames · Ctrl+Delete trashes · Alt+N new"],
-      ["Ctrl+Enter · ▶ Run", "save the script, then run it"],
-      ["Ctrl+S", "save it (a script never autosaves; unsaved edits survive a reload in this browser)"],
-      ["✓ Check", "compile it without running — errors are also marked as you type, each message shown after its line"],
-      ["F12 · Ctrl+click", "on a name the script declares: go to its declaration"],
-      ["Shift+F12", "Go to Usages: list them — scope-aware, so a shadowing err is its own; an sdb member's from the same s"],
-      ["Ctrl+Space · s. · sdb.", "the sdb API: methods, fields and their docs; connection names inside a connection argument"],
-      ["click a connection", "put its name in at the caret"],
-      ["Result 1 · 2 · 3", "on the results bar: each result the script showed"],
-    ]],
-    ["Design tabs (Alt+D · ◇ Design)", [
-      ["click · drag a table", "from the list on the left: onto the canvas, joined by its foreign keys (related tables are listed first)"],
-      ["tick a column · click a column", "show it in the result · its menu: aggregates, filter on it, sort by it"],
-      ["drag a column onto another table's", "join on those columns; click the join's label to change its kind — inner, left, full, has any, has none, summarize"],
-      ["Guide", "what is wrong or slow, why, and fixes to apply (Ctrl+Z takes one back) — and the engine's own plan"],
-      ["Story · SQL", "the query in plain words · the statement it writes"],
-      ["Ctrl+Enter · Ctrl+X", "run it into the grid · explain it"],
-      ["drag the background · wheel · Ctrl+wheel · f", "pan · pan · zoom · fit"],
-      ["Delete · Ctrl+Z · Ctrl+Shift+Z", "remove the selected table or join · undo · redo"],
-      ["⤓ Save as… · Alt+Shift+D", "keep the design under a name, saved as you go, so it outlives its tab · the saved designs: open one, Alt+D deletes"],
-      ["right-click a query → ◇ Open as a design", "the statement Run would run, on the canvas for the guide to judge — what a design cannot say is refused, with why"],
-    ]],
-    ["Pipeline tabs", [
-      ["Ctrl+O → Pipelines", "open one, copy an example, or start a new one (the browser's + New)"],
-      ["drag a plugin", "from the palette onto a lane: a node there · onto empty canvas: a new fragment · a click adds it after the selected node"],
-      ["drag an output ● to a card", "wire them: rows flow from one into the other (a node takes one input; a new wire replaces it)"],
-      ["click · Delete · Ctrl+D", "select a card, wire or lane · remove it · duplicate the node"],
-      ["drag the background · wheel · Ctrl+wheel · f", "pan · pan · zoom · fit"],
-      ["◎ Preview", "run it on real data, writing nothing: every sink's rows land in the grid (a lane's ◎: that fragment alone)"],
-      ["Ctrl+Enter · ▶ Run · ■ Stop", "save, then run it in the server's engine — the cards count rows as it goes · stop it"],
-      ["Ctrl+S · ✓ Check", "save it · list what the check finds (also marked ⚠ as you edit)"],
-      ["{ } JSON · ⇪ Go", "edit the same pipeline as JSON · export it as a dbc script in a script tab"],
-      ["click a connection", "set it on the selected node"],
-    ]],
-    ["Job tabs", [
-      ["Ctrl+O → Jobs", "open one, copy an example, or start a new one (+ New ▾ → Job)"],
-      ["drag a pipeline", "from the palette onto a card: a step that waits for it · onto the canvas: a step (after the selected one) · a click adds it after the selected step"],
-      ["drag an output ● to a card", "that card's step now waits for this one (a loop is refused)"],
-      ["click · Delete · Ctrl+D", "select a step or a dependency · remove it · duplicate the step"],
-      ["drag the background · wheel · Ctrl+wheel · f", "pan · pan · zoom · fit — the cards are placed by the server, ranked by their dependencies"],
-      ["the inspector", "with nothing selected: the job's params, cron lines (each with its next fires), zone, webhook and policy"],
-      ["Ctrl+Enter · ▶ Run · ■ Stop", "save, then run it — the tab turns to its runs, on the new run's page · stop it"],
-      ["⊞ Design · ◷ Runs", "the canvas · this job's runs (the cards show the newest run's states)"],
-      ["Ctrl+S · ✓ Check · { } JSON", "save · list what the check finds · edit the same job as JSON"],
-    ]],
-    ["Runs (Alt+R · ◷ Runs)", [
-      ["Alt+R", "every run of a job or a pipeline: this page's, scheduled ones, a cron's dbc job run"],
-      ["↑↓ · Enter · click", "move · open the run's page"],
-      ["a step's card · a fragment's row", "a job's step: its fragments on the run's time axis · a fragment: its nodes' counters"],
-      ["Backspace · ‹ Runs", "back to the list"],
-      ["■ Stop · ⧉ id · ↗", "stop a running run · copy its id (dbc run show ID) · open its job or pipeline"],
-    ]],
-    ["Results grid", [
-      ["arrows · Shift+arrows", "move · extend the range"], ["g · G", "first · last row"],
-      ["Enter · double-click", "inspect the value"], ["y · Y", "copy the value or range · the row"],
-      ["- · + · =", "hide the column · show all · fit it"], ["s · click a header", "sort by the column: asc, desc, off"],
-      ["t · ⇄ Transpose", "turn the grid on its side — each row a column; copies and exports follow"],
-      ["p", "the plan, when there is one"],
-    ]],
-    ["Result tabs", [
-      ["click a tab · { · }", "show it · the previous · the next (in the grid or the plan)"],
-      ["P · right-click a tab", "pin it: a run then opens a new tab instead of replacing it · rerun, pin, share, close"],
-      ["r · ↻", "rerun its query into the same tab, pinned or not (a statement that writes asks first) — ↻ is on the tab on screen"],
-      ["S", "share it with the assistant: it goes with every question on the connection (needs ai_rows = true) · again stops"],
-      ["F2 · double-click a tab", "rename it — ↻ keeps the name, another query run into the tab clears it; empty: named after its query again"],
-      ["x · × on a tab", "close it"],
-      ["switch the connection", "its own result tabs, plan and log come back as they were left"],
-    ]],
-    ["Log", [
-      ["⧉ Copy · ✕ Clear", "copy · clear the log of the connection on screen (each connection keeps its own)"],
-    ]],
-    ["Plan", [
-      ["←↑↓→ · Enter", "walk the steps · fold"], ["1–4", "the metric"], ["f · g", "fit · graph"],
-      ["e · a", "explain again · analyze"], ["y · Y", "copy as text · the engine's output"],
-      ["b", "open as a page"], ["p", "back to the results"],
-    ]],
-    ["Assistant", [
-      ["Enter · Shift+Enter", "send · new line"], ["Ctrl+K", "stop the answer"], ["Esc", "back to the editor"],
-    ]],
-    ["Sidebar", [
-      ["click a connection", "switch this tab to it"], ["+ beside Connections", "add a connection, or start Postgres in Docker"],
-      ["right-click a connection", "connect · refresh its schemas and tables · remove one added here · stop a Postgres in Docker container"],
-      ["‹ beside Connections · Ctrl+B", "hide it; the › tab on the left edge brings it back"],
-      ["drag its right edge", "resize it (double-click the edge: the default width)"],
-      ["drag the bar above Tables", "share the column between the lists"],
-      ["db · schema box: type, then Enter · Tab", "pick it · pick it and move on: to the schema box, to the table box"],
-      ["table box: type", "find a table — the list narrows as you type; ↑↓ move, Enter previews, Esc clears"],
-      ["on a table: Enter · c · e", "preview its rows · show its columns · diagram it and its neighbours (ERD)"],
-      ["on a table: another letter · /", "find a table starting with it · back to the table box"],
-      ["ERD beside Tables", "diagram every table and key: PNG, JPEG or Mermaid"],
-      ["Tables · Routines", "list the schema's tables, or its functions and procedures (Postgres, MySQL)"],
-      ["on a routine: Enter · double-click", "show its DDL — y copies it, i inserts it at the editor's caret"],
-    ]],
-    ["Splitters", [
-      ["drag a bar", "resize the panes either side — the size is saved"],
-      ["double-click a bar", "back to the default size"],
-    ]],
-    ["Anywhere", [["F1 · ?", "this list — type to filter it"]]],
-  ];
-
-  // keysMatching is KEYS narrowed to the rows that hold q in their key or
-  // their description, or whose group's name does, any case; groups with no
-  // row left are dropped. The rule is the TUI's (tui/help.go helpMatch).
-  function keysMatching(q) {
-    q = q.trim().toLowerCase();
-    const has = (s) => s.toLowerCase().includes(q);
-    return KEYS.map(([group, rows]) => [group, rows.filter(([k, what]) => !q || has(k) || has(what) || has(group))])
-      .filter(([, rows]) => rows.length);
-  }
-
-  // help is the keys dialog: every key, filtered as you type (N-349).
-  //
-  //   .keysbox   the dialog's body: the filter line over the list
-  //     .keyhelp   the list's window — it alone scrolls, up and down
-  //       .keycols   the list, in two columns where there is room
-  //
-  // Two boxes for the list, because a height on a multi-column box makes
-  // the browser add columns to the side until they fit: with one box the
-  // list ran nine screens to the right. Here the columns are as tall as
-  // they need and the box around them scrolls.
-  function help() {
-    const input = el("input", { type: "search", class: "hfilter", placeholder: "type to filter the keys",
-      "aria-label": "Filter the keys", spellcheck: "false", autocomplete: "off" });
-    const cols = el("div", "keycols");
-    const list = el("div", { class: "keyhelp", tabindex: "0", role: "region", "aria-label": "The keys" }, cols);
-    const none = el("p", { class: "hint", role: "status" });
-    function draw() {
-      const found = keysMatching(input.value);
-      cols.replaceChildren(...found.map(([group, rows]) => {
-        const dl = el("dl");
-        for (const [k, what] of rows) dl.append(el("dt", null, k), el("dd", null, what));
-        return el("section", null, el("h3", null, group), dl);
-      }));
-      none.textContent = found.length ? "" : "no key matches — Esc clears the filter";
-      list.scrollTop = 0;
+  // ── the palette ────────────────────────────────────────────────────────
+  // places are what the palette finds beside the commands (palette.js): the
+  // tables and views the sidebar lists, the connections, and the consoles of
+  // the tab's database. Enter does to each what a click or a double-click
+  // on it does.
+  dbc.cmd.places = () => {
+    const t = state.tab, out = [];
+    for (const x of allTables) out.push({ name: x.qname, kind: x.view ? "view" : "table", act: () => preview(x.qname) });
+    for (const b of els.conns.querySelectorAll(".conn-item")) {
+      const name = b.dataset.conn;
+      out.push({ name, kind: "connection", why: name === state.active ? "this tab is on it" : "", act: () => b.click() });
     }
-    input.addEventListener("input", draw);
-    draw();
-    dbc.modal.open({ title: "Keys", cls: "wide keys", body: el("div", "keysbox", input, none, list), focus: input,
-      onKey: (e) => {
-        // Esc clears a filter first and closes second; F1 closes, as it
-        // opened. The scrolling keys move the list from the filter line,
-        // where they would do nothing (Home and End stay the line's own).
-        if (e.key === "Escape" && input.value) { input.value = ""; draw(); return true; }
-        if (e.key === "F1") { dbc.modal.close(); return true; }
-        const by = { ArrowDown: 40, ArrowUp: -40, PageDown: list.clientHeight - 40, PageUp: 40 - list.clientHeight }[e.key];
-        if (by) list.scrollBy({ top: by });
-        return !!by;
-      },
-      foot: el("div", "mfoot", el("span", "hint", "On a Mac, ⌘ works wherever Ctrl is listed.")) });
-  }
+    if (t && t.cdb) {
+      for (const n of consoleNames(t)) {
+        out.push({ name: n, kind: "console", why: n === t.console ? "it is in the editor" : "", act: () => showConsole(t, t.cdb, n, "") });
+      }
+    }
+    return out;
+  };
+  function help() { dbc.palette.open(); }
   els.help.addEventListener("click", help);
 
   // ── boot ───────────────────────────────────────────────────────────────

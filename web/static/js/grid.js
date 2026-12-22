@@ -793,6 +793,15 @@
     flipBtn.setAttribute("aria-pressed", g.flip ? "true" : "false");
   }
 
+  // orient turns the grid the way a query tab coming on screen was left. A
+  // tab with a result has it from its snapshot too (restore); one with none
+  // has no snapshot, and kept the way of the tab before it: a transposed
+  // tab's neighbour got its first result on its side.
+  function orient(flip) {
+    g.flip = !!flip;
+    syncFlip();
+  }
+
   // transpose turns the grid on its side, or back. Allowed with no result:
   // it is then the orientation the next result arrives in. The scroll goes
   // home — its axes just swapped, so the old offsets mean nothing — and
@@ -948,8 +957,8 @@
         { head: g.flip ? "copy selection, transposed, as" : "copy selection as" }, ...copyItems("sel"));
     } else {
       items.push({ label: "Copy value", key: "y", why: why(), act: () => copy("plain", "sel") },
-        { label: "Copy row", key: "Y", why: why(), act: () => copy("plain", "row") },
-        { label: "Inspect value", key: "Enter", why: why(), act: inspect });
+        { label: "Copy row", key: dbc.commands.keyOf("copy-row"), why: why(), act: () => copy("plain", "row") },
+        { label: "Inspect value", key: dbc.commands.keyOf("inspect"), why: why(), act: inspect });
     }
     items.push({ head: wholeHead() }, ...copyItems("whole"),
       { head: "" }, { label: "Sort by this column", why: why(), act: () => sortBy(g.cur.col) },
@@ -1267,7 +1276,7 @@
   flipBtn.addEventListener("click", transpose);
 
   dbc.grid = {
-    load, clear, snapshot, restore,
+    load, clear, snapshot, restore, orient,
     focus: () => { if (!root.hidden) root.focus(); },
     hasResult: () => !!g.seq,
     onView: (fn) => viewFns.push(fn),

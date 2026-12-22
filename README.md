@@ -212,6 +212,29 @@ being read-only in name alone. Changing the setting reconnects, so switch
 the connection's tabs away first. The server's other databases
 (`ProdDr/analytics`) are read-only as it is.
 
+### Asking before a risky statement
+
+Some statements cannot be taken back. Run from the editor, these ask once
+before anything is sent, naming the connection and the statement:
+
+- an `UPDATE` or a `DELETE` with no `WHERE` of its own, in a `WITH` too;
+- `DROP …`, `TRUNCATE`, and an `ALTER TABLE` that drops a column or a
+  partition;
+- `EXPLAIN ANALYZE` of any of these typed in the editor, since that runs it.
+
+**Cancel** has the focus, so Enter pressed twice runs nothing. Running
+several statements asks once for all of them and lists the ones to look at.
+This is on for every connection. `confirm_writes` sets it for one, in its
+`[[connection]]` or with **Ask before** in the connection forms:
+
+```toml
+confirm_writes = "all"       # risky (the default) | all | off
+```
+
+`all` asks before anything that may change the database. Scripts,
+pipelines, jobs and headless runs never ask, wherever they are started
+from: use [`read_only`](#read-only-connections) to hold those back.
+
 ### Levels of introspection
 
 `introspect` says how much of a database dbc reads without being asked: on
@@ -539,7 +562,7 @@ dragging.
 
 | Key | Action |
 | --- | --- |
-| `Ctrl+R` | Run the statement under the caret (or the selection); the gutter marks which |
+| `Ctrl+R` | Run the statement under the caret (or the selection); the gutter marks which. A `DELETE` or `UPDATE` with no `WHERE`, a `DROP` or a `TRUNCATE` [asks first](#asking-before-a-risky-statement) |
 | `Ctrl+Shift+R` / `Alt+R` | Run every statement in the buffer, in order |
 | `Ctrl+X` | Explain the statement under the caret (or the selected one) — the plan opens in the results pane |
 | `Alt+X` / `Ctrl+Shift+X` | Explain **analyze**: run it and measure every step (a write is rolled back or not run — see below) |
@@ -1967,7 +1990,9 @@ them.
 **Add a connection…** and **Postgres in Docker…**. The first opens a form: name,
 driver, the connection itself, [TLS](#tls), a **Label** and a **Color**
 (see [Marking a connection](#marking-a-connection)), **Read-only**
-(see [Read-only connections](#read-only-connections)), **Introspect** (how much of the
+(see [Read-only connections](#read-only-connections)), **Ask before**
+(see [Asking before a risky statement](#asking-before-a-risky-statement)),
+**Introspect** (how much of the
 database dbc reads unasked: see
 [Levels of introspection](#levels-of-introspection)), and whether the
 assistant may see result rows (`ai_rows`). *Enter as* switches between **Fields** (host, port,

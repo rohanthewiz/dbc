@@ -176,6 +176,9 @@ migrations = "db/migrate"
 # Refuse every write on it, wherever it comes from: the editor, a script, a
 # pipeline, `dbc copy`, `dbc migrate up`.
 # read_only = true
+# Which statements run from the editor ask first: "risky" (an UPDATE or a
+# DELETE with no WHERE, DROP, TRUNCATE; the default), "all" or "off".
+# confirm_writes = "all"
 
 [[connection]]
 name   = "reporting-mysql"

@@ -13,7 +13,7 @@ func openTx(t *testing.T, m *Model) {
 	m.focus = focusEditor
 	m.editor.SetText("BEGIN")
 	key(t, m, "ctrl+r")
-	m.editor.SetText("DELETE FROM cats")
+	m.editor.SetText("DELETE FROM cats WHERE id > 0") // with no WHERE it would ask first
 	key(t, m, "ctrl+r")
 	if _, stateful := m.ws.Session(); !stateful {
 		t.Fatal("the session holds no state after BEGIN")

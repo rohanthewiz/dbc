@@ -75,6 +75,7 @@ const (
 	cfLabel // the label's field and the colour's swatches share a row
 	cfColor
 	cfReadOnly
+	cfConfirm
 	cfIntrospect
 	cfAIRows
 	cfTest
@@ -113,6 +114,17 @@ var cfColors = append([]string{""}, config.ConnColors...)
 // the focus: what the two do is not to be guessed from a word and six dots.
 const cfCareHint = "Label and color mark the connection's row, its tabs and a line over the editor. \"prod\" in red, say."
 
+// cfConfirmLevels are the "Ask before" chips: "" is risky, the default, as
+// config.ParseConfirm has it.
+var cfConfirmLevels = []string{"", config.ConfirmAll, config.ConfirmOff}
+
+// cfConfirmHints say what the level under the cursor asks about.
+var cfConfirmHints = map[string]string{
+	"":                "risky: ask before an UPDATE or DELETE with no WHERE, a DROP or a TRUNCATE run from the editor.",
+	config.ConfirmAll: "all: ask before anything run from the editor that may change the database.",
+	config.ConfirmOff: "off: never ask.",
+}
+
 // cfDSNExamples is what the DSN field shows while empty, per driver — the
 // same examples dbc web's form gives.
 var cfDSNExamples = map[string]string{
@@ -148,6 +160,7 @@ type connFormModal struct {
 	introspect string
 	color      string // a cfColors entry; the label is a field
 	readOnly   bool
+	confirm    string // a cfConfirmLevels entry: confirm_writes
 
 	fields map[cfCtl]*editor // every text control, made once
 
@@ -169,13 +182,14 @@ type connFormModal struct {
 	seq     int // the latest test's number; older answers are dropped
 
 	// hit targets, as last drawn
-	rects   map[cfCtl]Rect // text fields, the checkbox, the buttons
-	drvR    []Rect
-	modeR   [2]Rect
-	tlsR    []Rect
-	introR  []Rect
-	colorR  []Rect
-	content int // lines the last layout needed
+	rects    map[cfCtl]Rect // text fields, the checkbox, the buttons
+	drvR     []Rect
+	modeR    [2]Rect
+	tlsR     []Rect
+	introR   []Rect
+	colorR   []Rect
+	confirmR []Rect
+	content  int // lines the last layout needed
 }
 
 // connTestMsg is a test's answer, for the form that asked (seq).
@@ -253,7 +267,7 @@ func (cf *connFormModal) fill(sc config.SavedConn) {
 		cf.color = col
 	}
 	cf.set(cfLabel, sc.Label)
-	cf.readOnly = sc.ReadOnly
+	cf.readOnly, cf.confirm = sc.ReadOnly, sc.ConfirmWrites
 	cf.set(cfName, sc.Name)
 	// the TLS settings as saved — ${VAR}s and relative paths as typed — so
 	// saving does not pin them to today's expansion
@@ -339,7 +353,7 @@ func (cf *connFormModal) rows() []cfCtl {
 			out = append(out, cfTLSCA, cfTLSCert, cfTLSKey, cfTLSKeyPass, cfTLSHint)
 		}
 	}
-	return append(out, cfLabel, cfReadOnly, cfIntrospect, cfAIRows)
+	return append(out, cfLabel, cfReadOnly, cfConfirm, cfIntrospect, cfAIRows)
 }
 
 // order is the focus order: the rows' controls, then the buttons.
@@ -410,7 +424,7 @@ func (cf *connFormModal) dirty() bool {
 // DSN text otherwise, and TLS only for a server engine.
 func (cf *connFormModal) form() connedit.Form {
 	f := connedit.Form{Name: cf.fields[cfName].Text(), Driver: cf.driver, AIRows: cf.aiRows, Introspect: cf.introspect,
-		Care: config.Care{Label: cf.fields[cfLabel].Text(), Color: cf.color, ReadOnly: cf.readOnly}}
+		Care: config.Care{Label: cf.fields[cfLabel].Text(), Color: cf.color, ReadOnly: cf.readOnly, ConfirmWrites: cf.confirm}}
 	if cf.asDSN {
 		f.DSN = cf.fields[cfDSN].Text()
 	} else if cf.dirty() {
@@ -652,6 +666,11 @@ func (cf *connFormModal) draw(m *Model, full Surface) *caret {
 			cf.colorR = cf.drawSwatches(m, s, cfLabelW+16, y, label)
 		case cfReadOnly:
 			check(cfReadOnly, y, cf.readOnly, "Read-only: refuse every write (read_only)")
+		case cfConfirm:
+			s.Put(1, y, "Ask before", label)
+			cf.confirmR, _ = chips(y, cfConfirmLevels, cf.confirm, cf.focus == cfConfirm, func(n string) string {
+				return map[string]string{"": "risky writes", config.ConfirmAll: "all writes", config.ConfirmOff: "nothing"}[n]
+			}) // 37 cells: never wraps
 		case cfAIRows:
 			check(cfAIRows, y, cf.aiRows, "Let the assistant see result rows (ai_rows)")
 		}
@@ -676,6 +695,8 @@ func (cf *connFormModal) draw(m *Model, full Surface) *caret {
 			msg, msgKind = cfIntrospectHints[cf.introspect], logInfo
 		case cfLabel, cfColor:
 			msg, msgKind = cfCareHint, logInfo
+		case cfConfirm:
+			msg, msgKind = cfConfirmHints[cf.confirm], logInfo
 		}
 	}
 	if msg != "" {
@@ -808,6 +829,11 @@ func (cf *connFormModal) key(m *Model, k tea.KeyPressMsg) (tea.Cmd, bool) {
 		if s == "space" {
 			cf.readOnly = !cf.readOnly
 		}
+	case cfConfirm:
+		if s == "left" || s == "right" || s == "space" {
+			i := slices.Index(cfConfirmLevels, cf.confirm)
+			cf.confirm = cfConfirmLevels[(i+pick(s == "left", len(cfConfirmLevels)-1, 1))%len(cfConfirmLevels)]
+		}
 	case cfAIRows:
 		if s == "space" {
 			cf.aiRows = !cf.aiRows
@@ -859,6 +885,12 @@ func (cf *connFormModal) click(m *Model, x, y, clicks int, shift bool) (tea.Cmd,
 	for i, r := range cf.introR {
 		if r.Contains(x, y) {
 			cf.focus, cf.introspect = cfIntrospect, cfIntrospectLevels[i]
+			return nil, false
+		}
+	}
+	for i, r := range cf.confirmR {
+		if r.Contains(x, y) {
+			cf.focus, cf.confirm = cfConfirm, cfConfirmLevels[i]
 			return nil, false
 		}
 	}

@@ -29,6 +29,20 @@ driver = "sqlite"
 dsn = "file:odd.db"
 label = "production-europe-west"
 color = "#ff0000"
+confirm_writes = "sometimes"
+
+[[connection]]
+name = "asks"
+driver = "sqlite"
+dsn = "file:asks.db"
+read_only = true
+confirm_writes = "ALL"
+
+[[connection]]
+name = "default"
+driver = "sqlite"
+dsn = "file:default.db"
+confirm_writes = "risky"
 `))
 	if err != nil {
 		t.Fatal(err)
@@ -38,6 +52,8 @@ color = "#ff0000"
 		"ProdDr/analytics": {Label: "prod EU", Color: "red"},
 		"scratch":          {},
 		"odd":              {Label: "production-europ"},
+		"asks":             {ReadOnly: true, ConfirmWrites: ConfirmAll},
+		"default":          {},
 		"nobody":           {},
 	} {
 		if got := cfg.CareFor(name); got != want {
@@ -48,13 +64,14 @@ color = "#ff0000"
 	for _, want := range []string{
 		`connection "odd": label is a word or two, at most 16 characters; using "production-europ"`,
 		`connection "odd": color = "#ff0000" is not one dbc has (use red, yellow, green, teal, blue or purple); using none`,
+		`connection "odd": confirm_writes = "sometimes" is no level (use risky, all or off); using "risky"`,
 	} {
 		if !strings.Contains(warned, want) {
 			t.Errorf("warnings lack %q:\n%s", want, warned)
 		}
 	}
-	if len(cfg.Warnings) != 2 {
-		t.Errorf("%d warnings, want 2:\n%s", len(cfg.Warnings), warned)
+	if len(cfg.Warnings) != 3 {
+		t.Errorf("%d warnings, want 3:\n%s", len(cfg.Warnings), warned)
 	}
 	var none *Config
 	if none.CareFor("x") != (Care{}) {

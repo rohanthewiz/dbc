@@ -421,6 +421,9 @@ func (p Workbench) connsList(b *element.Builder) any {
 				if c.ReadOnly {
 					attrs = append(attrs, "data-readonly", "1")
 				}
+				if c.ConfirmWrites != "" {
+					attrs = append(attrs, "data-confirm", c.ConfirmWrites)
+				}
 				// the edit form's TLS fields start from these, and data-tls
 				// marks the entry in the list (css: .conn-item[data-tls])
 				for _, kv := range [][2]string{{"data-tls", c.TLS}, {"data-tls-ca", c.TLSCA},

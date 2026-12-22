@@ -38,19 +38,6 @@ ten session docs in `ai_docs/claude_sessions/`
 
 ## Open
 
-- **N-356** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
-  Ask before the statement you'd regret. Today a `DELETE` with no `WHERE`
-  runs on any connection with no question (seen). **Decided 2026-12-22:
-  "risky" is the default, on every connection**, labelled production or not.
-  `UPDATE` or `DELETE` with no `WHERE`, `DROP` and `TRUNCATE` ask once,
-  naming the connection and the statement, with Cancel focused.
-  `confirm_writes = "risky" | "all" | "off"` sets it per connection.
-  Headless runs never ask. Needs a "has a top-level WHERE" test in
-  `sqlsplit`, with fuzz cases, because a wrong "yes" is the dangerous
-  answer. The plan doesn't say what a script, pipeline or job started from a
-  UI does; settle that when building. Needs the live Postgres and MySQL
-  suites. After N-355. (UI/UX plan U-12, phase 2)
-
 - **N-357** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   Show the real transaction. The "session state" badge appears after any
   statement that isn't a plain read (`db/manager.go:894`, `db/effect.go`),
@@ -195,9 +182,9 @@ ten session docs in `ai_docs/claude_sessions/`
   phase 6)
 
 - **N-378** · raised `SESSION` · value low
-  The web e2e step "go to and rename an alias and a column" failed once in
-  some twenty runs, on Monaco's own unhandled `Canceled` rejection: an
-  editor or its rename box was disposed with a request still out, and the
+  The web e2e step "go to and rename an alias and a column" failed once on
+  2026-12-22, and passed on the rerun. The error was Monaco's own unhandled
+  `Canceled` rejection: an editor or its rename box was disposed with a request still out, and the
   harness counts every unhandled rejection as an error. `editor.js` already
   catches one such promise. Find which dispose it is, and either wait for
   the request in the step or catch it there; do not have the harness ignore
@@ -908,6 +895,20 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-356** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  Ask before the statement you'd regret. Today a `DELETE` with no `WHERE`
+  runs on any connection with no question (seen). **Decided 2026-12-22:
+  "risky" is the default, on every connection**, labelled production or not.
+  `UPDATE` or `DELETE` with no `WHERE`, `DROP` and `TRUNCATE` ask once,
+  naming the connection and the statement, with Cancel focused.
+  `confirm_writes = "risky" | "all" | "off"` sets it per connection.
+  Headless runs never ask. Needs a "has a top-level WHERE" test in
+  `sqlsplit`, with fuzz cases, because a wrong "yes" is the dangerous
+  answer. The plan doesn't say what a script, pipeline or job started from a
+  UI does; settle that when building. Needs the live Postgres and MySQL
+  suites. After N-355. (UI/UX plan U-12, phase 2)
+  closed 2026-12-22, `SESSION`: `confirm_writes = "risky" | "all" | "off"` on a connection (`config.Care`), risky unless set. A run from the editor that covers an `UPDATE` or `DELETE` with no `WHERE` (a CTE's too), `DROP`, `TRUNCATE`, an `ALTER TABLE` that drops a column or a partition, or an `EXPLAIN ANALYZE` of one of these is not started: the workspace returns the question (`workspace/ask.go`), and both UIs draw it with Cancel focused. A run of several asks once and lists at most five. The yes carries a key taken over the connection and the exact statements, so a buffer or connection changed under the dialog is a new question. A no leaves nothing in the history. `sqlsplit.NoWhere` finds the statement's own `WHERE`, settling every doubt as "no WHERE"; `FuzzNoWhere` holds it to that. Settled while building: a script, a pipeline and a job never ask, since what a Go script runs is not known beforehand, a question in mid-run would hold its transaction open, and a file that empties a table was written to; `read_only` covers those. A write on a read-only connection is refused, not asked about. Both connection forms have **Ask before**. Tests: `TestNoWhere`, `TestAskFirst`, `workspace/ask_test.go`, `tui/ask_test.go`, `TestRiskyRunIsAsked`, and the web e2e step "a risky run asks first" at 1400 and 420 px.
 
 - **N-355** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   Read-only connections: `read_only = true`. Where the engine can enforce

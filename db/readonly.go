@@ -151,12 +151,18 @@ func refusedAs(stmt string, d sqlsplit.Dialect) string {
 // Only a statement that does more than read can be a way out, so a SELECT
 // from pg_settings that names the setting is still a plain read.
 func roVerdictOf(stmt string, d sqlsplit.Dialect) roVerdict {
+	if effectOf(stmt, d) != effectNone && escapesReadOnly(stmt) {
+		return roRefuse
+	}
+	return writeVerdict(stmt, d)
+}
+
+// writeVerdict is roVerdictOf without the ways out: whether the statement
+// itself writes. confirm_writes = "all" goes by it too (mayWrite).
+func writeVerdict(stmt string, d sqlsplit.Dialect) roVerdict {
 	eff := effectOf(stmt, d)
 	if eff == effectNone {
 		return roFine
-	}
-	if escapesReadOnly(stmt) {
-		return roRefuse
 	}
 	v := d.Verbs(stmt)
 	main := stmt[v.MainAt:]
@@ -165,7 +171,7 @@ func roVerdictOf(stmt string, d sqlsplit.Dialect) roVerdict {
 		// effectOf went past a bare EXPLAIN: this one is ANALYZE, and runs
 		// its statement
 		if inner, _, ok := explain.Strip(main); ok {
-			return roVerdictOf(inner, d)
+			return writeVerdict(inner, d)
 		}
 		return roRefuse
 	case v.Main == "pragma":

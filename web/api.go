@@ -48,8 +48,8 @@ type connInfo struct {
 	// (config.Connection.Introspect), "" when it follows the global
 	// default: the edit form's select starts from it.
 	Introspect string `json:"introspect,omitempty"`
-	// Care is the connection's label, color and read_only, for the list,
-	// the tabs, the header and the edit form.
+	// Care is the connection's label, color, read_only and confirm_writes,
+	// for the list, the tabs, the header and the edit form.
 	config.Care
 	// TLS settings fill the edit form, and mark the sidebar entry. They are
 	// the resolved ones (absolute paths), which is what the form shows.
@@ -605,6 +605,7 @@ type runReq struct {
 	Caret     int    `json:"caret"`
 	Selection string `json:"selection"`
 	All       bool   `json:"all"`
+	OK        string `json:"ok"` // the key of the question a yes answered (workspace.Ask)
 	// Driver is the page's state.driver, read by handlePicks alone (as
 	// stmtReq's): a run splits as its workspace's connection reads strings
 	// (Workspace.Dialect), whatever the page says.
@@ -625,11 +626,11 @@ func (s *Server) handleRun(ctx rweb.Context) error {
 		return fail(ctx, err)
 	}
 	ed := workspace.Editor{Text: req.Buffer, Caret: byteOffset(req.Buffer, req.Caret), Selection: req.Selection}
-	st, err := t.ws.RunEditor(ed, req.All)
+	st, err := t.ws.RunAsked(ed, req.All, req.OK)
 	if err != nil {
 		t.notes(st.Notes) // a refused run is still recorded in history, with its notes
-		if r, isRefusal := asRefusal(err); isRefusal {
-			t.notes([]workspace.Note{r.Note})
+		if r, isRefusal := asRefusal(err); isRefusal && r.Ask == nil {
+			t.notes([]workspace.Note{r.Note}) // a question is the page's to put, not news for the log
 		}
 		return fail(ctx, err)
 	}

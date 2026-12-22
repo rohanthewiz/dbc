@@ -90,7 +90,9 @@ func learnSQL(t *testing.T, _ *env, p *rod.Page) {
 	eval(t, p, `() => dbc.cmd.run()`) // a statement under the caret, as before
 	waitResult(t, p, seq, "id", "name")
 	eval(t, p, `() => fetch(dbc.wsPath("/run"), { method: "POST", headers: { "Content-Type": "application/json" },
-	  body: JSON.stringify({ buffer: "DROP TABLE reviews", caret: 0, selection: "", all: true }) })`)
+	  body: JSON.stringify({ buffer: "DROP TABLE reviews", caret: 0, selection: "", all: true }) })
+	  .then((r) => r.json()).then((env) => fetch(dbc.wsPath("/run"), { method: "POST", headers: { "Content-Type": "application/json" },
+	    body: JSON.stringify({ buffer: "DROP TABLE reviews", caret: 0, selection: "", all: true, ok: env.ask.key }) }))`)
 	waitFor(t, p, "the drop logged", `() => [...document.querySelectorAll("#log > div")].some((d) => /DROP TABLE|dropped|0 rows|done/i.test(d.textContent))`)
 	p.MustElement("#learn-reset").MustClick()
 	waitFor(t, p, "the reset logged", `() => [...document.querySelectorAll("#log > div")].some((d) => /the shop is back/.test(d.textContent))`)

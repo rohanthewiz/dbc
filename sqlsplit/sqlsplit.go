@@ -273,6 +273,8 @@ type StmtVerbs struct {
 	// Postgres lets a CTE be a write (`WITH d AS (DELETE … RETURNING *)
 	// SELECT …`), and that is what this is for: a SELECT that writes.
 	CTEs []string
+	// cteAt is where each CTE's body starts in sql, for NoWhere.
+	cteAt []int
 }
 
 // withMainVerbs are the words that can start the statement a CTE list
@@ -344,13 +346,16 @@ func (d Dialect) Verbs(sql string) StmtVerbs {
 				switch {
 				case prevWord == "as" || prevWord == "materialized":
 					body := keywordAt(sql, i+1, d)
-					v.CTEs = append(v.CTEs, wordAt(sql, body))
+					v.CTEs, v.cteAt = append(v.CTEs, wordAt(sql, body)), append(v.cteAt, body)
 				case afterClose:
 					// a parenthesized main statement; a nested WITH in it
 					// has its own CTE list, so read it the same way
 					inner := d.Verbs(sql[i:])
 					v.Main, v.MainAt = inner.Main, i+inner.MainAt
 					v.CTEs = append(v.CTEs, inner.CTEs...)
+					for _, at := range inner.cteAt {
+						v.cteAt = append(v.cteAt, i+at)
+					}
 					return v
 				}
 			}

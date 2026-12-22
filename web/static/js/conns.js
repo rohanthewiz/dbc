@@ -75,6 +75,14 @@
     ["off", "off — nothing until a refresh"],
   ];
 
+  // What a run from the editor asks about first (config/care.go
+  // confirm_writes); "" is risky, the default.
+  const CONFIRM_LEVELS = [
+    ["", "risky writes — UPDATE or DELETE with no WHERE, DROP, TRUNCATE"],
+    ["all", "all writes — anything that may change the database"],
+    ["off", "nothing"],
+  ];
+
   // The colours a connection can be marked with (config/care.go ConnColors),
   // drawn as swatches; app.css's [data-color] rules give each its hue.
   const CONN_COLORS = ["", "red", "yellow", "green", "teal", "blue", "purple"];
@@ -94,6 +102,7 @@
         "data-saved": c.saved ? "1" : null, "data-airows": c.ai_rows ? "1" : null,
         "data-introspect": c.introspect || null,
         "data-label": c.label || null, "data-color": c.color || null, "data-readonly": c.read_only ? "1" : null,
+        "data-confirm": c.confirm_writes || null,
         "data-tls": c.tls || null, "data-tls-ca": c.tls_ca || null,
         "data-tls-cert": c.tls_cert || null, "data-tls-key": c.tls_key || null,
         "data-tls-key-password": c.tls_key_password || null,
@@ -105,7 +114,7 @@
 
   // ── adding and editing ─────────────────────────────────────────────────
   // openForm shows the form: empty to add a connection, or filled from cur
-  // ({name, driver, aiRows, introspect, label, color, readOnly} — what the sidebar knows) to edit one added
+  // ({name, driver, aiRows, introspect, label, color, readOnly, confirm} — what the sidebar knows) to edit one added
   // here. Test runs the DSN through POST /conns/test and says what happened
   // in the result box; Save adds it (whether or not it was tested — a
   // database that is down right now may still be worth adding) and switches
@@ -188,6 +197,8 @@
     };
     setColor("");
     const readOnly = el("input", { type: "checkbox", id: "cf-readonly" });
+    const confirmW = el("select", { id: "cf-confirm" });
+    for (const [v, label] of CONFIRM_LEVELS) confirmW.append(el("option", { value: v }, label));
     const result = el("div", { class: "connresult", "aria-live": "polite", hidden: "hidden" });
 
     // Each row is its label and its control, kept together so a group can
@@ -227,6 +238,7 @@
       mark.value = cur.label || "";
       setColor(cur.color || "");
       readOnly.checked = !!cur.readOnly;
+      confirmW.value = cur.confirm || "";
       tls.value = cur.tls || "";
       tlsCA.value = cur.tlsCA || "";
       tlsCert.value = cur.tlsCert || "";
@@ -306,6 +318,9 @@
       el("span"), el("label", { class: "check full", title: "Every session is opened read-only where the engine can (Postgres, MySQL, " +
         "SQLite), and dbc refuses writes on it: in the editor, in scripts and pipelines, and in a copy into it." },
       readOnly, "Read-only: refuse every write"),
+      el("label", { for: "cf-confirm", title: "Which statements run from the editor ask first. " +
+        "Scripts, pipelines, jobs and headless runs never ask." }, "Ask before"),
+      confirmW,
       el("label", { for: "cf-introspect", title: "How much of the database dbc reads without being asked: " +
         "on a connect, a refresh, and for completion. Row counts and routines are their own switches." }, "Introspect"),
       introspect,
@@ -325,7 +340,7 @@
     function body() {
       const b = { name: name.value, driver: driver.value, dsn: dsn.value, ai_rows: aiRows.checked,
         introspect: introspect.value,
-        read_only: readOnly.checked, label: mark.value, color: (swatches.querySelector(":checked") || {}).value || "",
+        read_only: readOnly.checked, confirm_writes: confirmW.value, label: mark.value, color: (swatches.querySelector(":checked") || {}).value || "",
         from: cur ? cur.name : undefined };
       if (fieldMode()) {
         b.dsn = "";
@@ -427,7 +442,7 @@
 
   // openEdit edits the sidebar entry b — a connection added here.
   const openEdit = (b) => openForm({ name: b.dataset.conn, driver: b.dataset.driver, aiRows: !!b.dataset.airows,
-    introspect: b.dataset.introspect, label: b.dataset.label, color: b.dataset.color, readOnly: !!b.dataset.readonly,
+    introspect: b.dataset.introspect, label: b.dataset.label, color: b.dataset.color, readOnly: !!b.dataset.readonly, confirm: b.dataset.confirm,
     tls: b.dataset.tls, tlsCA: b.dataset.tlsCa, tlsCert: b.dataset.tlsCert, tlsKey: b.dataset.tlsKey,
     tlsKeyPassword: b.dataset.tlsKeyPassword });
 

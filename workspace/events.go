@@ -40,7 +40,7 @@ func notef(l Level, format string, args ...any) Note {
 }
 
 // Reason is why a request was refused — what the web layer maps to a status
-// code (Busy → 409, the rest → 400).
+// code (Busy and NeedsOK → 409, the rest → 400).
 type Reason int
 
 const (
@@ -48,6 +48,7 @@ const (
 	NoConnection                   // no active connection
 	Nothing                        // nothing to run or explain
 	Invalid                        // the request cannot be carried out as asked
+	NeedsOK                        // it would be regretted: Refusal.Ask is the question (ask.go)
 )
 
 // Refusal is a request the workspace declined, with the reason in words for
@@ -56,6 +57,7 @@ const (
 type Refusal struct {
 	Reason Reason
 	Note   Note
+	Ask    *Ask // with NeedsOK, the question to put; nil otherwise
 }
 
 func (r *Refusal) Error() string { return r.Note.Text }

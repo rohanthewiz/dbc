@@ -23,6 +23,9 @@ type envelope struct {
 	Data    any    `json:"data,omitempty"`
 	Error   string `json:"error,omitempty"`
 	Stopped bool   `json:"stopped,omitempty"`
+	// Ask is the question a run needs answered first (workspace.Ask), with
+	// a 409: the page puts it, and sends the run again with its key.
+	Ask *workspace.Ask `json:"ask,omitempty"`
 }
 
 // reqError is a request the web layer itself turns away — a malformed body,
@@ -86,10 +89,10 @@ func classify(err error) (int, envelope) {
 	switch {
 	case errors.As(err, &ref):
 		status := http.StatusBadRequest
-		if ref.Reason == workspace.Busy {
+		if ref.Reason == workspace.Busy || ref.Reason == workspace.NeedsOK {
 			status = http.StatusConflict
 		}
-		return status, envelope{Error: ref.Note.Text}
+		return status, envelope{Error: ref.Note.Text, Ask: ref.Ask}
 	case errors.As(err, &re):
 		return re.status, envelope{Error: re.msg}
 	case errors.Is(err, db.ErrCanceled):

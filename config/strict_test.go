@@ -239,7 +239,7 @@ tls_mod = "verify-full"
 // message the day it is added, and nothing internal is.
 func TestTomlKeys(t *testing.T) {
 	if got := strings.Join(connectionKeys, ","); got !=
-		"name,driver,dsn,tls,tls_ca,tls_cert,tls_key,tls_key_password,migrations,ai_rows,introspect,label,color,read_only" {
+		"name,driver,dsn,tls,tls_ca,tls_cert,tls_key,tls_key_password,migrations,ai_rows,introspect,label,color,read_only,confirm_writes" {
 		t.Errorf("connection keys = %s", got)
 	}
 	for _, internal := range []string{"Path", "path", "Demo", "demo", "Warnings", "connMu"} {

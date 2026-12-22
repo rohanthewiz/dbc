@@ -700,3 +700,13 @@ const (
 	modCtrl = 2
 	modMeta = 4
 )
+
+// containsAll reports whether s holds every one of wants.
+func containsAll(s string, wants ...string) bool {
+	for _, w := range wants {
+		if !strings.Contains(s, w) {
+			return false
+		}
+	}
+	return true
+}

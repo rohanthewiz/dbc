@@ -351,7 +351,42 @@ func (m *Model) allStmts() (stmts []string, tag string) {
 
 // runQuery is Ctrl+R.
 func (m *Model) runQuery() tea.Cmd {
-	return m.startRun(m.ws.RunEditor(m.editorState(), false))
+	return m.runEditor(false, "")
+}
+
+// runEditor runs what the editor holds, or puts the question the run needs
+// answered first (workspace.Ask). ok is the answered question's key.
+func (m *Model) runEditor(all bool, ok string) tea.Cmd {
+	st, err := m.ws.RunAsked(m.editorState(), all, ok)
+	var r *workspace.Refusal
+	if errors.As(err, &r) && r.Ask != nil {
+		m.askRun(r.Ask, all)
+		return nil
+	}
+	return m.startRun(st, err)
+}
+
+// askRun puts a run's question in a menu over the editor, as the other
+// confirms are (a rerun's, a closed tab's): the statements as headings,
+// then Cancel under the cursor, so Enter pressed twice runs nothing. Any
+// other key closes it, which is a no too.
+func (m *Model) askRun(a *workspace.Ask, all bool) {
+	fit := func(s string) string { return truncate(s, max(m.w-10, 20)) }
+	items := []menuItem{heading(fit(a.Title))}
+	for _, it := range a.Items {
+		items = append(items, heading(fit(it.Why)), heading(fit("  "+it.SQL)))
+	}
+	if a.More > 0 {
+		items = append(items, heading(fmt.Sprintf("and %d more", a.More)))
+	}
+	items = append(items,
+		menuItem{label: "Cancel", key: "Esc", act: func(m *Model) tea.Cmd {
+			m.setStatus("not run")
+			return nil
+		}},
+		menuItem{label: a.Yes, act: func(m *Model) tea.Cmd { return m.runEditor(all, a.Key) }},
+		heading(fit(a.Hint)))
+	m.openMenu(m.lay.editor.X+3, m.lay.editor.Y+2, items)
 }
 
 // runAll is Ctrl+Shift+R (Alt+R where the terminal cannot tell Ctrl+Shift+R
@@ -360,7 +395,7 @@ func (m *Model) runQuery() tea.Cmd {
 // first failure, last result shown — so Ctrl+R keeps its one-statement
 // default and a scratchpad of unrelated queries is never run by accident.
 func (m *Model) runAll() tea.Cmd {
-	return m.startRun(m.ws.RunEditor(m.editorState(), true))
+	return m.runEditor(true, "")
 }
 
 // listTables is Ctrl+T: the active driver's catalog query, through the same

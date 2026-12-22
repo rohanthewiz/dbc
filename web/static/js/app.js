@@ -2053,12 +2053,38 @@
       setStatus("the design has errors to fix first — see its Guide", "warn");
       return;
     }
+    await postRun(dbc.wsPath("/run"), Object.assign(editorState(), { all }));
+  }
+
+  // postRun sends a run, and puts the question the server may answer it
+  // with: a statement confirm_writes covers is not run without a yes
+  // (workspace/ask.go). The yes sends the same body again, to the same
+  // query tab, with the question's key; the server runs it only if it is
+  // still those statements on that connection, and asks again if not.
+  async function postRun(path, body) {
     try {
-      await api("POST", dbc.wsPath("/run"), Object.assign(editorState(), { all }));
+      await api("POST", path, body);
     } catch (e) {
+      if (e.ask) { askRun(e.ask, () => postRun(path, Object.assign({}, body, { ok: e.ask.key }))); return; }
       // the server logged the refusal's words already (busy, nothing to run)
       setStatus(e.message, e.status === 409 ? "warn" : "err");
     }
+  }
+
+  // askRun draws the question, Cancel focused, so an Enter still on its way
+  // from the editor runs nothing.
+  function askRun(ask, yes) {
+    const go = el("button", { type: "button", class: "danger", id: "ask-run" }, ask.yes);
+    const no = el("button", { type: "button", id: "ask-cancel" }, "Cancel");
+    let picked = false;
+    go.addEventListener("click", () => { picked = true; dbc.modal.close(); yes(); });
+    no.addEventListener("click", () => dbc.modal.close());
+    const body = el("div", "confirm askrun");
+    for (const it of ask.items) body.append(el("p", null, it.why), el("pre", null, it.sql));
+    if (ask.more) body.append(el("p", null, "and " + ask.more + " more"));
+    body.append(el("p", "hint", ask.hint));
+    dbc.modal.open({ title: ask.title, focus: no, body, foot: el("div", "mfoot", go, no),
+      onClose: () => { if (!picked) setStatus("not run", ""); dbc.editor.focus(); } });
   }
 
   async function preview(name) {
@@ -5473,7 +5499,7 @@
   const KEYS = [
     ["Editor", [
       ["Ctrl+Enter · Ctrl+R", "run the statement under the caret (or the selection)"],
-      ["Ctrl+Shift+Enter · Ctrl+Shift+R", "run every statement"],
+      ["Ctrl+Shift+Enter · Ctrl+Shift+R", "run every statement — either asks before a risky one"],
       ["Ctrl+X (nothing selected)", "explain the statement"],
       ["Ctrl+Shift+X · Alt+X", "explain analyze — runs it to time each step"],
       ["Ctrl+K", "stop the run or the connect"],

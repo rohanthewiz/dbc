@@ -1297,6 +1297,16 @@ a.btnlink:hover { border-color: var(--accent); }
 .keyhelp dt { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--fg); }
 .keyhelp dd { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
 .confirm { padding: 10px 14px; max-width: 460px; }
+/* the question before a run that would be regretted (app.js askRun): what
+   is wrong in words, the statement under it, and the button that runs it in
+   the error colour, so it is not mistaken for the dialog's usual yes */
+.askrun p { margin: 8px 0 2px; }
+.askrun pre { margin: 0; padding: 6px 8px; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--bg); border-radius: 4px;
+  white-space: pre-wrap; overflow-wrap: anywhere; }
+/* which button Enter presses shows after a mouse click too, where the
+   browser draws no focus ring */
+.mfoot button:focus { border-color: var(--accent); }
+.mfoot .danger, .mfoot .danger:focus { color: var(--err); border-color: var(--err); }
 
 /* the add-connection form: labels in one column, fields in the other */
 /* with TLS open the form is tall: it scrolls inside the modal, whose foot

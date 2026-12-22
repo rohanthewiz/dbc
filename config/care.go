@@ -16,6 +16,7 @@ import (
 //	label = "prod"     # a word written beside the name wherever it shows
 //	color = "red"      # what marks its row, its tabs and a line over the editor
 //	read_only = true   # nothing is written through it (db/readonly.go)
+//	confirm_writes = "all"  # which statements ask before they run (db/risk.go)
 //
 // It is one struct, embedded untagged as TLSOpts is, because the same keys
 // travel through five types — the config file's Connection, the saved
@@ -36,6 +37,34 @@ type Care struct {
 	// the two above it is part of how the pool connects: a change to it
 	// reconnects.
 	ReadOnly bool `toml:"read_only,omitempty" json:"read_only,omitempty"`
+	// ConfirmWrites is which statements a UI asks about before running
+	// them: ConfirmRisky, ConfirmAll or ConfirmOff. "" is ConfirmRisky,
+	// and ParseConfirm makes the one of the other, so the default is
+	// written one way and an entry that never chose stays without the key.
+	ConfirmWrites string `toml:"confirm_writes,omitempty" json:"confirm_writes,omitempty"`
+}
+
+// The levels of confirm_writes.
+const (
+	ConfirmRisky = "risky" // an UPDATE or DELETE with no WHERE, DROP, TRUNCATE
+	ConfirmAll   = "all"   // anything that may write
+	ConfirmOff   = "off"   // nothing
+)
+
+// ConfirmLevels are the levels in the order the forms offer them.
+var ConfirmLevels = []string{ConfirmRisky, ConfirmAll, ConfirmOff}
+
+// ParseConfirm normalizes a confirm_writes as written: trimmed, any case,
+// with "risky" as "", the default. ok is false for what is no level.
+func ParseConfirm(s string) (level string, ok bool) {
+	v := strings.ToLower(strings.TrimSpace(s))
+	if v == ConfirmRisky {
+		v = ""
+	}
+	if v == "" || slices.Contains(ConfirmLevels, v) {
+		return v, true
+	}
+	return strings.TrimSpace(s), false
 }
 
 // ConnColors are the colours a connection can take, in the order the forms
@@ -96,13 +125,17 @@ func (c *Care) Check() error {
 	if !ok {
 		return fmt.Errorf("color is %s, or empty for none — not %q", listed(ConnColors), color)
 	}
-	c.Label, c.Color = label, color
+	confirm, ok := ParseConfirm(c.ConfirmWrites)
+	if !ok {
+		return fmt.Errorf("confirm_writes is %s — not %q", listed(ConfirmLevels), confirm)
+	}
+	c.Label, c.Color, c.ConfirmWrites = label, color, confirm
 	return nil
 }
 
 // settle normalizes the keys as a file has them: what cannot stand falls
 // back, with a warning naming the connection, rather than failing the load,
-// since neither key decides what is connected to or how.
+// since none of them decides what is connected to or how.
 // A long label is cut, not dropped: "production-eu-west" still says it.
 func (c *Care) settle(conn string) (warns []string) {
 	label, ok := ParseLabel(c.Label)
@@ -116,7 +149,13 @@ func (c *Care) settle(conn string) (warns []string) {
 			conn, color, listed(ConnColors)))
 		color = ""
 	}
-	c.Label, c.Color = label, color
+	confirm, ok := ParseConfirm(c.ConfirmWrites)
+	if !ok {
+		warns = append(warns, fmt.Sprintf("connection %q: confirm_writes = %q is no level (use %s); using %q",
+			conn, confirm, listed(ConfirmLevels), ConfirmRisky))
+		confirm = ""
+	}
+	c.Label, c.Color, c.ConfirmWrites = label, color, confirm
 	return warns
 }
 

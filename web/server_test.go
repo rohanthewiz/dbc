@@ -18,6 +18,7 @@ import (
 	"github.com/rohanthewiz/bytdb"
 	"github.com/rohanthewiz/dbc/config"
 	"github.com/rohanthewiz/dbc/db"
+	"github.com/rohanthewiz/dbc/workspace"
 )
 
 // These tests run a real server on a loopback port, gonotes' way, and talk
@@ -116,6 +117,7 @@ type testEnvelope struct {
 	Data    json.RawMessage `json:"data"`
 	Error   string          `json:"error"`
 	Stopped bool            `json:"stopped"`
+	Ask     *workspace.Ask  `json:"ask"`
 }
 
 // api makes an authenticated request and decodes the envelope, failing the
@@ -553,6 +555,35 @@ func TestRunPicksStatementUnderCaret(t *testing.T) {
 	ev, logs := s.await(t, "run")
 	if run := decodeData[runEvent](t, testEnvelope{Data: ev.Data}); !run.OK || run.Tag != "all 2 statements" {
 		t.Fatalf("run all = %+v (logs %q)", run, logs)
+	}
+}
+
+// A risky run comes back as a question, a 409 with the key that answers it,
+// and says nothing in the log; the same body with the key runs. The key is
+// no good for another statement.
+func TestRiskyRunIsAsked(t *testing.T) {
+	e := newTestEnv(t)
+	id, s := e.connected()
+	run := func(sql, ok string, want int) testEnvelope {
+		t.Helper()
+		b, _ := json.Marshal(runReq{Buffer: sql, OK: ok})
+		return e.api("POST", "/api/v1/ws/"+id+"/run", string(b), want)
+	}
+	env := run("DELETE FROM cats", "", 409)
+	if env.Ask == nil || env.Ask.Title != "Run this on demo-sqlite?" || env.Ask.Key == "" ||
+		len(env.Ask.Items) != 1 || env.Ask.Items[0].Why != "DELETE with no WHERE" {
+		t.Fatalf("the question: %+v", env)
+	}
+	if other := run("DROP TABLE cats", env.Ask.Key, 409); other.Ask == nil || other.Ask.Key == env.Ask.Key {
+		t.Fatalf("a DROP on the DELETE's yes: %+v", other)
+	}
+	run("DELETE FROM cats", env.Ask.Key, 200)
+	ev, logs := s.await(t, "run")
+	if r := decodeData[runEvent](t, testEnvelope{Data: ev.Data}); !r.OK {
+		t.Fatalf("after the yes: %+v", r)
+	}
+	if len(logs) == 0 || !strings.HasPrefix(logs[0], "running query on demo-sqlite") {
+		t.Errorf("the log starts %q: the question belongs in the page, not the log", logs)
 	}
 }
 

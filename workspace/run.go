@@ -42,11 +42,23 @@ import (
 
 // RunEditor is Ctrl+R (all false) or Ctrl+Shift+R (all true) on what the
 // editor holds.
+// A statement confirm_writes covers is not run: the error is then a
+// *Refusal with the question in it (ask.go).
 func (w *Workspace) RunEditor(ed Editor, all bool) (Start, error) {
+	return w.RunAsked(ed, all, "")
+}
+
+// RunAsked is RunEditor after a yes to its question: ok is the Ask's Key.
+func (w *Workspace) RunAsked(ed Editor, all bool, ok string) (Start, error) {
 	d := w.Dialect()
 	stmts, tag := Pick(ed, d)
 	if all {
 		stmts, tag = pickAll(ed.stmts(d))
+	}
+	// before RunStmts, which records them in the history: a no leaves
+	// nothing behind, and a yes records them once
+	if a := w.askFor(stmts, ok); a != nil {
+		return Start{}, a.refusal()
 	}
 	return w.RunStmts(stmts, tag)
 }

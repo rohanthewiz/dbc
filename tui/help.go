@@ -40,7 +40,7 @@ type keyGroup struct {
 var keyGroups = []keyGroup{
 	{"Editor", [][2]string{
 		{"^R", "run the statement under the caret (or the selection)"},
-		{"^⇧R · ⌥R", "run every statement in the buffer"},
+		{"^⇧R · ⌥R", "run every statement (either asks before a risky one)"},
 		{"^X · ⌥X / ^⇧X", "explain · explain analyze (runs it to time each step)"},
 		{"^K", "stop the run, a connect still dialing, or the assistant's answer"},
 		{"^Space", "suggestions from the schema (also as you type, and after . and ::)"},

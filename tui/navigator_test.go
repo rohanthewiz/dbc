@@ -173,7 +173,7 @@ func TestDisconnectAsksWhenTheSessionHoldsState(t *testing.T) {
 	m := newTestModel(t)
 	m.editor.SetText("BEGIN")
 	key(t, m, "ctrl+r")
-	m.editor.SetText("DELETE FROM cats")
+	m.editor.SetText("DELETE FROM cats WHERE id > 0") // with no WHERE it would ask first
 	key(t, m, "ctrl+r")
 
 	m.focus = focusConns

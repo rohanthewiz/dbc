@@ -158,15 +158,6 @@ ten session docs in `ai_docs/claude_sessions/`
   "comfortable" and "compact" rows in the grid. Seen. (UI/UX plan U-32,
   phase 6)
 
-- **N-378** · raised `2026-1222-1421-n355-n356-n357-read-only-ask-first-real-transaction` · value low
-  The web e2e step "go to and rename an alias and a column" failed once on
-  2026-12-22, and passed on the rerun. The error was Monaco's own unhandled
-  `Canceled` rejection: an editor or its rename box was disposed with a request still out, and the
-  harness counts every unhandled rejection as an error. `editor.js` already
-  catches one such promise. Find which dispose it is, and either wait for
-  the request in the step or catch it there; do not have the harness ignore
-  every `Canceled`.
-
 ## Validate
 
 Items whose remaining work is purely testing: hand checks in a real terminal
@@ -872,6 +863,16 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-378** · raised `2026-1222-1421-n355-n356-n357-read-only-ask-first-real-transaction` · value low
+  The web e2e step "go to and rename an alias and a column" failed once on
+  2026-12-22, and passed on the rerun. The error was Monaco's own unhandled
+  `Canceled` rejection: an editor or its rename box was disposed with a request still out, and the
+  harness counts every unhandled rejection as an error. `editor.js` already
+  catches one such promise. Find which dispose it is, and either wait for
+  the request in the step or catch it there; do not have the harness ignore
+  every `Canceled`.
+  closed 2026-12-22, `SESSION`: the dispose is the usages list's (Monaco's peek): its tree debounces a changed selection by 0 ms, and closed inside that moment it rejects a promise nobody holds. Shown by closing it in the same tick as a selection change (rejects every time) and a turn later (never). For a user it is one line on the console, so the steps wait: all three that close a usages list go through `closeUsages`. 49 runs of the step under load passed; before, 1 of 14 failed.
 
 - **N-358** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   One command table, one palette. The same keys are written by hand in

@@ -154,7 +154,7 @@ func scriptTabs(t *testing.T, e *env, p *rod.Page) {
 	  const rows = [...document.querySelectorAll(".reference-zone-widget .ref-tree .monaco-list-row")];
 	  return rows.length === 2 && rows[0].textContent.includes("n := 1") && rows[1].textContent.includes("s.Print(n)");
 	}`)
-	p.Keyboard.MustType(input.Escape)
+	closeUsages(t, p)
 	waitFor(t, p, "the usages list closed", `() => !document.querySelector(".reference-zone-widget .ref-tree .monaco-list-row")`)
 
 	// ── rename (F2), scope-aware ──────────────────────────────────────────

@@ -270,7 +270,7 @@ func aliasRename(t *testing.T, _ *env, p *rod.Page) {
 	  const rows = [...document.querySelectorAll(".reference-zone-widget .ref-tree .monaco-list-row")];
 	  return rows.length === 3 && rows[0].textContent.includes("AS n FROM") && rows[1].classList.contains("selected");
 	}`)
-	p.Keyboard.MustType(input.Escape)
+	closeUsages(t, p)
 	waitFor(t, p, "the references list closed", `() => !document.querySelector(".reference-zone-widget .ref-tree .monaco-list-row")`)
 
 	// an alias used once: two references, the declaration and the use.
@@ -291,7 +291,7 @@ func aliasRename(t *testing.T, _ *env, p *rod.Page) {
 	}
 	waitFor(t, p, "the usages list of an alias used once", `() =>
 	  document.querySelectorAll(".reference-zone-widget .ref-tree .monaco-list-row").length === 2`)
-	p.Keyboard.MustType(input.Escape)
+	closeUsages(t, p)
 	waitFor(t, p, "the usages list closed", `() => !document.querySelector(".reference-zone-widget .ref-tree .monaco-list-row")`)
 	eval(t, p, `(sql) => dbc.editor.setText(sql)`, cte) // back to the CTE, for F2 below
 
@@ -322,6 +322,18 @@ func aliasRename(t *testing.T, _ *env, p *rod.Page) {
 	p.Keyboard.MustType(input.F2)
 	waitFor(t, p, "the reason there is nothing to rename", `() => [...document.querySelectorAll(".monaco-editor-overlaymessage")]
 	  .some((m) => m.textContent.includes("Rename works on a table alias, a CTE name, or a column the query names itself"))`)
+	p.Keyboard.MustType(input.Escape)
+}
+
+// closeUsages presses Esc in an open usages list, once its first selection
+// has settled. The list's tree puts what a changed selection means off to a
+// 0 ms timer, and disposed before that timer it rejects a promise nobody
+// holds: Monaco's "Canceled", an error on the console that no one sees, but
+// that fails the step (N-378).
+func closeUsages(t *testing.T, p *rod.Page) {
+	t.Helper()
+	waitFor(t, p, "a use selected in the list", `() => !!document.querySelector(".reference-zone-widget .ref-tree .monaco-list-row.selected")`)
+	eval(t, p, `() => new Promise((r) => setTimeout(r, 50))`)
 	p.Keyboard.MustType(input.Escape)
 }
 

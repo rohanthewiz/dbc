@@ -38,49 +38,6 @@ ten session docs in `ai_docs/claude_sessions/`
 
 ## Open
 
-- **N-188** · raised `2026-1009-1546-phase-6-plugin-sdk-builtins` · value low
-  Report the yaegi mis-store upstream (traefik/yaegi, v0.16.1): a binary or
-  unary operator's result assigned straight into an element of a `[]any`
-  that compiled code handed in (`b.Rows[i][c] = s + "!"`, also via
-  `row := b.Rows[i]`) lands in the wrong frame slot — the element keeps its
-  value and a local (the batch) is overwritten, so `Apply` returns nil and
-  the rows are dropped. Calls, comparisons, variables and `any(…)` are
-  fine; a slice the code made itself is fine. dbc routes around it
-  (`script.lintStoreComputed` warns, the runner logs a transform's first
-  dropped batch); `script.TestYaegiStoreComputedBug` is the minimal repro
-  and fails once an upgrade fixes it — then drop the lint and the README's
-  workaround paragraph.
-  Updated 2026-10-10 (`/next-list`): yaegi's master still has it. The module
-  cache holds an untagged master build,
-  `v0.16.2-0.20260209085605-fcb76d1ece0c` (commit fcb76d1, 2026-02-09).
-  The repro still passes against it, run through a scratch `-modfile` with
-  the repo's go.mod unchanged. So a report upstream is still news there.
-  Updated `2026-1010-2032-n171-n157-n145`: the report is drafted, ready to
-  post, at `ai_docs/todo/yaegi-upstream-issue.md`, with a repro that has
-  no dbc in it (yaegi alone, a compiled `*Batch` handed to an interpreted
-  `Apply`). It reproduces on v0.16.1: Apply returns nil and the rows are
-  unchanged, while a control storing through a variable works. Posting it
-  is the user's: it goes out under their GitHub account.
-  Updated 2026-10-11: filed as https://github.com/traefik/yaegi/issues/1736
-  (from the user's account, at their request), in yaegi's bug-report
-  layout. Before filing, the standalone repro was re-run on v0.16.1 and
-  matched the draft, yaegi's tracker had no duplicate, and master was still
-  fcb76d1. What remains is to watch #1736. Once a release has the fix, bump
-  yaegi, and the failing `TestYaegiStoreComputedBug` is the cue to drop the
-  lint and the README paragraph. Value is now low, since it waits on upstream.
-  Updated 2026-10-27 (`/next-list`): #1736 is still open (last activity
-  2026-10-11), and dbc is still on yaegi v0.16.1.
-
-- **N-345** · raised `2026-1222-1032-learn-sql-second-pass` · value low
-  Decide whether Learn SQL gets a whole lesson on SQL run from a program.
-  The capstone now ends with a short section on it (never paste a typed value
-  into a statement, placeholders, SQL injection), without an exercise. A
-  lesson could add prepared statements, a list of values for `IN`, a
-  transaction held by the program, and reading errors. The snag is grading:
-  ✓ Check runs SQL alone, with nothing to bind a parameter to, so the
-  exercises would need `check.go` to take values, or a different kind of
-  question.
-
 - **N-347** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   Failures reach the eye. A failed connect leaves "ready on shop" (web) or
   the last result's summary (TUI) in the status bar, with the reason in the
@@ -904,6 +861,40 @@ call.
   dialog (the row is dimmed on MySQL today). No one has asked; worth it only
   if a MySQL user does.
 
+- **N-188** · raised `2026-1009-1546-phase-6-plugin-sdk-builtins` · value low
+  Report the yaegi mis-store upstream (traefik/yaegi, v0.16.1): a binary or
+  unary operator's result assigned straight into an element of a `[]any`
+  that compiled code handed in (`b.Rows[i][c] = s + "!"`, also via
+  `row := b.Rows[i]`) lands in the wrong frame slot — the element keeps its
+  value and a local (the batch) is overwritten, so `Apply` returns nil and
+  the rows are dropped. Calls, comparisons, variables and `any(…)` are
+  fine; a slice the code made itself is fine. dbc routes around it
+  (`script.lintStoreComputed` warns, the runner logs a transform's first
+  dropped batch); `script.TestYaegiStoreComputedBug` is the minimal repro
+  and fails once an upgrade fixes it — then drop the lint and the README's
+  workaround paragraph.
+  Updated 2026-10-10 (`/next-list`): yaegi's master still has it. The module
+  cache holds an untagged master build,
+  `v0.16.2-0.20260209085605-fcb76d1ece0c` (commit fcb76d1, 2026-02-09).
+  The repro still passes against it, run through a scratch `-modfile` with
+  the repo's go.mod unchanged. So a report upstream is still news there.
+  Updated `2026-1010-2032-n171-n157-n145`: the report is drafted, ready to
+  post, at `ai_docs/todo/yaegi-upstream-issue.md`, with a repro that has
+  no dbc in it (yaegi alone, a compiled `*Batch` handed to an interpreted
+  `Apply`). It reproduces on v0.16.1: Apply returns nil and the rows are
+  unchanged, while a control storing through a variable works. Posting it
+  is the user's: it goes out under their GitHub account.
+  Updated 2026-10-11: filed as https://github.com/traefik/yaegi/issues/1736
+  (from the user's account, at their request), in yaegi's bug-report
+  layout. Before filing, the standalone repro was re-run on v0.16.1 and
+  matched the draft, yaegi's tracker had no duplicate, and master was still
+  fcb76d1. What remains is to watch #1736. Once a release has the fix, bump
+  yaegi, and the failing `TestYaegiStoreComputedBug` is the cue to drop the
+  lint and the README paragraph. Value is now low, since it waits on upstream.
+  Updated 2026-10-27 (`/next-list`): #1736 is still open (last activity
+  2026-10-11), and dbc is still on yaegi v0.16.1.
+  Moved to Roadmap 2026-12-22 (the user's call): it only waits on #1736.
+
 - **N-189** · raised `2026-1009-1546-phase-6-plugin-sdk-builtins` · value low
   `sql.write mode: upsert` on MySQL. It refuses today: MySQL's
   `ON DUPLICATE KEY UPDATE` matches any unique key, not the `key` columns
@@ -961,6 +952,17 @@ call.
     does it, in memory only);
   - progress moved from web.bytdb to userdata, so the two share it as they
     share history.
+
+- **N-345** · raised `2026-1222-1032-learn-sql-second-pass` · value low
+  Decide whether Learn SQL gets a whole lesson on SQL run from a program.
+  The capstone now ends with a short section on it (never paste a typed value
+  into a statement, placeholders, SQL injection), without an exercise. A
+  lesson could add prepared statements, a list of values for `IN`, a
+  transaction held by the program, and reading errors. The snag is grading:
+  ✓ Check runs SQL alone, with nothing to bind a parameter to, so the
+  exercises would need `check.go` to take values, or a different kind of
+  question.
+  Moved to Roadmap 2026-12-22 (the user's call): not now.
 
 ## Non-goals
 

@@ -34,7 +34,7 @@ ten session docs in `ai_docs/claude_sessions/`
   reason). Moving among Open, Validate and Roadmap is fine.
 - Open, Validate and Roadmap stay in ID order. Never renumber, never delete.
 
-**Next ID:** N-344
+**Next ID:** N-345
 
 ## Open
 
@@ -73,15 +73,28 @@ ten session docs in `ai_docs/claude_sessions/`
 
 - **N-343** · raised `2026-1222-0505-uiux-improvement-plan` · value medium
   Decide on the UI/UX plan, `ai_docs/plans/opus5.6-uiux-improv.md`: 32 items
-  (U-1 … U-32) in six phases, none built. It needs the author's answers to
+  (U-1 … U-32) in six phases. Only U-6 (side panes clear the topbar) and the
+  Learn button's part of U-8 are built. It needs the author's answers to
   its four questions: which writes ask first, F1 as a command palette, `s`
   in the TUI's grid sorting instead of sharing, and cell editing left to a
   plan of its own. On acceptance, raise each accepted item here under its own
   N-number and close this one. Phase 1 (U-1 … U-9) holds the defects seen on
   screen and needs only the `s` answer (U-8), so it can start first: a
   result cut at `max_rows` that dbc web shows and exports as if whole, a
-  failed connect that reads "ready", the sideways-scrolling F1 dialog, the
-  active tab out of sight, and the assistant over the topbar below 1000 px.
+  failed connect that reads "ready", the sideways-scrolling F1 dialog, and the
+  active tab out of sight.
+  Updated `2026-1222-1011-learn-sql-update-json-design-triggers`: U-6 and the
+  Learn button done.
+
+- **N-344** · raised `2026-1222-1011-learn-sql-update-json-design-triggers` · value low
+  `TRIGGER`, `AFTER`, `BEFORE`, `INSTEAD`, `EACH` and `RAISE` aren't in the
+  SQL keyword list (`sqlsplit/lex.go`, mirrored in `web/static/js/hl.js`), so
+  in `CREATE TRIGGER t AFTER DELETE ON …` a code block colours `CREATE`,
+  `DELETE` and `ON` and leaves the rest plain. Seen in Learn SQL's new
+  triggers lesson. The list is short on purpose (a word missing is only
+  uncoloured, one too many colours a column's name), so perhaps add `trigger`
+  and `instead` alone. `codehl` takes its list from there, and a test holds
+  hl.js to it.
 
 ## Validate
 
@@ -483,18 +496,16 @@ and `raised`.
     UI: a result per set behind the results bar's "Result 1 · 2 · 3".
 
 - **N-341** · raised `2026-1129-2114-learn-sql-course` · value low
-  Learn SQL (dbc web's ✎ Learn pane, `web/static/js/learn.js`) was seen
-  only in the e2e suite's headless Chrome: dark theme, a 1400×900 window.
+  Learn SQL (dbc web's ✎ Learn pane, `web/static/js/learn.js`). The light
+  theme and windows under 1000px and 700px are done (2026-12-22): the e2e
+  step "learn sql: the pane's button, narrow windows and themes" checks them.
   Still to look at:
-  - the light theme: verdict colours, code blocks, the contents' ✓ ○ ·
-    ticks;
-  - a window under 1000px, where the pane floats over the work area as the
-    assistant does, and under 700px, where it takes the whole width;
   - a screen reader on a ✓ Check: the verdict is a `role=status` region,
     and the status bar says "✓ exercise 2.1.1: correct";
   - a person working through a chapter or two, for prompts that read
-    unclearly or hints that give too little. The 149 exercises are
-    machine-checked (`go test ./learn/`), not read by a learner yet.
+    unclearly or hints that give too little. Claude read all of it on
+    2026-12-22 and fixed what it found, but no learner has yet. The 159
+    exercises are machine-checked (`go test ./learn/`).
 
 ## Roadmap
 

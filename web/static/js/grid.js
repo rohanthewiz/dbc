@@ -285,6 +285,15 @@
       setInfo("", "");
       return;
     }
+    showHint();
+    setInfo("", "");
+  }
+
+  // showHint is what an empty grid says. It is drawn again when what it is
+  // drawn from changes (hint, below), so it is marked as being on show.
+  function showHint() {
+    const ways = dbc.starters ? dbc.starters() : [];
+    if (ways.length) { showStarters(ways); return; }
     // the hint follows the tab: a script tab's editor holds Go, not SQL,
     // and a pipeline tab's is the canvas
     const t = dbc.state.tab;
@@ -292,11 +301,30 @@
       ? "◎ Preview shows here what each branch of the pipeline produces — nothing is written; Ctrl+Enter saves and runs it."
       : dbc.editor.isScript()
         ? "Ctrl+Enter saves the script and runs it: its s.Show results land here, its s.Print lines in the log."
-        : "Ctrl+Enter runs the statement under the caret; Ctrl+Shift+Enter runs them all.", "");
-    setInfo("", "");
+        : HOW_TO_RUN, "");
+    msg.dataset.hint = "1";
+  }
+  const HOW_TO_RUN = "Ctrl+Enter runs the statement under the caret; Ctrl+Shift+Enter runs them all.";
+
+  // hint draws it again, if it is on show.
+  function hint() { if (!msg.hidden && msg.dataset.hint) showHint(); }
+
+  // showStarters offers the ways to start while nothing has ever been run
+  // (workspace/firstrun.go): buttons, so Tab and Enter reach them.
+  function showStarters(ways) {
+    showMsg("", "");
+    msg.dataset.hint = "1";
+    const list = el("div", "starters");
+    for (const w of ways) {
+      const b = el("button", { type: "button", "data-start": w.id }, el("b", "", w.label), el("span", "", w.note));
+      b.addEventListener("click", () => dbc.cmd.start(w));
+      list.append(b);
+    }
+    msg.append(el("p", "", "Nothing has been run yet. A few ways to start:"), list, el("p", "muted", "Or type SQL above: " + HOW_TO_RUN));
   }
 
   function showMsg(text, cls) {
+    delete msg.dataset.hint;
     msg.textContent = text;
     msg.className = "grid-msg " + cls;
     msg.hidden = false;
@@ -1277,7 +1305,7 @@
   flipBtn.addEventListener("click", transpose);
 
   dbc.grid = {
-    load, clear, snapshot, restore, orient,
+    load, clear, hint, snapshot, restore, orient,
     focus: () => { if (!root.hidden) root.focus(); },
     hasResult: () => !!g.seq,
     onView: (fn) => viewFns.push(fn),

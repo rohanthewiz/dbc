@@ -86,6 +86,7 @@ func TestWeb(t *testing.T) {
 		{"the log folds to one line", logFolds},
 		{"the plan starts at the plan", planHead},
 		{"a quiet line for copies and downloads", quietNote},
+		{"a first run's ways to start", firstRun},
 		{"fold the recent conversations", foldRecentChats},
 		{"script tabs", scriptTabs},
 		{"pipeline tabs", pipelineTabs},
@@ -172,6 +173,9 @@ func boot(t *testing.T, _ *env, p *rod.Page) {
 	if got := evalStr(t, p, `() => [...document.querySelectorAll("#conns .conn-item")].map((b) => b.dataset.conn).join(",")`); !strings.HasPrefix(got, "lite,lite2") {
 		t.Fatalf("connections = %q, want lite,lite2 first", got)
 	}
+	// a home with no history: the ways to start (N-361), but for the sample,
+	// lite being no demo
+	waitFor(t, p, "the ways to start", `() => [...document.querySelectorAll(".starters button")].map((b) => b.dataset.start).join() === "add-conn,docker,learn"`)
 }
 
 // runQuery: ▶ Run runs the statement in the editor, and its rows land in

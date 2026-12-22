@@ -66,7 +66,8 @@ type layout struct {
 	rtabChips         []rtabChip
 	rtabRerun         Rect
 	logCopy, logClear Rect
-	logFold           Rect // the ▾ of the open log's title
+	logFold           Rect   // the ▾ of the open log's title
+	starts            []Rect // the ways to start, while the results pane offers them (firstrun.go)
 
 	// noteAct is the control of the note over the results grid: ■ Stop
 	// while a run is going, ✕ on a failure (runnote.go). Zero without one.
@@ -521,7 +522,7 @@ func (m *Model) render() (*Canvas, *caret) {
 	m.drawToolbar(c.Sub(l.toolbar))
 	if !l.conns.Empty() {
 		m.drawPane(c, l.conns, "Connections", focusConns, m.st.panel, func(s Surface) {
-			m.conns.draw(s, m.st, m.st.panel, m.focus == focusConns, "no connections")
+			m.conns.draw(s, m.st, m.st.panel, m.focus == focusConns, "none yet · a adds one")
 		})
 		title := "Tables"
 		if m.tablesCounted() {
@@ -608,11 +609,15 @@ func (m *Model) drawWork(c *Canvas) (cur, complAt *caret) {
 		// width; one ─ is kept between them
 		resTitle = truncate(resTitle, l.results.W-6-partsWidth(sets))
 	}
+	m.lay.starts = nil
 	m.drawPane(c, l.results, resTitle, focusGrid, m.st.base, func(s Surface) {
 		s, behind := m.drawRunNote(s)
 		if m.resTab == tabPlan && m.planv.plan != nil {
 			m.planv.shared = m.ws.PlanShared() // lights the ✦ Chat chip
 			m.planv.draw(s, m.st, m.focus == focusGrid)
+			return
+		}
+		if m.drawStarters(s) {
 			return
 		}
 		p := m.withFind(m.gfind, s, m.focus == focusGrid, func(s Surface) {

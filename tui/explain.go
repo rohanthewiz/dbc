@@ -348,6 +348,13 @@ func (m *Model) insightSQL(insert bool) tea.Cmd {
 	if !insert {
 		return m.copyString(sql, "the suggested statement")
 	}
+	m.appendSQL(sql)
+	m.log(logOk, "inserted at the end of the editor — review it, then Ctrl+R runs it; ^X re-explains the query to compare")
+	return nil
+}
+
+// appendSQL puts sql at the end of the editor, with the caret after it.
+func (m *Model) appendSQL(sql string) {
 	text := m.editor.Text()
 	if strings.TrimSpace(text) != "" {
 		// on a line of its own after the buffer, so it neither lands
@@ -365,8 +372,6 @@ func (m *Model) insightSQL(insert bool) tea.Cmd {
 	m.editor.Insert(sql)
 	m.focus = focusEditor
 	m.drag.follow = true
-	m.log(logOk, "inserted at the end of the editor — review it, then Ctrl+R runs it; ^X re-explains the query to compare")
-	return nil
 }
 
 // planDir is where plans opened in the browser are written. A var so tests

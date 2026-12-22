@@ -346,6 +346,22 @@
   // boxes still show the connection before's, as they did for the whole
   // of the connect when it read the catalog itself; a pick made in them
   // is refused by the server ("still reading … catalog") and says so.
+  // starters are the ways to start that the empty results pane offers
+  // (grid.js): the server's, and only in a query tab, whose run is theirs.
+  dbc.starters = () => {
+    const t = state.tab;
+    return t && !t.script && !t.pipeline && !t.job && !t.design && side.starters || [];
+  };
+  // start does one of them. The sample goes into the editor first, where it
+  // can be changed and run again; after what is there, if anything is.
+  dbc.cmd.start = (w) => {
+    if (!w.sql) { dbc.commands.perform(dbc.commands.get(w.id)); return; }
+    const text = dbc.editor.text().trim();
+    if (!text || text === w.sql) dbc.editor.setText(w.sql);
+    else dbc.editor.appendStatement(w.sql);
+    dbc.commands.perform(dbc.commands.get("run"));
+  };
+
   function showSide(s) {
     side = s || { tables: [] };
     allTables = side.tables || [];
@@ -358,6 +374,7 @@
     }
     drawFindBox();
     drawTables();
+    dbc.grid.hint(); // the ways to start are the connection's too
     // last: a database picked with Tab moves the keyboard on to the boxes
     // just drawn for it — once they are (not while its catalog loads)
     if (!side.loading) dbPicker.landed();
@@ -1504,6 +1521,8 @@
     }
     const t = tabOf(ev.ws);
     if (!t) return; // a tab closed since
+    // the first thing ever run, in whichever tab: no more ways to start
+    if (ev.type === "busy" && side.starters) { side.starters = null; dbc.grid.hint(); }
     if (t !== state.tab) { onBackground(t, ev.type, d); return; }
     switch (ev.type) {
       case "log":

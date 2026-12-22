@@ -12,6 +12,7 @@ import (
 
 	"github.com/rohanthewiz/rweb"
 
+	"github.com/rohanthewiz/dbc/commands"
 	"github.com/rohanthewiz/dbc/config"
 	"github.com/rohanthewiz/dbc/db"
 	"github.com/rohanthewiz/dbc/workspace"
@@ -831,6 +832,9 @@ type sideState struct {
 	// consoles: the page swaps the tab's console when it changes. nil with
 	// no connection (the tab keeps the console it had) or consoles off.
 	Console *consoleRef `json:"console,omitempty"`
+	// Starters are the ways to start, for the empty results pane, while
+	// nothing has ever been run (workspace/firstrun.go).
+	Starters []workspace.Starter `json:"starters,omitempty"`
 }
 
 // dbRef is one database in the picker. Conn is the connection to switch to
@@ -874,7 +878,8 @@ func sidebar(cfg *config.Config, ws *workspace.Workspace) sideState {
 	st := sideState{Tables: tables(ws), Loading: ws.CatalogLoading(), Unread: ws.CatalogUnread(),
 		Schema: ws.CatalogSchema(), RowCounts: ws.RowCountsShown(),
 		ShowRoutines: ws.RoutinesShown(), Routines: routines(ws),
-		TablesOpen: ws.SectionOpen(workspace.SectionTables), ViewsOpen: ws.SectionOpen(workspace.SectionViews)}
+		TablesOpen: ws.SectionOpen(workspace.SectionTables), ViewsOpen: ws.SectionOpen(workspace.SectionViews),
+		Starters: ws.Starters(commands.Web)}
 	active := ws.Active()
 	cc, ok := cfg.ConnByName(active)
 	if !ok || !ws.Connected() {

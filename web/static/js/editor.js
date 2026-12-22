@@ -101,6 +101,9 @@
   // definition and rename skip them.
   const minis = new WeakMap();
 
+  // prompt is what an empty document says, the TUI's words for SQL.
+  const prompt = (go) => go ? "func Run(s *sdb.S) error { … }" : "Type SQL here, then Ctrl+Enter (or ▶ Run) to run it…";
+
   // ── the API the rest of the page uses ─────────────────────────────────
   const api = {
     text: () => (ed ? ed.getValue() : ta.value),
@@ -244,7 +247,7 @@
       if (language) fixed.set(key, language);
       if (key === docKey) return;
       const go = fixed.get(key) === "go";
-      ta.placeholder = go ? "func Run(s *sdb.S) error { … }" : "SELECT * FROM cats;";
+      ta.placeholder = prompt(go);
       ta.setAttribute("aria-label", go ? "Go script editor" : "SQL editor");
       if (!ed) {
         ta.value = text;
@@ -261,6 +264,7 @@
       docKey = key;
       monaco.editor.setModelLanguage(d.model, fixed.get(key) || lang);
       ed.setModel(d.model);
+      ed.updateOptions({ placeholder: prompt(go) });
       if (d.view) ed.restoreViewState(d.view);
       ta.value = ed.getValue();
       scriptCtx.set(go);
@@ -1304,6 +1308,7 @@
       renderLineHighlight: "line",
       tabSize: 4,
       wordWrap: "off",
+      placeholder: prompt(fixed.get(docKey) === "go"),
       glyphMargin: false,
       // Folds come from registerFolding for SQL and from indentation for a
       // script's Go or a pipeline's JSON. The arrows show on hovering the

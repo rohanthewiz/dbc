@@ -356,6 +356,12 @@ connections list, so `Ctrl+L` — or `-c demo-sqlite` headless — switches betw
 The flag is ignored once a config file exists, since a config names its own
 `default_connection`.
 
+Until something has been run, the empty results pane offers **ways to start**:
+run a sample query (on a demo connection), add a connection, start Postgres in
+Docker, or, in `dbc web`, open the Learn SQL course. Click one; in the TUI,
+`Tab` to the pane, `↑` `↓` and `Enter` work too. The sample is put in the
+editor, after anything you have there, and run from it.
+
 If the bytdb demo cannot be opened — another dbc already holds the file, or the
 cache directory is not writable — it is dropped with a warning and dbc starts
 on the SQLite demo rather than failing.

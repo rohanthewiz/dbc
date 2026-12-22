@@ -38,15 +38,6 @@ ten session docs in `ai_docs/claude_sessions/`
 
 ## Open
 
-- **N-361** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
-  A first run that leads somewhere. Today it is an empty editor and one line
-  of grey text, and the web's Monaco has no prompt where the TUI's editor
-  does. With no saved history, the results pane offers four actions: run a
-  sample on the demo, add a connection, start Postgres in Docker, open Learn
-  SQL (dbc web only until N-340). The web editor gets the TUI's prompt text.
-  Empty states elsewhere name the next step. Seen. (UI/UX plan U-17, phase
-  3)
-
 - **N-362** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   Keyboard reach in the web. No key moves from the editor to the grid, and
   the grid has no find (`/` does nothing). `F6` and `Shift+F6` cycle
@@ -827,6 +818,16 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-361** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  A first run that leads somewhere. Today it is an empty editor and one line
+  of grey text, and the web's Monaco has no prompt where the TUI's editor
+  does. With no saved history, the results pane offers four actions: run a
+  sample on the demo, add a connection, start Postgres in Docker, open Learn
+  SQL (dbc web only until N-340). The web editor gets the TUI's prompt text.
+  Empty states elsewhere name the next step. Seen. (UI/UX plan U-17, phase
+  3)
+  closed 2026-12-22, `SESSION`: until something has been run, the empty results pane of both UIs offers ways to start: run a sample query (only on a demo connection), add a connection, Postgres in Docker, and in dbc web Learn SQL, which the TUI's list gets by itself once N-340 gives it the command. The list and its words are the engine's (`workspace/firstrun.go`); it is gone with the first entry in the history, a failed run's too. The sample goes into the editor, after any draft, and runs from there. The TUI takes a click, or `↑` `↓` `Enter` in the pane; the web's are buttons. An empty SQL editor in dbc web says what the TUI's does (Monaco's `placeholder`). In the TUI's sidebar the empty connections and tables lists name the next step; the other empty lists looked at already did. Checked: `workspace/firstrun_test.go`, `tui/firstrun_test.go` (also at 80×24), the browser steps "boot" and "a first run's ways to start", screenshots at 1400 and 420 px (dark theme), and all the suites but the live ones.
 
 - **N-360** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   Short messages near the action. In dbc web, "copied…" and "downloaded…"

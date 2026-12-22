@@ -287,6 +287,13 @@ func (h *History) Recent() []Entry {
 	return out
 }
 
+// Empty reports whether nothing has been recorded.
+func (h *History) Empty() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.entries) == 0
+}
+
 // MatchHistory keeps the entries whose SQL or connection name holds q,
 // case-insensitively. An empty query keeps everything.
 func MatchHistory(entries []Entry, q string) []Entry {

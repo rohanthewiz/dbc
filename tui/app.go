@@ -211,6 +211,8 @@ type Model struct {
 	click clickState
 	hover hoverState
 
+	startCur int // the cursor in the ways to start (firstrun.go)
+
 	status string // left half of the status bar
 
 	// schemaPicks is the schema pick last made on each connection (derived
@@ -348,7 +350,7 @@ func New(cfg *config.Config, mgr *db.Manager, opt Options) *Model {
 		// the scratchpad from last time beats the demo sample
 		m.editor.SetText(saved)
 	case cfg.Demo:
-		m.editor.SetText("SELECT id, name, breed, age, adopted FROM cats ORDER BY age")
+		m.editor.SetText(workspace.SampleSQL)
 	}
 	m.restoreTabs(m.savedLayoutTabs, m.savedActiveTab)
 	m.restoreGroups(m.savedLayoutGroups)
@@ -797,6 +799,9 @@ func (m *Model) key(k tea.KeyPressMsg) tea.Cmd {
 		}
 		if m.resTab == tabPlan && m.planv.plan != nil {
 			return m.planKey(k)
+		}
+		if cmd, ok := m.starterKey(k); ok {
+			return cmd
 		}
 		if m.findPaneKey(findGrid, k) {
 			return nil

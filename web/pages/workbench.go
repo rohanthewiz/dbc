@@ -99,7 +99,7 @@ func (p Workbench) Render() string {
 					b.DivClass("editor-wrap", "id", "editor-wrap").R(
 						b.TextArea("id", "editor", "spellcheck", "false", "autocomplete", "off",
 							"autocapitalize", "off", "aria-label", "SQL editor",
-							"placeholder", "SELECT * FROM cats;").R(),
+							"placeholder", "Type SQL here, then Ctrl+Enter (or ▶ Run) to run it…").R(),
 						b.DivClass("monaco", "id", "monaco").R(),
 						// a pipeline tab's canvas (pipelines.js), laid over the
 						// editor in its place, so the splitter sizes it as it does

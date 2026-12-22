@@ -232,6 +232,9 @@ func (m *Model) mouseClick(msg tea.MouseClickMsg) tea.Cmd {
 		if m.resTab == tabPlan && m.planv.plan != nil {
 			return m.planClick(x, y, n)
 		}
+		if i := m.starterAt(x, y); i >= 0 {
+			return m.giveStarter(i)
+		}
 		return m.gridClick(x, y, n, shift)
 	case l.conns.Contains(x, y):
 		m.focus = focusConns

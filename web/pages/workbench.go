@@ -83,8 +83,13 @@ func (p Workbench) Render() string {
 					"aria-orientation", "vertical", "title", sideSplitTitle(p.SideHidden)).R(),
 				b.MainClass("work").R(
 					// the query tabs; app.js draws them from the saved ones
-					b.DivClass("qtabs", "id", "qtabs", "role", "tablist", "aria-label", "Query tabs").R(
+					// into #qtabs, which scrolls when they outrun the bar. + and
+					// the ▾ list are beside it, not in it, so they stay in reach
+					b.DivClass("qbar", "id", "qbar").R(
+						b.DivClass("qtabs", "id", "qtabs", "role", "tablist", "aria-label", "Query tabs").R(),
 						b.ButtonClass("qnew", "id", "qnew", "type", "button", "title", "New query tab (Alt+T)").T("+"),
+						b.ButtonClass("qall", "id", "qall", "type", "button", "hidden", "hidden", "aria-haspopup", "menu",
+							"title", "All tabs", "aria-label", "All tabs").T("▾"),
 					),
 					b.DivClass("editor-wrap", "id", "editor-wrap").R(
 						b.TextArea("id", "editor", "spellcheck", "false", "autocomplete", "off",

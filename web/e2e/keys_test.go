@@ -82,10 +82,12 @@ func sqlColours(t *testing.T, _ *env, p *rod.Page) {
 	p.MustElement("#run").MustClick()
 	waitResult(t, p, before, "solo")
 	waitFor(t, p, "1 row", `() => /— 1 row$/.test(document.querySelector("#log").lastElementChild.textContent) && /^1 row in /.test(document.getElementById("status").textContent)`)
-	eval(t, p, `() => { document.querySelector("#log").replaceChildren(); dbc.cmd.newTab(); }`)
+	logged := func() string { return evalStr(t, p, `() => document.querySelector("#log").innerText`) }
+	had := strings.Count(logged(), "console:")
+	eval(t, p, `() => dbc.cmd.newTab()`)
 	waitConsole(t, p, "lite")
-	if log := evalStr(t, p, `() => document.querySelector("#log").innerText`); strings.Contains(log, "console:") {
-		t.Errorf("a new tab's log: %q", log)
+	if log := logged(); strings.Count(log, "console:") != had {
+		t.Errorf("a new tab logged its console: %q", log)
 	}
 	eval(t, p, `() => dbc.cmd.closeTab()`)
 }

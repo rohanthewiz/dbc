@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/rivo/uniseg"
 
 	"github.com/rohanthewiz/dbc/userdata"
 	"github.com/rohanthewiz/dbc/workspace"
@@ -718,30 +719,124 @@ type tabChip struct {
 	g    *tabGroup // stripGroup, stripIdle
 }
 
-// tabLabel is a tab's chip text: its title, the console for the active
-// tab, and its marks — ● running, • finished in the background, ◆ its
-// session may hold a transaction.
-func (m *Model) tabLabel(i int) string {
+// tabLabel is a tab's chip text in w cells: its title, the console for the
+// active tab, and its marks — ● running, • finished in the background, ◆
+// its session may hold a transaction. In less room than that takes, the
+// console goes first (the editor's title has it), then the middle of the
+// title; the marks stay, being what a tab out of sight has to say.
+func (m *Model) tabLabel(i, w int) string {
+	title, console, marks := m.tabParts(i)
+	if full := title + console + marks; width(full) <= w {
+		return full
+	}
+	return shortTitle(title, w-width(marks)) + marks
+}
+
+// tabParts is what tabLabel is made of: the title, " · console" (the
+// active tab's, or ""), and the marks, each with a space before it.
+func (m *Model) tabParts(i int) (title, console, marks string) {
 	t := m.tabs[i]
 	ws := t.ws
-	label := t.title
 	if i == m.curTab {
 		ws = m.ws
 		if m.console != "" {
-			label += " · " + m.consoleName
+			console = " · " + m.consoleName
 		}
 	}
 	if ws != nil {
 		if ws.Busy() {
-			label += " ●"
+			marks += " ●"
 		} else if t.done {
-			label += " •"
+			marks += " •"
 		}
 		if _, stateful := ws.Session(); stateful {
-			label += " ◆"
+			marks += " ◆"
 		}
 	}
-	return label
+	return t.title, console, marks
+}
+
+// titleNumber is the number a title ends in ("9" of "Query 9"), or "". Up to
+// three digits: a longer run (backup_20260101) is not what sets a tab apart
+// at a glance, and is cut like any other text.
+func titleNumber(title string) string {
+	i := len(title)
+	for i > 0 && title[i-1] >= '0' && title[i-1] <= '9' {
+		i--
+	}
+	if len(title)-i > 3 {
+		return ""
+	}
+	return title[i:]
+}
+
+// shortTitle cuts a tab's title to w cells from the middle, keeping its
+// end: tabs are told apart by how their names end far more often than by
+// how they start, and nine "Query N" cut from the right were nine equal
+// "Que…" (N-350).
+//
+//	Query 12       w = 7: Que…12    w = 4: Q…12    w = 3: 12
+//	orders by day  w = 8: order…ay  w = 4: or…y
+func shortTitle(title string, w int) string {
+	if width(title) <= w {
+		return title
+	}
+	tail := titleNumber(title)
+	if tail != "" && w < width(tail)+2 {
+		return truncate(tail, w) // no room for a letter and "…": the number says it
+	}
+	if tail == "" && w < 4 {
+		return truncate(title, w)
+	}
+	if tail == "" {
+		// the last quarter, by graphemes: a cut inside one would draw half
+		// a letter
+		tail = ""
+		for g := uniseg.NewGraphemes(title); g.Next(); {
+			tail += g.Str()
+			for width(tail) > max(1, w/4) {
+				_, rest, _, _ := uniseg.FirstGraphemeClusterInString(tail, -1)
+				tail = rest
+			}
+		}
+	}
+	return truncate(title, w-width(tail)) + tail
+}
+
+// tabWidths shares room cells among the strip's tabs (indexes into m.tabs)
+// as label widths. Every tab gets its least first — its number and marks,
+// or four cells of a name without one — and what is left goes round one
+// cell at a time to those still short of their whole label, the active tab
+// first, so a short title's spare room goes to the long ones. ok is false
+// when even the leasts do not fit, which are then returned.
+func (m *Model) tabWidths(idx []int, room int) (w []int, ok bool) {
+	w = make([]int, len(idx))
+	whole := make([]int, len(idx))
+	for k, i := range idx {
+		title, console, marks := m.tabParts(i)
+		whole[k] = width(title + console + marks)
+		least := 4
+		if n := titleNumber(title); n != "" {
+			least = width(n)
+		}
+		w[k] = min(least+width(marks), whole[k])
+		room -= w[k]
+	}
+	if room < 0 {
+		return w, false
+	}
+	first := max(0, slices.Index(idx, m.curTab))
+	for given := true; given && room > 0; {
+		given = false
+		for n := range idx {
+			if k := (first + n) % len(idx); w[k] < whole[k] && room > 0 {
+				w[k]++
+				room--
+				given = true
+			}
+		}
+	}
+	return w, true
 }
 
 // stripEntry is one chip to draw, before it is placed: its kind and what
@@ -750,7 +845,7 @@ type stripEntry struct {
 	kind stripKind
 	idx  int
 	g    *tabGroup
-	text string // fixed chips' label; a tab's is sized at placing
+	text string // the chip's label; a tab's is set once the row is shared out
 }
 
 // drawTabs draws the strip on the editor's top border when there is more
@@ -760,8 +855,10 @@ type stripEntry struct {
 // Left to right: each group's chip in front of its first tab, the tabs
 // (a folded group's hidden ones skipped), the idle connection groups'
 // hollow chips, then "+". Group chips, idle chips and + have their natural
-// width; the tabs share what is left, each getting an equal share when they
-// do not all fit. A grouped run — chip and members — is joined by the
+// width; the tabs share what is left (tabWidths). When even their numbers
+// alone do not fit beside the group chips, the idle chips go, and then the
+// strip shows the part around the active tab, with ‹ and › where it goes
+// on. A grouped run — chip and members — is joined by the
 // border drawn in the group's colour between them, the terminal's version
 // of the web's underline across a group:
 //
@@ -782,7 +879,7 @@ func (m *Model) drawTabs(c *Canvas) {
 	s.Put(0, 0, strings.Repeat("─", s.W()), border)
 
 	var body, tail []stripEntry
-	shown := 0
+	var shown []int // the tabs in body, for tabWidths
 	for i := range m.tabs {
 		if text, g, ok := m.groupChipText(i); ok {
 			body = append(body, stripEntry{kind: stripGroup, g: g, text: text})
@@ -791,7 +888,7 @@ func (m *Model) drawTabs(c *Canvas) {
 			continue // folded into its chip
 		}
 		body = append(body, stripEntry{kind: stripTab, idx: i, g: m.groupOf(m.tabs[i])})
-		shown++
+		shown = append(shown, i)
 	}
 	for _, g := range m.idleGroups() {
 		tail = append(tail, stripEntry{kind: stripIdle, g: g, text: "[" + g.name + "]"})
@@ -801,19 +898,51 @@ func (m *Model) drawTabs(c *Canvas) {
 		tail = append(tail, stripEntry{kind: stripPlus, g: land, text: " + "})
 	}
 
-	// the width the tabs share: the row less the margin, the fixed chips
-	// and one border cell after every chip
-	fixed := 1
-	for _, e := range append(slices.Clip(body), tail...) {
-		fixed++
-		if e.kind != stripTab {
-			fixed += width(e.text)
+	// the width the tabs' labels share: the row less the margin, the fixed
+	// chips, a space either side of every label, and one border cell after
+	// every chip
+	tailWidth := func() (n int) {
+		for _, e := range tail {
+			n += width(e.text) + 1
+		}
+		return n
+	}
+	room := s.W() - 1
+	for _, e := range body {
+		room -= width(e.text) + 1
+		if e.kind == stripTab {
+			room -= 2
 		}
 	}
-	share := max(6, (s.W()-fixed)/max(shown, 1))
-	tailW := 0
-	for _, e := range tail {
-		tailW += width(e.text) + 1
+	widths, fits := m.tabWidths(shown, room-tailWidth())
+	if !fits && len(tail) > 0 {
+		// the idle groups' chips stand for nothing open: they give way
+		// first. + stays, as the last of the tail
+		tail = slices.DeleteFunc(tail, func(e stripEntry) bool { return e.kind == stripIdle })
+		widths, fits = m.tabWidths(shown, room-tailWidth())
+	}
+	tailW, cur := tailWidth(), 0
+	for k, n := 0, 0; k < len(body); k++ {
+		if body[k].kind != stripTab {
+			continue
+		}
+		if body[k].idx == m.curTab {
+			cur = k
+		}
+		body[k].text = " " + m.tabLabel(body[k].idx, widths[n]) + " "
+		n++
+	}
+	from := 0
+	if !fits {
+		// leave out chips from the left until the active tab's is in, with
+		// a cell at each end for ‹ and ›
+		need := 3
+		for k := 0; k <= cur; k++ {
+			need += width(body[k].text) + 1
+		}
+		for ; from < cur && need > s.W()-tailW; from++ {
+			need -= width(body[from].text) + 1
+		}
 	}
 
 	base := m.st.base
@@ -831,15 +960,15 @@ func (m *Model) drawTabs(c *Canvas) {
 			prev = nil
 		}
 	}
-	for _, e := range body {
-		var label string
+	if from > 0 {
+		s.Put(0, 0, "‹", onBg(m.st.muted, m.st.base))
+	}
+	for _, e := range body[from:] {
 		var st Style
 		switch e.kind {
 		case stripGroup:
-			label = e.text
 			st = Style{Fg: base.Bg, Bg: m.groupColor(e.g)}.Bold()
 		case stripTab:
-			label = " " + truncate(m.tabLabel(e.idx), share-2) + " "
 			st = onBg(m.st.title, base)
 			if e.g != nil {
 				st = Style{Fg: m.groupColor(e.g), Bg: base.Bg}
@@ -856,10 +985,12 @@ func (m *Model) drawTabs(c *Canvas) {
 				st = st.Underline()
 			}
 		}
-		if x+width(label) > s.W()-tailW {
+		if x+width(e.text) > s.W()-tailW {
+			// not a silent end: there are more, ⌥1…⌥9 reach them
+			s.Put(min(x-1, s.W()-tailW-1), 0, "›", onBg(m.st.muted, m.st.base))
 			break
 		}
-		place(e, label, st)
+		place(e, e.text, st)
 	}
 	for _, e := range tail {
 		st := onBg(m.st.muted, base)

@@ -12,6 +12,8 @@
 // Everything is self-contained: the test builds dbc, writes a config with
 // two file-backed SQLite connections under a temporary HOME, seeds them
 // with the headless `dbc -c conn "SQL"` mode, and runs the TUI at 140×45.
+// What a small window can break is checked at 100×30 and 80×24 as well
+// (narrow_test.go), each in a session of its own.
 // $EDITOR is a shell stand-in (writeEditor) that copies a file the test
 // prepares over the script being edited, so the scripts browser's edit,
 // the suspend and resume, and the check on return run for real.

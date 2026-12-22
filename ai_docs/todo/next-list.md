@@ -38,18 +38,6 @@ ten session docs in `ai_docs/claude_sessions/`
 
 ## Open
 
-- **N-350** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
-  Tabs stay findable. Web: with 15 tabs the active tab and the **+** are
-  both outside the strip, and nothing scrolls them into view (`renderTabs`,
-  `web/static/js/app.js:4706`). TUI: with nine tabs at 100 columns and
-  below, every "Query N" reads "Que…" (`tui/tabs.go:836`). Fix: web scrolls
-  the active tab into view on every redraw and keeps **+** fixed at the
-  right with a `▾` list of all tabs; the TUI shortens from the middle
-  (`Qu…9`) or shows the number alone, never nine equal labels. It is the
-  first item about layout, so it also gives the e2e suites their narrow
-  sizes: 100×30 and 80×24 in `tui/e2e` (140×45 only today), 900 and 420 px
-  in `web/e2e`. Seen. (UI/UX plan U-5, phase 1)
-
 - **N-354** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   A connection has a colour and a role. Nothing marks which connection is
   production (`config.Connection` has no such field). Two optional keys,
@@ -940,6 +928,19 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-350** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  Tabs stay findable. Web: with 15 tabs the active tab and the **+** are
+  both outside the strip, and nothing scrolls them into view (`renderTabs`,
+  `web/static/js/app.js:4706`). TUI: with nine tabs at 100 columns and
+  below, every "Query N" reads "Que…" (`tui/tabs.go:836`). Fix: web scrolls
+  the active tab into view on every redraw and keeps **+** fixed at the
+  right with a `▾` list of all tabs; the TUI shortens from the middle
+  (`Qu…9`) or shows the number alone, never nine equal labels. It is the
+  first item about layout, so it also gives the e2e suites their narrow
+  sizes: 100×30 and 80×24 in `tui/e2e` (140×45 only today), 900 and 420 px
+  in `web/e2e`. Seen. (UI/UX plan U-5, phase 1)
+  closed 2026-12-22, `SESSION`: web: `+` and a new `▾` sit beside the strip (`.qbar`), so they stay at its right end once the tabs outrun it; `▾` is there only while a tab is scrolled away or folded, and lists them all. The strip follows the tab on screen when that tab, its place or the width changes, but not on a redraw another tab caused, which would pull it back from where the user scrolled it (`fitStrip`, `app.js`). Its scrollbar, which was drawn across the titles, is gone; the wheel scrolls it. TUI: a title is cut from the middle and keeps its number (`Qu…9`), or is the number alone (`shortTitle`, `tabWidths` in `tui/tabs.go`); where group chips leave no room even for those, the strip shows the part around the active tab between `‹` and `›`. Narrow sizes: `tui/e2e/narrow_test.go` runs at 100×30 and 80×24 beside the 140×45 suite, and the web steps for layout run at 1400, 900 and 420 px. Tests: `TestNineTabsReadApart`, `TestShortTitle`, `TestStripAroundTheActiveTab`, `TestNarrow`, and the web e2e step "many tabs stay findable".
 
 - **N-352** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   Small inconsistencies. **Decided 2026-12-22: `s` sorts and only `S`

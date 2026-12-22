@@ -1113,18 +1113,34 @@ a.btnlink:hover { border-color: var(--accent); }
 }
 
 /* ── query tabs ─────────────────────────────────────────────────────────── */
-.qtabs {
+/* The bar holds the strip, + and ▾. The strip is as wide as its tabs until
+   the bar is full, so + sits right after the last tab; from there on the
+   strip scrolls, and + and ▾ stay at the bar's right end (N-350) */
+.qbar {
   flex: 0 0 auto;
   display: flex;
   align-items: stretch;
-  gap: 1px;
   padding: 4px 6px 0;
   background: var(--panel2);
   border-bottom: 1px solid var(--line);
-  overflow-x: auto;
-  scrollbar-width: thin;
 }
+.qtabs {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 1px;
+  overflow-x: auto;
+  /* no scrollbar: an overlay one was drawn across the titles, and a classic
+     one would take a row. The wheel scrolls the strip (app.js), the tab on
+     screen is kept in view, and ▾ has them all */
+  scrollbar-width: none;
+}
+.qnew, .qall { flex: none; }
+.qall { border: 0; background: none; color: var(--muted); padding: 0 8px; }
+.qall:hover { color: var(--accent); }
 .qtab {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 6px;

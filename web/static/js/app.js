@@ -4812,7 +4812,7 @@
     if (groups.auto()) saveGroups();
     const arranged = groups.arrange(tabs);
     if (arranged !== tabs) { tabs = arranged; saveOrder(); }
-    const plus = $("qnew");
+    const at = els.qtabs.scrollLeft; // emptied, the strip would go back to its start
     els.qtabs.replaceChildren();
     tabs.forEach((t, i) => {
       const c = groups.chip(tabs, i);
@@ -4867,9 +4867,64 @@
         title: g.name + " — " + groups.describe(g) + " · click opens a tab on " + g.conn +
           ", right-click for the group's menu" }, g.name));
     }
-    els.qtabs.append(plus);
-    markNew(plus);
+    markNew($("qnew"));
+    els.qtabs.scrollLeft = at;
+    fitStrip();
   }
+
+  // fitStrip keeps the strip usable once the tabs outrun it (N-350): the
+  // tab on screen in view, and the ▾ list shown while a tab is out of
+  // sight — scrolled away, or folded into its group.
+  //
+  // The tab is brought into view when it, its place or the strip's width
+  // changed, not on every redraw. Redraws also come from other tabs (a run
+  // starting or ending behind), and one of those must not pull the strip
+  // back from where the user has just scrolled it to look for a tab.
+  //
+  // ▾ is measured with itself out of the way: shown, it takes room of its
+  // own, and could then be the only reason the tabs do not fit.
+  let shownAt = "";
+  function fitStrip() {
+    const s = els.qtabs, all = $("qall"), at = s.scrollLeft;
+    all.hidden = true;
+    all.hidden = !(s.scrollWidth > s.clientWidth + 1 || tabs.some((t) => groups.hidden(t)));
+    s.scrollLeft = at; // the wider strip of that measure cannot scroll as far, and was moved back
+    const now = [state.tab && state.tab.key, tabs.indexOf(state.tab), tabs.length, s.clientWidth].join("|");
+    if (now !== shownAt) { shownAt = now; revealTab(); }
+  }
+  // revealTab scrolls the strip, and nothing else (scrollIntoView would
+  // move any scrolling box around it too), until the tab on screen is whole
+  // in view, with a little of its neighbour to say there is one.
+  function revealTab() {
+    const s = els.qtabs, b = s.querySelector(".qtab.on");
+    if (!b) return;
+    const r = b.getBoundingClientRect(), box = s.getBoundingClientRect(), pad = 24;
+    if (r.left - pad < box.left) s.scrollLeft -= box.left - r.left + pad;
+    else if (r.right + pad > box.right) s.scrollLeft += r.right + pad - box.right;
+  }
+  new ResizeObserver(() => fitStrip()).observe($("qbar"));
+  // a plain mouse wheel only turns one way: over the strip it goes sideways.
+  // A trackpad's own sideways scroll is left to the browser
+  els.qtabs.addEventListener("wheel", (e) => {
+    if (!e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY) || els.qtabs.scrollWidth <= els.qtabs.clientWidth) return;
+    e.preventDefault();
+    els.qtabs.scrollLeft += e.deltaY;
+  }, { passive: false });
+
+  // tabList is the ▾: every tab by name, in strip order under its group,
+  // the ones out of sight included. Alt+1…9 stops at nine; this does not.
+  $("qall").addEventListener("click", () => {
+    const items = [];
+    let last = null;
+    tabs.forEach((t, i) => {
+      const g = groups.groupOf(t) || null;
+      if (g !== last) items.push({ head: g ? g.name : "" });
+      last = g;
+      items.push({ label: (t === state.tab ? "✓ " : "\u2003 ") + t.title + (t.busy ? " ●" : t.done ? " •" : ""), key: i < 9 ? "Alt+" + (i + 1) : "",
+        act: () => { if (t === state.tab) revealTab(); else activate(t); } });
+    });
+    dbc.menu.at($("qall"), items);
+  });
 
   // markNew tells, on the + itself, where Alt+T or a click puts the new
   // tab: the button takes the landing group's colour (and underline, as its
@@ -4915,8 +4970,8 @@
     const b = e.target.closest(".qtab");
     if (b && e.button === 1) closeTab(tabs.find((x) => x.key === b.dataset.key));
   });
+  $("qnew").addEventListener("contextmenu", (e) => { e.preventDefault(); openNewMenu(e.clientX, e.clientY); });
   els.qtabs.addEventListener("contextmenu", (e) => {
-    if (e.target.closest("#qnew")) { e.preventDefault(); openNewMenu(e.clientX, e.clientY); return; }
     const g = chipGroup(e);
     if (g) { e.preventDefault(); groups.openGroupMenu(g, e.clientX, e.clientY); return; }
     const b = e.target.closest(".qtab");
@@ -5402,7 +5457,7 @@
       ["right-click · Shift+F10", "the editor's menu: run, explain, stop, the clipboard, history, folding, the tab's consoles"],
     ]],
     ["Query tabs", [
-      ["Alt+T", "new tab"], ["Alt+W", "close the tab"], ["Alt+1 … Alt+9", "go to tab N"],
+      ["▾ beside the tabs", "every tab by name, once they do not all fit"], ["Alt+T", "new tab"], ["Alt+W", "close the tab"], ["Alt+1 … Alt+9", "go to tab N"],
       ["Alt+N · Alt+C", "new console · next console of the tab's database (right-click a tab for the list)"],
       ["double-click a tab", "rename it"],
       ["right-click a tab → Add to group…", "group tabs: by hand, or every tab on a connection"],

@@ -76,6 +76,7 @@ func TestWeb(t *testing.T) {
 		{"new query console from a connection", newConsoleFromConn},
 		{"code blocks highlighted", codeHighlight},
 		{"tab groups", tabGroups},
+		{"many tabs stay findable", manyTabs},
 		{"fold the recent conversations", foldRecentChats},
 		{"script tabs", scriptTabs},
 		{"pipeline tabs", pipelineTabs},

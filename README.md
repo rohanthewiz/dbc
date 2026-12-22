@@ -47,7 +47,7 @@ the GitHub Releases page. `dbc version` (or `dbc --version`) prints the version.
   there makes it skip rather than touch it.
 - **The TUI in a terminal** (`tui/e2e`, also a module of its own):
   `cd tui/e2e && DBC_TUI_E2E=1 go test -count=1 -v .` It builds dbc, runs
-  the TUI in a 140×45 pseudo-terminal on two SQLite files, and reads the
+  the TUI in a 140×45 pseudo-terminal (and its layout at 100×30 and 80×24) on two SQLite files, and reads the
   screen through a VT emulator while it types and clicks: a run,
   completion, a table preview by double-click, a sort by header click, a
   connection switch and quitting.

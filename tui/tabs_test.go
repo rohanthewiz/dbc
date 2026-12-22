@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -455,5 +456,96 @@ func TestPoolClosedWhenTheLastTabLeaves(t *testing.T) {
 	key(t, m, "alt+w")
 	if len(m.tabs) != 1 || m.mgr.IsOpen("b") {
 		t.Fatalf("after closing tab 2: %d tabs, b open %v", len(m.tabs), m.mgr.IsOpen("b"))
+	}
+}
+
+// Nine tabs never read alike: a title is cut from the middle and keeps its
+// number, or is its number alone, at every width (N-350).
+func TestNineTabsReadApart(t *testing.T) {
+	for _, size := range [][2]int{{140, 45}, {100, 30}, {80, 24}} {
+		m := newTestModel(t)
+		drive(t, m, tea.WindowSizeMsg{Width: size[0], Height: size[1]})
+		for len(m.tabs) < maxTabs {
+			drive(t, m, nil, m.newTab())
+		}
+		for _, cur := range []int{0, 4, 8} {
+			drive(t, m, nil, m.activate(cur))
+			c := frame(m)
+			seen := map[string]bool{}
+			for _, ch := range m.lay.tabChips {
+				if ch.kind != stripTab {
+					continue
+				}
+				label := strings.TrimSpace(c.Line(ch.r.Y)[cellAt(c.Line(ch.r.Y), ch.r.X):cellAt(c.Line(ch.r.Y), ch.r.X+ch.r.W)])
+				if seen[label] || !strings.Contains(label, strconv.Itoa(ch.idx+1)) {
+					t.Errorf("%v: tab %d reads %q among %v", size, ch.idx+1, label, seen)
+				}
+				seen[label] = true
+			}
+			if len(seen) != maxTabs {
+				t.Errorf("%v: %d of %d tabs on the strip: %q", size, len(seen), maxTabs, stripLine(m))
+			}
+		}
+	}
+}
+
+// cellAt is the byte offset of cell x in a line with no wide characters.
+func cellAt(line string, x int) int {
+	for i := range line {
+		if x == 0 {
+			return i
+		}
+		x--
+	}
+	return len(line)
+}
+
+func TestShortTitle(t *testing.T) {
+	for _, c := range []struct {
+		title string
+		w     int
+		want  string
+	}{
+		{"Query 9", 7, "Query 9"}, {"Query 9", 5, "Que…9"}, {"Query 9", 4, "Qu…9"}, {"Query 9", 3, "Q…9"}, {"Query 9", 2, "9"}, {"Query 9", 1, "9"},
+		{"Query 12", 7, "Quer…12"}, {"Query 12", 4, "Q…12"}, {"Query 12", 3, "12"}, {"Query 12", 2, "12"},
+		{"orders by day", 8, "order…ay"}, {"orders by day", 4, "or…y"}, {"orders by day", 3, "or…"},
+		{"日本語のクエリ", 8, "日本…リ"}, {"backup_20260101", 8, "backu…01"}, {"x", 0, ""},
+	} {
+		got := shortTitle(c.title, c.w)
+		if got != c.want || width(got) > c.w {
+			t.Errorf("shortTitle(%q, %d) = %q, want %q", c.title, c.w, got, c.want)
+		}
+	}
+}
+
+// Where not even the numbers fit beside the groups' chips, the strip shows
+// the part around the active tab, and says it goes on.
+func TestStripAroundTheActiveTab(t *testing.T) {
+	m := newTestModel(t)
+	drive(t, m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	for len(m.tabs) < maxTabs {
+		drive(t, m, nil, m.newTab())
+	}
+	for i, tab := range m.tabs {
+		g := m.newGroup("long group name "+strconv.Itoa(i), "")
+		g.members[tab.key] = true
+	}
+	for _, cur := range []int{0, 4, 8} {
+		drive(t, m, nil, m.activate(cur))
+		line := stripLine(m)
+		line = line[cellAt(line, m.lay.editor.X):] // the sidebar's fold button is a ‹ too
+		on := false
+		for _, ch := range m.lay.tabChips {
+			on = on || ch.kind == stripTab && ch.idx == cur
+			if ch.r.X+ch.r.W > m.lay.editor.X+m.lay.editor.W {
+				t.Errorf("tab %d on: a chip runs past the pane: %+v", cur+1, ch.r)
+			}
+		}
+		if !on {
+			t.Errorf("tab %d is on screen and not on the strip: %q", cur+1, line)
+		}
+		if strings.Contains(line, "‹") != (cur > 0) || strings.Contains(line, "›") != (cur < 8) {
+			t.Errorf("tab %d on: the strip does not say where it goes on: %q", cur+1, line)
+		}
 	}
 }

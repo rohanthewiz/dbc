@@ -205,10 +205,17 @@ type term struct {
 // start runs dbc's TUI with args in a cols×rows pseudo-terminal.
 func (e *env) start(t *testing.T, args ...string) *term {
 	t.Helper()
+	return e.startAt(t, cols, rows, args...)
+}
+
+// startAt is start in a terminal of another size: the steps about layout
+// run in the small ones too (narrow_test.go).
+func (e *env) startAt(t *testing.T, cols, rows int, args ...string) *term {
+	t.Helper()
 	cmd := exec.Command(e.bin, args...)
 	cmd.Dir = e.home
 	cmd.Env = e.environ()
-	ptmx, err := pty.StartWithSize(cmd, &pty.Winsize{Rows: rows, Cols: cols})
+	ptmx, err := pty.StartWithSize(cmd, &pty.Winsize{Rows: uint16(rows), Cols: uint16(cols)})
 	if err != nil {
 		t.Fatalf("starting dbc in a pty: %v", err)
 	}

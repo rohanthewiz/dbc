@@ -125,8 +125,9 @@ func (p Workbench) Render() string {
 							// "Result 1 · 2 · 3" (app.js drawSets)
 							b.SpanClass("rsets", "id", "rsets", "hidden", "hidden", "role", "group", "aria-label", "The script's results").R(),
 							// what the grid holds, and what can be done with it: one
-							// item of the bar, so that when a cut result's notice
-							// needs a second line the two go there together (app.css)
+							// item of the bar, so that when the line needs room the
+							// tabs do not leave, the two go to a second one together
+							// (app.css)
 							b.DivClass("rend").R(
 								b.SpanClass("grid-info", "id", "grid-info", "aria-live", "polite").R(),
 								b.DivClass("ractions").R(

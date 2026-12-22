@@ -471,31 +471,31 @@ body.side-dragging { cursor: col-resize; user-select: none; }
 /* the plan sent to the assistant (planview.js markShared): ✦, as a shared result tab is marked */
 .rtab.shared::after { content: " ✦"; }
 #plan .iconbtn.on { border-color: var(--accent); color: var(--accent); }
-/* the bar's right side: the info line and the actions. The info takes the
-   room that is left, down to none; width 0 keeps its text out of what the
-   side asks for, so a longer line never squeezes the result tabs */
-.rend { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; }
-.grid-info { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; width: 0; }
-/* A result cut at max_rows (grid.js drawInfo): the row count that is not
-   all of them. It is a warning, so unlike the plain line it is not let go
-   when the bar is crowded (it was: four result tabs at 1400 px, two at 900,
-   left it no room). The right side asks for the notice's width, and with
-   no room for that beside the tabs it takes a second line:
+/* The bar's right side: the info line (grid.js drawInfo) and the actions.
+   The line has the row count, the sort, the hidden columns and the
+   selection's size, and for a result cut at max_rows the warning that these
+   are not all the rows. It used to take whatever room the result tabs left,
+   which with two tabs at 900 px was none. So the right side asks for a
+   width, and with no room for that beside the tabs it takes a second line:
 
      ▦ Results  1 SELECT * FROM ev…  2 SELECT cou…
      first 1,000 rows · more on the server      ⇄ Transpose  ⧉ Copy ▾  ⤓ Export ▾
 
-   The width asked for is fixed, not the text's own: the line grows as cells
-   are selected, and the grid must not move under a drag. The tabs ask for
-   little and grow to their content, so a long title does not force the
-   second line. With the plan on screen the info is hidden, and none of
-   this applies. */
+   That costs a grid row in a narrow window, for every result (N-377) and
+   not only for one with a sort or a selection to tell of: a bar that grew
+   as the first cell was selected would move the grid under the drag. For
+   the same reason the width asked for is fixed, not the text's own. The
+   tabs ask for little and grow to their content, so a long title does not
+   force the second line. With the plan on screen, or a message in place of
+   the grid, the line is empty or hidden, and the bar keeps to one. */
+.rend { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; }
+.grid-info { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; width: 0; }
 .grid-info .cut { color: var(--warn); }
-.results:not(.plan-on) .rbar:has(.cut) { flex-wrap: wrap; row-gap: 3px; }
-.results:not(.plan-on) .rbar:has(.cut) .rstrip { flex: 1000 1 120px; max-width: max-content; }
-.results:not(.plan-on) .rbar:has(.cut) .rend { min-width: 0; }
-.results:not(.plan-on) .rbar:has(.cut) .grid-info { width: 235px; }
-.results:not(.plan-on) .rbar:has(.cut) .ractions { flex: none; }
+.results:not(.plan-on) .rbar:has(.grid-info:not(:empty)) { flex-wrap: wrap; row-gap: 3px; }
+.results:not(.plan-on) .rbar:has(.grid-info:not(:empty)) .rstrip { flex: 1000 1 120px; max-width: max-content; }
+.results:not(.plan-on) .rbar:has(.grid-info:not(:empty)) .rend { min-width: 0; }
+.results:not(.plan-on) .grid-info:not(:empty) { width: 235px; }
+.results:not(.plan-on) .rbar:has(.grid-info:not(:empty)) .ractions { flex: none; }
 .ractions { display: flex; gap: 6px; }
 .ractions button { font-size: 12px; padding: 1px 8px; }
 .ractions button[aria-pressed="true"] { color: var(--accent); background: var(--sel); border-color: var(--accent); }

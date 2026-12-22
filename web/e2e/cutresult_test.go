@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -102,6 +103,33 @@ func cutResult(t *testing.T, _ *env, p *rod.Page) {
 	if n := evalStr(t, p, `() => dbc.firstRows(1) + "|" + dbc.cutNote(1)`); n != "first row|incomplete: the first row" {
 		t.Errorf("the page's words = %q", n)
 	}
+
+	// a whole result's line keeps its room too, and the bar its height while
+	// cells are selected: the grid must not move under a drag (N-377)
+	if info := run("900"); info != "900 rows" {
+		t.Errorf("a whole result's bar = %q", info)
+	}
+	for _, w := range []int{1400, 900, 420} {
+		p.MustSetViewport(w, 900, 1, false)
+		if got := evalStr(t, p, `async () => {
+		  const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+		  const info = document.getElementById("grid-info"), bar = document.querySelector(".rbar"), g = document.getElementById("grid");
+		  const key = (k, shiftKey) => g.dispatchEvent(new KeyboardEvent("keydown", { key: k, shiftKey: !!shiftKey, bubbles: true, cancelable: true }));
+		  await frame();
+		  const box = info.getBoundingClientRect(), h = bar.offsetHeight;
+		  if (box.width < 100 || box.left < 0 || box.right > innerWidth) return "the line's box is " + JSON.stringify(box);
+		  key("ArrowDown", true); key("ArrowDown", true);
+		  await frame();
+		  const sel = info.textContent, h2 = bar.offsetHeight;
+		  key("Escape");
+		  await frame();
+		  return !/^900 rows · \d+×1 selected$/.test(sel) ? "a selection reads " + sel : h2 !== h ? "the bar went from " + h + " to " + h2 : "";
+		}`); got != "" {
+			t.Errorf("whole result at %d px: %s", w, got)
+		}
+		shot(t, p, "info-"+strconv.Itoa(w))
+	}
+	p.MustSetViewport(1400, 900, 1, false)
 
 	// back to the one tab, unpinned, for the steps after this one
 	p.MustElement("#grid").MustFocus()

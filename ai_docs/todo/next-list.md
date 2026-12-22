@@ -212,17 +212,6 @@ ten session docs in `ai_docs/claude_sessions/`
   "comfortable" and "compact" rows in the grid. Seen. (UI/UX plan U-32,
   phase 6)
 
-- **N-377** · raised `2026-1222-1244-n346-cut-result-says-so` · value medium
-  The web results bar's info line gives way to the result tabs. With two tabs
-  at 900 px, or one at 420, it has no width at all, and with four at 1400 it
-  has about 50 px, so a whole result's row count, its sort, the hidden
-  columns and the selection's size go unseen. N-346 fixed this for a cut
-  result alone: the bar takes a second line, which the info shares with the
-  actions (`.rbar:has(.cut)`, `web/static/css/app.css`). Decide whether every
-  result gets that, at the cost of a grid row on narrow windows, or only one
-  with a sort, hidden columns or a selection. The bar must not change height
-  while cells are being selected. Measured in headless Chrome.
-
 ## Validate
 
 Items whose remaining work is purely testing: hand checks in a real terminal
@@ -928,6 +917,18 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-377** · raised `2026-1222-1244-n346-cut-result-says-so` · value medium
+  The web results bar's info line gives way to the result tabs. With two tabs
+  at 900 px, or one at 420, it has no width at all, and with four at 1400 it
+  has about 50 px, so a whole result's row count, its sort, the hidden
+  columns and the selection's size go unseen. N-346 fixed this for a cut
+  result alone: the bar takes a second line, which the info shares with the
+  actions (`.rbar:has(.cut)`, `web/static/css/app.css`). Decide whether every
+  result gets that, at the cost of a grid row on narrow windows, or only one
+  with a sort, hidden columns or a selection. The bar must not change height
+  while cells are being selected. Measured in headless Chrome.
+  closed 2026-12-22, `SESSION`: every result gets it. The bar's right side asks for a fixed 235 px whenever the info line has something to say, and takes a second line, with the actions, when the tabs leave less (`.rbar:has(.grid-info:not(:empty))`, `app.css`). Giving it only to a result with a sort or a selection was turned down: the bar would grow as the first cell is selected and move the grid under the drag. Test: the web e2e step "a cut result says so" now also checks a whole result's line and the bar's height across a selection, at 1400, 900 and 420 px.
 
 - **N-350** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   Tabs stay findable. Web: with 15 tabs the active tab and the **+** are

@@ -34,7 +34,7 @@ ten session docs in `ai_docs/claude_sessions/`
   reason). Moving among Open, Validate and Roadmap is fine.
 - Open, Validate and Roadmap stay in ID order. Never renumber, never delete.
 
-**Next ID:** N-345
+**Next ID:** N-346
 
 ## Open
 
@@ -95,6 +95,16 @@ ten session docs in `ai_docs/claude_sessions/`
   uncoloured, one too many colours a column's name), so perhaps add `trigger`
   and `instead` alone. `codehl` takes its list from there, and a test holds
   hl.js to it.
+
+- **N-345** · raised `2026-1222-1032-learn-sql-second-pass` · value low
+  Decide whether Learn SQL gets a whole lesson on SQL run from a program.
+  The capstone now ends with a short section on it (never paste a typed value
+  into a statement, placeholders, SQL injection), without an exercise. A
+  lesson could add prepared statements, a list of values for `IN`, a
+  transaction held by the program, and reading errors. The snag is grading:
+  ✓ Check runs SQL alone, with nothing to bind a parameter to, so the
+  exercises would need `check.go` to take values, or a different kind of
+  question.
 
 ## Validate
 
@@ -503,9 +513,13 @@ and `raised`.
   - a screen reader on a ✓ Check: the verdict is a `role=status` region,
     and the status bar says "✓ exercise 2.1.1: correct";
   - a person working through a chapter or two, for prompts that read
-    unclearly or hints that give too little. Claude read all of it on
-    2026-12-22 and fixed what it found, but no learner has yet. The 159
-    exercises are machine-checked (`go test ./learn/`).
+    unclearly or hints that give too little. Claude read all of it
+    twice on 2026-12-22 and fixed what it found (the second time, wrong
+    answers that passed), but no learner has yet. The 161 exercises are
+    machine-checked (`go test ./learn/`);
+  - the two new verdicts, "in the right order only by luck" and "never
+    committed", as a learner would read them in the pane. The Go tests cover
+    when they appear, but nobody has seen them drawn.
 
 ## Roadmap
 

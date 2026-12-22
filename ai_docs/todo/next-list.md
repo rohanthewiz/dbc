@@ -86,16 +86,6 @@ ten session docs in `ai_docs/claude_sessions/`
   Updated `2026-1222-1011-learn-sql-update-json-design-triggers`: U-6 and the
   Learn button done.
 
-- **N-344** · raised `2026-1222-1011-learn-sql-update-json-design-triggers` · value low
-  `TRIGGER`, `AFTER`, `BEFORE`, `INSTEAD`, `EACH` and `RAISE` aren't in the
-  SQL keyword list (`sqlsplit/lex.go`, mirrored in `web/static/js/hl.js`), so
-  in `CREATE TRIGGER t AFTER DELETE ON …` a code block colours `CREATE`,
-  `DELETE` and `ON` and leaves the rest plain. Seen in Learn SQL's new
-  triggers lesson. The list is short on purpose (a word missing is only
-  uncoloured, one too many colours a column's name), so perhaps add `trigger`
-  and `instead` alone. `codehl` takes its list from there, and a test holds
-  hl.js to it.
-
 - **N-345** · raised `2026-1222-1032-learn-sql-second-pass` · value low
   Decide whether Learn SQL gets a whole lesson on SQL run from a program.
   The capstone now ends with a short section on it (never paste a typed value
@@ -766,6 +756,17 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-344** · raised `2026-1222-1011-learn-sql-update-json-design-triggers` · value low
+  `TRIGGER`, `AFTER`, `BEFORE`, `INSTEAD`, `EACH` and `RAISE` aren't in the
+  SQL keyword list (`sqlsplit/lex.go`, mirrored in `web/static/js/hl.js`), so
+  in `CREATE TRIGGER t AFTER DELETE ON …` a code block colours `CREATE`,
+  `DELETE` and `ON` and leaves the rest plain. Seen in Learn SQL's new
+  triggers lesson. The list is short on purpose (a word missing is only
+  uncoloured, one too many colours a column's name), so perhaps add `trigger`
+  and `instead` alone. `codehl` takes its list from there, and a test holds
+  hl.js to it.
+  closed 2026-12-22, `2026-1222-1111-n344-trigger-instead-keywords`, commit `dec7de1`. `trigger` and `instead` joined the list and hl.js's copy; the other four stay out as likelier column names (the comment above the list says why). Format SQL re-cases by the same list, so it now writes `CREATE TRIGGER t INSTEAD OF …`, and upper-cases a bare `trigger` column as it already did `key`. `TestLexTriggerWords`.
 
 - **N-342** · raised `2026-1220-2353-n098-close-left-configured-pools` · value low
   `go test -race ./tui` fails locally in `TestBigSortThroughUpdate` and

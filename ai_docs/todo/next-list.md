@@ -34,7 +34,7 @@ ten session docs in `ai_docs/claude_sessions/`
   reason). Moving among Open, Validate and Roadmap is fine.
 - Open, Validate and Roadmap stay in ID order. Never renumber, never delete.
 
-**Next ID:** N-377
+**Next ID:** N-378
 
 ## Open
 
@@ -80,20 +80,6 @@ ten session docs in `ai_docs/claude_sessions/`
   ✓ Check runs SQL alone, with nothing to bind a parameter to, so the
   exercises would need `check.go` to take values, or a different kind of
   question.
-
-- **N-346** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
-  A cut result says so everywhere. dbc web's results bar shows "1000 rows"
-  for a result cut at `max_rows` (`drawInfo`, `web/static/js/grid.js:606`);
-  only the log and the status bar say "truncated", and the next status
-  replaces the latter. An export or a whole-result copy logs "the result
-  (1000 rows)" with no word that rows are missing (`web/grid.go:363`,
-  `tui/grid.go:591`, `tui/modals.go:323`). The TUI's title and the text
-  banner (`export.truncNote`) do say it. Fix: send `Truncated` with the web
-  grid's payload; draw `first 1,000 rows · more on the server` in the
-  warning colour in both results bars; "incomplete: the first 1,000 rows" in
-  the export and copy messages, and in the export dialog before the file is
-  written. Done when no path takes a cut result out of dbc without the
-  words. N-363 builds on it. Seen. (UI/UX plan U-1, phase 1)
 
 - **N-347** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   Failures reach the eye. A failed connect leaves "ready on shop" (web) or
@@ -259,6 +245,9 @@ ten session docs in `ai_docs/claude_sessions/`
   and only when it is a plain read. "Export all" streams to the file, so
   memory doesn't grow with the result. After N-346. (UI/UX plan U-19, phase
   4)
+  Updated `2026-1222-1244-n346-cut-result-says-so`: N-346 is done. The web grid's
+  payload carries `truncated` and `more`. A pipeline preview is cut too, by
+  its preview sink, and has no statement to rerun.
 
 - **N-364** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   Filter the rows in hand. Type to keep matching rows, or right-click a cell
@@ -335,6 +324,17 @@ ten session docs in `ai_docs/claude_sessions/`
   and the log's buttons 16 px tall. Make them at least 24×24. Offer
   "comfortable" and "compact" rows in the grid. Seen. (UI/UX plan U-32,
   phase 6)
+
+- **N-377** · raised `2026-1222-1244-n346-cut-result-says-so` · value medium
+  The web results bar's info line gives way to the result tabs. With two tabs
+  at 900 px, or one at 420, it has no width at all, and with four at 1400 it
+  has about 50 px, so a whole result's row count, its sort, the hidden
+  columns and the selection's size go unseen. N-346 fixed this for a cut
+  result alone: the bar takes a second line, which the info shares with the
+  actions (`.rbar:has(.cut)`, `web/static/css/app.css`). Decide whether every
+  result gets that, at the cost of a grid row on narrow windows, or only one
+  with a sort, hidden columns or a selection. The bar must not change height
+  while cells are being selected. Measured in headless Chrome.
 
 ## Validate
 
@@ -996,6 +996,21 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-346** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  A cut result says so everywhere. dbc web's results bar shows "1000 rows"
+  for a result cut at `max_rows` (`drawInfo`, `web/static/js/grid.js:606`);
+  only the log and the status bar say "truncated", and the next status
+  replaces the latter. An export or a whole-result copy logs "the result
+  (1000 rows)" with no word that rows are missing (`web/grid.go:363`,
+  `tui/grid.go:591`, `tui/modals.go:323`). The TUI's title and the text
+  banner (`export.truncNote`) do say it. Fix: send `Truncated` with the web
+  grid's payload; draw `first 1,000 rows · more on the server` in the
+  warning colour in both results bars; "incomplete: the first 1,000 rows" in
+  the export and copy messages, and in the export dialog before the file is
+  written. Done when no path takes a cut result out of dbc without the
+  words. N-363 builds on it. Seen. (UI/UX plan U-1, phase 1)
+  closed 2026-12-22, `2026-1222-1244-n346-cut-result-says-so`, commit `df702b6`: the words are in `export/cut.go` (`CutRows`, `CutNote`, `CutRest`), mirrored in `core.js` (`dbc.firstRows`, `dbc.cutNote`). Both results bars, the TUI's export dialog, the web's Export menu, and the log lines of exports and copies say it; a range over every row shown says it too, a smaller one doesn't. `workspace.Project` had dropped `Truncated`; it now keeps it for a piece of every row, so an exported HTML page says "(truncated)". Also: a script's `s.Export` notes it in the script output, a pipeline preview says "more in the source", and the web bar takes a second line when a cut result's notice would not fit. Tests: `TestCutWords`, `TestProjectCarriesTheCut`, `TestGridSaysCut`, `TestExportSaysCut` (sdb and tui), `TestResultsTitleSaysCut` (140×45, 100×30, 80×24), `TestCopySaysCut`, and the web e2e step "a cut result says so" at 1400, 900, 600 and 420 px. Raised N-377.
 
 - **N-343** · raised `2026-1222-0505-uiux-improvement-plan` · value medium
   Decide on the UI/UX plan, `ai_docs/plans/opus5.6-uiux-improv.md`: 32 items

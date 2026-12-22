@@ -223,5 +223,22 @@ func DBPath() (string, error) {
 	return filepath.Join(dir, "learn-sql.db"), nil
 }
 
-// DSN is the connection string for the database at path.
-func DSN(path string) string { return "file:" + path }
+// DSN is the connection string for the database at path (":memory:" for one
+// of its own, in memory).
+func DSN(path string) string { return "file:" + path + "?" + dsnOptions }
+
+// dsnOptions is what every database of the course is opened with.
+//
+// _dqs=0 turns off SQLite's reading of an unknown "name" as the text 'name'.
+// SQLite does that for the sake of old programs, and calls it a mistake of
+// its own; it makes WHERE country = "USA" work here and nowhere else, and a
+// misspelt "column" quietly become a constant. A course is where to learn
+// the difference, so here it is the error it would be on Postgres.
+const dsnOptions = "_dqs=0"
+
+// MemoryDSN is the connection string for a named in-memory database, which
+// every connection of one process shares: the course's for a server with
+// nowhere to keep a file.
+func MemoryDSN(name string) string {
+	return "file:" + name + "?mode=memory&cache=shared&" + dsnOptions
+}

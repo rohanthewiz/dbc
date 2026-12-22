@@ -65,7 +65,7 @@ UPDATE orders SET status = 'shipped', shipped_on = '2026-06-15' WHERE id = 31;
 ROLLBACK TO before_31;
 COMMIT
 '''
-require = ["SAVEPOINT", "ROLLBACK"]
+require = ["BEGIN", "SAVEPOINT", "ROLLBACK", "COMMIT"]
 verify = '''
 SELECT id, status, shipped_on FROM orders ORDER BY id;
 '''

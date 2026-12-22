@@ -63,7 +63,7 @@ func (s *Server) learnConn() config.Connection {
 // that can't be stat'ed is left for start to report.
 func (s *Server) initLearn() {
 	if s.opt.LearnDB == "" {
-		s.learnDSN = fmt.Sprintf("file:dbclearn%d?mode=memory&cache=shared", learnSeq.Add(1))
+		s.learnDSN = learn.MemoryDSN(fmt.Sprintf("dbclearn%d", learnSeq.Add(1)))
 		return
 	}
 	s.learnDSN = learn.DSN(s.opt.LearnDB)

@@ -207,6 +207,13 @@ The shop names each primary key `id` and each foreign key `…_id`, so the
 names never match and USING doesn't fit its joins. You'll meet it in
 schemas that use the same name on both sides.
 
+**NATURAL JOIN** goes a step further, and joins on *every* column name the
+two tables share, without saying which. Leave it alone. `customers` and
+`orders` both have an `id`, so `customers NATURAL JOIN orders` pairs customer
+1 with order 1, customer 2 with order 2 and so on, and reports no error. Even
+one that works today changes its meaning on the day somebody adds a column
+whose name is in both.
+
 ## The comma style
 
 Older SQL lists the tables with commas, and puts the join condition in

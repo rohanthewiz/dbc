@@ -48,6 +48,7 @@ ALTER TABLE product_reviews DROP COLUMN comment
 verify = '''
 SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name;
 SELECT name, upper(type), "notnull", pk FROM pragma_table_info('product_reviews') ORDER BY cid;
+SELECT id, product_id, customer_id, rating, posted_on FROM product_reviews ORDER BY id;
 '''
 hints = [
   "Three ALTER TABLE statements, one change each.",
@@ -82,9 +83,9 @@ ALTER TABLE products_new RENAME TO products
 verify = '''
 SELECT name, upper(type), "notnull", dflt_value, pk FROM pragma_table_info('products') ORDER BY cid;
 SELECT id, name, category_id, price, stock, typeof(stock), discontinued FROM products ORDER BY id;
-SELECT "from", lower("table") FROM pragma_foreign_key_list('products') ORDER BY "from";
+SELECT "from", lower("table"), lower(coalesce("to", 'id')) AS refers_to FROM pragma_foreign_key_list('products') ORDER BY "from";
 SELECT lower(sql) LIKE '%check%' AS has_check FROM sqlite_schema WHERE name = 'products';
-SELECT "from", lower("table") FROM pragma_foreign_key_list('order_items') ORDER BY "from";
+SELECT "from", lower("table"), lower(coalesce("to", 'id')) AS refers_to FROM pragma_foreign_key_list('order_items') ORDER BY "from";
 SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name;
 '''
 hints = [

@@ -303,23 +303,46 @@ func (e *Exercise) EditorText() string {
 
 // plain flattens inline Markdown to text: `code`, **bold** and *em* lose
 // their marks, a [link](url) keeps its text.
+//
+// It reads the marks as inline (markdown.go) does, so what the pane shows as
+// code comes out as typed (`quantity * unit_price`, `SELECT *`), and a mark
+// with no close is text.
 func plain(md string) string {
-	r := strings.NewReplacer("**", "", "`", "", "__", "")
-	s := r.Replace(md)
 	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		// [text](url) → text
-		if s[i] == '[' {
-			if close := strings.IndexByte(s[i:], ']'); close > 0 && i+close+1 < len(s) && s[i+close+1] == '(' {
-				if paren := strings.IndexByte(s[i+close+1:], ')'); paren > 0 {
-					b.WriteString(s[i+1 : i+close])
-					i += close + 1 + paren
+	var walk func(s string)
+	walk = func(s string) {
+		for i := 0; i < len(s); {
+			switch {
+			case s[i] == '`':
+				if j := strings.IndexByte(s[i+1:], '`'); j >= 0 {
+					b.WriteString(s[i+1 : i+1+j])
+					i += j + 2
+					continue
+				}
+			case strings.HasPrefix(s[i:], "**"):
+				if j := strings.Index(s[i+2:], "**"); j > 0 {
+					walk(s[i+2 : i+2+j])
+					i += j + 4
+					continue
+				}
+			case s[i] == '*' && i+1 < len(s) && s[i+1] != ' ':
+				if j := strings.IndexByte(s[i+1:], '*'); j > 0 && s[i+j] != ' ' {
+					walk(s[i+1 : i+1+j])
+					i += j + 2
+					continue
+				}
+			case s[i] == '[':
+				if label, _, n, ok := link(s[i:]); ok {
+					walk(label)
+					i += n
 					continue
 				}
 			}
+			b.WriteByte(s[i])
+			i++
 		}
-		b.WriteByte(s[i])
 	}
+	walk(md)
 	return strings.Join(strings.Fields(b.String()), " ")
 }
 

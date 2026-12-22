@@ -53,13 +53,18 @@ the solution. Neither sees the live `learn-sql` database.
   compared as a multiset unless `ordered = true`. Numbers compare by value
   to 10 significant digits (`3` = `3.0`). Text compares exactly. A number
   never equals text. Column names count only with `names = true`.
+- **With `ordered = true`, a right order must also be asked for.** An answer
+  with no ORDER BY of its own is refused (one inside `OVER (…)`, a subquery
+  or a CTE isn't its own), and so is one whose ORDER BY leaves rows tied: the
+  check runs it again with the ties turned over (`flipTies`).
 - **A change exercise** (`verify` set) runs the answer, then each `verify`
   query, and compares their results with the same after the solution. The
-  effect counts, not how the statement was written. A `verify` may itself
-  make a change, which is how a trigger is graded: write it with RETURNING,
-  so **Expected result** has rows to show for it, and tell the learner in
-  the prompt that ✓ Check makes the change, since a test of their own left
-  in the answer would count too.
+  effect counts, not how the statement was written. A transaction the answer
+  leaves open is rolled back before `verify` runs, so a missing COMMIT fails.
+  A `verify` may itself make a change, which is how a trigger is graded:
+  write it with RETURNING, so **Expected result** has rows to show for it,
+  and tell the learner in the prompt that ✓ Check makes the change, since a
+  test of their own left in the answer would count too.
 - `require` / `forbid` are checked after the rows match, with
   `sqlsplit.HasKeyword` (outside strings and comments).
 
@@ -72,10 +77,12 @@ the solution. Neither sees the live `learn-sql` database.
   solution than on a fresh shop, or doing nothing would pass. A `verify`
   that *fails* on a fresh shop (it reads a table, view or column the
   exercise creates) is fine: doing nothing then fails the check.
-- An `ordered` solution gives the same rows with SQLite's
-  `PRAGMA reverse_unordered_selects` on, so its order is total. **Add a
-  tie-breaker** (`ORDER BY price DESC, name`), and say so in the prompt.
-- `require` and `forbid` hold for the solution.
+- An `ordered` solution gives the same rows with its ties turned over, so
+  its order is total. **Add a tie-breaker** (`ORDER BY price DESC, name`),
+  and say so in the prompt. (`PRAGMA reverse_unordered_selects` can't test
+  this: SQLite ignores it in a query that has an ORDER BY.)
+- `require` and `forbid` hold for the solution, and **the prompt says so**:
+  "Use LEFT JOIN.", "Use a window function." (`TestRequireSaid`).
 - Every ```` ```sql ```` block (in a body or a prompt, inside a `>` quote
   too) runs on a fresh shop without error, since ▶ Try runs it. Show other dialects in ```` ```pgsql ````
   or ```` ```mysql ```` blocks, and SQL that fails on purpose in
@@ -99,9 +106,16 @@ the solution. Neither sees the live `learn-sql` database.
   unless the exercise is about letting the database pick them.
 - `names = true` only where the prompt names the columns and the lesson is
   about naming them (AS), or the name is the point.
+- **Text goes in single quotes.** The course's databases are opened with
+  `_dqs=0`, so SQLite doesn't let `"USA"` pass for text.
+- **Try to pass with a wrong answer.** Drop the ORDER BY, the ROUND, the
+  DISTINCT, a constraint, one of the statements; turn LEFT JOIN into JOIN and
+  `<` into `<=`. If the check still says "Correct!", either the data makes the
+  two the same (fine) or the exercise needs another number, row or `verify`.
 - **No keywords as aliases.** `left`, `right`, `order`, `group` and the like
   are keywords in SQLite 3.53 (`left` and `right` since RIGHT JOIN), so
-  `… AS right` fails. Pick a plain word (`l`, `r`, `ord`).
+  `… AS right` fails. `rank` and `row_number` run here but are reserved in
+  MySQL. Pick a plain word (`l`, `r`, `ord`, `rnk`).
 
 ## Style
 

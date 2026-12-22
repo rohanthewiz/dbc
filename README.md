@@ -2189,10 +2189,10 @@ aggregates and `GROUP BY`, joins, subqueries, set operations, `CASE` and the
 string, date, number and JSON functions, CTEs (recursive ones too), window
 functions, `INSERT`/`UPDATE`/`DELETE`, upserts and `RETURNING`, tables
 and how to design them, views, indexes and triggers, and transactions, then ends with mixed problems. That is
-14 chapters, 42 lessons and 159 exercises.
+14 chapters, 42 lessons and 161 exercises.
 
 ```
-┌ ☰ Learn SQL ─────────── 12 / 159 ✓ ✕ ┐
+┌ ☰ Learn SQL ─────────── 12 / 161 ✓ ✕ ┐
 │ 2.1 Filtering rows with WHERE        │
 │ prose, and examples: ▶ Try ⤓ Insert  │
 │ ┌ Exercise 2.1.1 ──────── ✓ solved ┐ │
@@ -2229,14 +2229,21 @@ How an exercise goes:
    database's error with a word on what it usually means. *Your result* and
    *Expected* unfold below it. An exercise about changing data (an
    `UPDATE`, a `CREATE TABLE`) is graded on the change: queries run after
-   your SQL and after the solution must agree. A few exercises ask for a
-   construct (`LEFT JOIN`, `OVER`), and say so.
+   your SQL and after the solution must agree, and a change you never
+   `COMMIT` doesn't count. Where the order counts, the query has to ask for
+   it: rows that come out right with no `ORDER BY`, or with ties it leaves
+   open, are refused as luck. Some exercises want a construct (`LEFT JOIN`,
+   a window function), and their prompts say so.
 
 **Hint** shows the next hint, **Expected result** shows the rows to aim for,
 and **Show solution** asks first. **▶ Try** on an example runs it in the
 Learn SQL tab without touching your editor. **⤓ Insert** puts it in the
 editor for you to change. Moving to another exercise keeps what you wrote
 for the last one, and coming back brings it back.
+
+On `learn-sql` and in a check, `"USA"` in double quotes is a column's name
+and never text, as in Postgres. SQLite normally lets it pass for `'USA'`,
+which hides the mistake (the connection is opened with `_dqs=0`).
 
 A check never reads or changes `learn-sql`, so an experiment can't fail a
 right answer. When you've broken the shop anyway (a table dropped, every row

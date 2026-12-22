@@ -7,7 +7,7 @@ prompt = """
 A stock count of Espresso Roast has come in as a whole product row: `id` 5,
 `name` `Espresso Roast`, `category_id` 1, `price` 15.25, `stock` 24. Write
 it as an INSERT that, since product 5 already exists, sets the existing
-row's `stock` to the new row's instead.
+row's `stock` to the new row's instead. Use ON CONFLICT.
 """
 solution = '''
 INSERT INTO products (id, name, category_id, price, stock)
@@ -49,6 +49,7 @@ A delivery has arrived: 10 more Earl Grey (`id` 6, `name` `Earl Grey`,
 `category_id` 1, `price` 17.50). Write one INSERT of both rows, with the
 delivered amounts as their `stock`, that adds the delivered amount to the
 stock of a product that's already there, and inserts a product that isn't.
+Use ON CONFLICT.
 """
 solution = '''
 INSERT INTO products (id, name, category_id, price, stock)
@@ -71,7 +72,7 @@ hints = [
 prompt = """
 Snacks (`category_id` 5) are going up by 0.50 each. Raise their `price` by
 0.50 with an UPDATE that returns each changed product's `id`, `name` and
-new `price`.
+new `price`, using RETURNING.
 """
 solution = '''
 UPDATE products

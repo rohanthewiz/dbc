@@ -114,6 +114,26 @@ FROM customers
 WHERE city <> 'Seattle' OR city IS NULL;
 ```
 
+## IS and IS NOT compare NULLs too
+
+`=` and `<>` have no answer when one side is NULL. **IS** and **IS NOT** do.
+They treat NULL as a value like any other, the same only as another NULL, so
+the result is always true or false. That makes the last query shorter:
+
+```sql
+SELECT first_name, city
+FROM customers
+WHERE city IS NOT 'Seattle';
+```
+
+The same 13 customers come back, Ethan and Harper among them. `IS NULL` is
+just this comparison with NULL on the right.
+
+> **Dialects.** IS with an ordinary value on the right is SQLite's own. The
+> standard says it at more length: `city IS DISTINCT FROM 'Seattle'` (and
+> `IS NOT DISTINCT FROM` for *the same*), which Postgres has, and SQLite
+> since 3.39. MySQL has `<=>` for *the same*: `NOT (city <=> 'Seattle')`.
+
 ## NULL spreads
 
 Arithmetic or concatenation with a NULL gives NULL. One unknown part

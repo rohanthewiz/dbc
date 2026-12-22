@@ -4,16 +4,20 @@ summary = "Round, convert and divide numbers, and know where floating point bite
 
 [[exercise]]
 prompt = """
-Show every product's `name`, its `price`, and its price with 8% sales tax
-added, rounded to 2 decimal places.
+Show every product's `name`, its `price`, and its price with New York City's
+8.875% sales tax added, rounded to 2 decimal places.
 """
+# 8.875% and not a round 8%: the prices are in quarters, and 8% of a quarter
+# is whole cents, so an answer that forgot to round would pass. At this rate
+# every price needs it, and none lands on a half cent, where two right ways
+# of writing the sum could round apart.
 solution = '''
-SELECT name, price, ROUND(price * 1.08, 2) AS with_tax
+SELECT name, price, ROUND(price * 1.08875, 2) AS with_tax
 FROM products
 '''
 hints = [
-  "Adding 8% is multiplying by 1.08.",
-  "`ROUND(x, 2)` rounds to 2 decimal places: `ROUND(price * 1.08, 2)`.",
+  "Adding 8.875% is multiplying by 1.08875.",
+  "`ROUND(x, 2)` rounds to 2 decimal places: `ROUND(price * 1.08875, 2)`.",
 ]
 
 [[exercise]]

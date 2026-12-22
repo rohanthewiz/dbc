@@ -3,7 +3,7 @@ title = "Keeping unmatched rows with LEFT JOIN"
 summary = "Keep every row of the first table, matched or not, and find the rows that have no match."
 
 [[exercise]]
-prompt = "List the `name` of every product that has never been ordered."
+prompt = "List the `name` of every product that has never been ordered. Use LEFT JOIN."
 solution = '''
 SELECT p.name
 FROM products p
@@ -20,7 +20,7 @@ hints = [
 [[exercise]]
 prompt = """
 List the `first_name` and `last_name` of every customer who has never
-written a review.
+written a review. Use LEFT JOIN.
 """
 solution = '''
 SELECT c.first_name, c.last_name
@@ -38,6 +38,7 @@ hints = [
 prompt = """
 For every customer, show their `first_name` and `last_name` and the number
 of reviews they have written. Customers who have written none must show `0`.
+Use LEFT JOIN.
 """
 solution = '''
 SELECT c.first_name, c.last_name, count(r.id) AS reviews
@@ -56,6 +57,7 @@ hints = [
 prompt = """
 For every product, show its `name` and the number of 5-star reviews it has
 (`rating = 5`). Products with no 5-star reviews must show `0`.
+Use LEFT JOIN.
 """
 solution = '''
 SELECT p.name, count(r.id) AS five_star

@@ -28,7 +28,7 @@ last attempt at each exercise) is kept in dbc web's bytdb store.
 | Where the learner types | **dbc's own editor and grid**, in a tab on `learn-sql` | A mini editor in the pane would teach a toy, not dbc. Completion, Explain, history and export all work |
 | How a check runs | **Two fresh in-memory SQLite DBs per check**: learner's SQL in one, the solution in the other | The live `learn-sql` DB drifts as the learner experiments. A check never depends on it, and never changes it |
 | Comparing | Column count, then rows: as multisets unless `ordered`; names only if `names`; numbers compared to 10 significant digits, so `3` = `3.0` | Exact float equality fails `AVG`. Comparing names everywhere fails every unaliased expression |
-| Order with ties | An ordered exercise's solution must be total. A test runs it with `PRAGMA reverse_unordered_selects` on and off, and the two must match | Otherwise a correct answer could fail on how ties happen to fall |
+| Order with ties | An ordered exercise's solution must be total. A test runs it again with its ties turned over (`flipTies` adds `row_number() OVER () DESC` as a last sort key), and the two must match. An answer is held to the same: no ORDER BY of its own, or one that leaves ties, is refused | Otherwise a correct answer could fail on how ties happen to fall, and one that never sorts could pass. (The first version used `PRAGMA reverse_unordered_selects`, which SQLite ignores in a query with an ORDER BY, so it tested nothing) |
 | Required syntax | `require = ["LEFT JOIN"]` / `forbid = ["JOIN"]`: keywords, matched with `sqlsplit.HasKeyword` (not in strings or comments) | A lesson about CTEs wants a CTE, even when a subquery gives the same rows |
 | Changes (DML/DDL) | `verify` queries run after the learner's SQL and after the solution, then compared | The effect is what counts, not the statement's text |
 | Content format | **One Markdown file per lesson, with TOML front matter for its exercises**, ordered by `course.toml` | Prose in Go string literals is miserable to write. TOML is in go.mod already |
@@ -70,8 +70,9 @@ POST /api/v1/learn/forget             clear progress
 
 - Every exercise's solution passes its own check, and every query exercise's
   solution returns at least one row.
-- An ordered exercise's solution gives the same result with
-  `reverse_unordered_selects` on and off.
+- An ordered exercise's solution gives the same result with its ties turned
+  over.
+- What an exercise `require`s, its prompt says.
 - Each `require`d keyword is in the solution, and each `forbid`den one is not.
 - Every ```sql example in a lesson body runs on the dataset without error.
 - Verdicts for wrong answers: row count, column count, names, order, values,
@@ -106,7 +107,7 @@ POST /api/v1/learn/forget             clear progress
   pane` (`DBC_E2E_STEPS=learn`).
 
 **Added 2026-12-22**: lessons `json`, `table-design` and `triggers` (now 42
-lessons, 159 exercises). A trigger is graded by a `verify` that makes the
+lessons, 161 exercises). A trigger is graded by a `verify` that makes the
 change itself, with RETURNING. `alter-drop.4` also checks foreign keys and
 the CHECK now: an answer that renamed the old table away first left
 `order_items` pointing at a dropped table, and passed.

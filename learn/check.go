@@ -35,6 +35,17 @@ import (
 //
 // The expected side depends only on the embedded course, so it is worked
 // out once per exercise and kept (expectedCache).
+//
+// Rows alone don't settle two things, so a right-looking answer is looked at
+// again:
+//
+//   - A change that was never committed. Verify reads on the answer's own
+//     connection, which would see it; so a transaction left open is rolled
+//     back first (runSide), and Verify sees what another session would.
+//   - An order nothing asked for. The shop is small and freshly loaded, so
+//     rows often come back sorted without an ORDER BY. The course teaches
+//     that nothing promises it, so an ordered exercise wants one that
+//     settles every row (luckyOrder).
 
 // Limits on what a check will do. An answer is the learner's own SQL on a
 // throwaway database, so these guard the server, not the data: a recursive
@@ -116,10 +127,13 @@ func (r *result) table() *Table {
 	return t
 }
 
-// expectedSide is the solution's side of an exercise, worked out once.
+// expectedSide is one side of an exercise, the solution's (worked out once)
+// or the answer's.
 type expectedSide struct {
-	query  *result   // a query exercise's result
-	verify []*result // a change exercise's Verify results, in order
+	query   *result   // a query exercise's result
+	queryAt int       // which statement query came from (0-based)
+	verify  []*result // a change exercise's Verify results, in order
+	open    bool      // a change exercise's SQL left a transaction open (rolled back)
 }
 
 var (
@@ -155,6 +169,7 @@ type sideError struct {
 	stmt   int    // 1-based statement number; 0 for a Verify query
 	of     int    // how many statements there were
 	verify string // the Verify query that failed, for a change exercise
+	open   bool   // as expectedSide.open: what Verify could not find may be what was rolled back
 	err    error
 }
 
@@ -164,6 +179,11 @@ func (e *sideError) Error() string { return e.err.Error() }
 // result that has columns; for a change exercise, then running each Verify
 // query. A failing statement is a *sideError.
 func runSide(ctx context.Context, e *Exercise, sqlText string) (*expectedSide, error) {
+	return runStmts(ctx, e, splitSQL(sqlText))
+}
+
+// runStmts is runSide on SQL already split into statements.
+func runStmts(ctx context.Context, e *Exercise, stmts []string) (*expectedSide, error) {
 	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
 	defer cancel()
 	conn, done, err := sandbox(ctx)
@@ -172,7 +192,6 @@ func runSide(ctx context.Context, e *Exercise, sqlText string) (*expectedSide, e
 	}
 	defer done()
 
-	stmts := splitSQL(sqlText)
 	side := &expectedSide{}
 	for i, s := range stmts {
 		r, err := runStmt(ctx, conn, s)
@@ -184,13 +203,21 @@ func runSide(ctx context.Context, e *Exercise, sqlText string) (*expectedSide, e
 		// statement with no columns (DDL, DML without RETURNING) keeps the
 		// one before it.
 		if r != nil && len(r.cols) > 0 {
-			side.query = r
+			side.query, side.queryAt = r, i
 		}
+	}
+	if e.IsChange() {
+		// Undo whatever was not committed. ROLLBACK is an error when no
+		// transaction is open, the usual case, so its success is also how
+		// we know one was (database/sql has no way to ask SQLite). A
+		// transaction begun by a bare SAVEPOINT ends here too.
+		_, rbErr := conn.ExecContext(ctx, "ROLLBACK")
+		side.open = rbErr == nil
 	}
 	for _, v := range e.Verify {
 		r, err := runStmt(ctx, conn, v)
 		if err != nil {
-			return nil, &sideError{verify: v, err: err}
+			return nil, &sideError{verify: v, open: side.open, err: err}
 		}
 		// a Verify that returns no columns (a statement, not a query) has
 		// nothing to compare: an empty result, the same on both sides,
@@ -207,8 +234,11 @@ func runSide(ctx context.Context, e *Exercise, sqlText string) (*expectedSide, e
 // pool is capped at one connection, and that one is held: ":memory:" is a
 // new, empty database per connection, so a second one would be another
 // database. done closes it, and with it the database.
+//
+// It is opened with DSN, as the live shop is, so an answer is read by the
+// same rules in both places (a "double-quoted" string fails in both).
 func sandbox(ctx context.Context) (*sql.Conn, func(), error) {
-	dbh, err := sql.Open("sqlite", ":memory:")
+	dbh, err := sql.Open("sqlite", DSN(":memory:"))
 	if err != nil {
 		return nil, nil, serr.Wrap(err, "op", "open a sandbox")
 	}
@@ -376,6 +406,12 @@ func Check(ctx context.Context, e *Exercise, sqlText string) (Verdict, error) {
 	} else {
 		v = compareQuery(e, want.query, got.query)
 	}
+	// Then whether a right order was asked for, or only happened.
+	if v.Pass {
+		if title, details := luckyOrder(ctx, e, sqlText, got); title != "" {
+			v.Pass, v.Title, v.Details = false, title, details
+		}
+	}
 	// The keywords come after the rows: SQL that gives the wrong rows has
 	// that to fix first, and saying both at once is a lot to take in. With
 	// the right rows, a missing keyword is the one thing left, and says so.
@@ -402,6 +438,12 @@ func failedVerdict(ctx context.Context, se *sideError) Verdict {
 	}
 	v := Verdict{Error: msg}
 	switch {
+	case se.open:
+		// before the plain Verify failure: the table it can't find is most
+		// likely one the answer made and never committed
+		v.Title, v.Details = openTxTitle, []string{openTxDetail}
+		v.Query = se.verify
+		return v
 	case se.verify != "":
 		v.Title = "Your SQL ran, but the check could not read the result."
 		v.Query = se.verify
@@ -427,8 +469,15 @@ func errorHint(msg string) string {
 		return "Check the table's name in the sidebar. If you dropped or renamed it while experimenting, ⟲ Reset the shop brings it back (a check always starts from a fresh shop)."
 	case strings.Contains(msg, "syntax error"):
 		return "Look just before the word the error names: a missing comma, a stray one before FROM, or an unclosed quote or parenthesis."
-	case strings.Contains(msg, "misuse of aggregate"):
-		return "An aggregate (COUNT, SUM, …) cannot go in WHERE: filter groups with HAVING instead."
+	// SQLite's four wordings: "misuse of aggregate: COUNT()" and "misuse of
+	// aggregate function SUM()", and through an alias "misuse of aliased
+	// aggregate n" and "misuse of aliased window function rn"
+	case strings.Contains(msg, "window function") && strings.Contains(msg, "misuse"):
+		return "WHERE, GROUP BY and HAVING run before the window functions do, so they cannot use one. Work it out in a CTE or a subquery in FROM, and filter outside that."
+	case strings.Contains(msg, "misuse of aggregate"), strings.Contains(msg, "misuse of aliased aggregate"):
+		return "An aggregate (COUNT, SUM, …) cannot go in WHERE: filter groups with HAVING instead. Nor can one go inside another: total in a subquery first, then aggregate that."
+	case strings.Contains(msg, "no such function"):
+		return "SQLite has no function of that name. Each database has its own for text and dates: the lessons on text, dates and numbers show SQLite's (strftime('%Y', …) for YEAR(), date('now') for NOW())."
 	case strings.Contains(msg, "ambiguous column"):
 		return "Two joined tables have a column of that name: say which one you mean, as table.column (or alias.column)."
 	case strings.Contains(msg, "UNIQUE constraint failed"), strings.Contains(msg, "PRIMARY KEY"):
@@ -462,6 +511,13 @@ func compareChange(e *Exercise, want, got *expectedSide) Verdict {
 		v := compareResults(want.verify[i], got.verify[i], e.Ordered, false)
 		if !v.Pass {
 			v.Query = q
+			if got.open {
+				// the difference is what was rolled back, so say that
+				// rather than which rows it shows up in
+				v.Title, v.Details = openTxTitle, []string{openTxDetail}
+				v.Got, v.Want = got.verify[i].table(), want.verify[i].table()
+				return v
+			}
 			v.Title = "Not quite: " + lowerFirst(v.Title)
 			v.Details = append([]string{"After your SQL, this query gives a different result than it should: " + oneLine(q)}, v.Details...)
 			v.Got, v.Want = got.verify[i].table(), want.verify[i].table()
@@ -469,6 +525,110 @@ func compareChange(e *Exercise, want, got *expectedSide) Verdict {
 		}
 	}
 	return Verdict{Pass: true}
+}
+
+// What a verdict says of a change left uncommitted (expectedSide.open).
+const (
+	openTxTitle  = "Your changes were never committed."
+	openTxDetail = "Your SQL begins a transaction and doesn't end it. Until a COMMIT, no other session sees its changes, and they are undone when yours ends. Add COMMIT after the last change."
+)
+
+// luckyOrder says why the order of an answer that matched an ordered
+// exercise is luck, as a verdict's title and details; "" when the order is
+// one the answer asked for.
+//
+// Two ways to be lucky:
+//
+//	no ORDER BY of its own      SELECT …, SUM(x) OVER (ORDER BY day) FROM t
+//	                            (sorted by the window, a side effect)
+//	one that leaves ties        … ORDER BY days_to_second
+//	                            (two customers tie; the tables' order decides)
+//
+// The first is read off the statement. The second can't be, so the answer is
+// run again with its ties turned over (flipTies): rows that come back in
+// another order were tied. That second run costs a millisecond or two, and
+// only a right answer pays it.
+//
+// A failure of the second run is not held against an answer that passed the
+// first, so it is no error here.
+func luckyOrder(ctx context.Context, e *Exercise, sqlText string, got *expectedSide) (title string, details []string) {
+	if !e.Ordered || e.IsChange() || got.query == nil || len(got.query.rows) < 2 {
+		return "", nil
+	}
+	stmts := splitSQL(sqlText)
+	flipped, own := flipTies(stmts[got.queryAt])
+	if !own {
+		details = []string{"Your query doesn't say what order it wants its rows in, so the database may return them in another one next time. Add an ORDER BY at the end."}
+		if sqlsplit.DialectOf(Driver).HasKeyword(stmts[got.queryAt], "order") {
+			details = append(details, "An ORDER BY inside parentheses (a window's, a subquery's) doesn't sort the result.")
+		}
+		return "The right rows, but in the right order only by luck.", details
+	}
+	stmts[got.queryAt] = flipped
+	again, err := runStmts(ctx, e, stmts)
+	if err != nil || again.query == nil {
+		return "", nil
+	}
+	a, b := got.query, again.query
+	for i := range a.keys {
+		if i < len(b.keys) && a.keys[i] != b.keys[i] {
+			return "The right order, but some of it is luck.", []string{
+				fmt.Sprintf("Row %d is %s, but it could as well be %s: they tie in your ORDER BY.",
+					i+1, tuple(a.rows[i]), tuple(b.rows[i])),
+				"Add the tie-breaker the exercise asks for as a last sort key, so that no two rows tie."}
+		}
+	}
+	return "", nil
+}
+
+// flipTies is stmt with one more sort key at the end of its own ORDER BY,
+// which turns over the rows the other keys leave tied:
+//
+//	SELECT … ORDER BY days                                 LIMIT 5
+//	SELECT … ORDER BY days, row_number() OVER () DESC      LIMIT 5
+//
+// row_number() OVER () numbers the rows as they come, so DESC is the reverse
+// of the order ties would have come back in. An order that is total never
+// reaches the extra key, and is unchanged. (PRAGMA reverse_unordered_selects
+// looks made for this, but SQLite ignores it in a query with an ORDER BY.
+// random() would do it some of the time, and a check must say the same
+// thing twice.)
+//
+// ok is false when stmt has no ORDER BY of its own: one at no parenthesis'
+// depth, where a window's, an aggregate's, a subquery's or a CTE's is inside
+// one. In a compound SELECT (UNION) SQLite takes only the result's columns
+// as sort keys, so there the flipped statement fails to run.
+func flipTies(stmt string) (flipped string, ok bool) {
+	toks := sqlsplit.DialectOf(Driver).Lex(stmt)
+	depth, at, prev := 0, 0, ""
+	end := len(stmt) // where the ORDER BY ends: at a LIMIT, or with the statement
+	for _, t := range toks {
+		// parentheses are plain text to the lexer: count those since the
+		// last token (none can be inside one, as strings and comments are
+		// tokens)
+		gap := stmt[at:t.Start]
+		depth += strings.Count(gap, "(") - strings.Count(gap, ")")
+		at = t.End
+		if t.Kind == sqlsplit.TokComment {
+			continue
+		}
+		word := ""
+		if t.Kind == sqlsplit.TokKeyword && depth == 0 {
+			word = strings.ToLower(stmt[t.Start:t.End])
+		}
+		switch {
+		case word == "by" && prev == "order":
+			ok = true
+		case word == "limit" && ok:
+			end = t.Start
+		}
+		prev = word
+	}
+	if !ok {
+		return "", false
+	}
+	// on a line of its own, since the statement may end in a -- comment
+	return stmt[:end] + "\n, row_number() OVER () DESC\n" + stmt[end:], true
 }
 
 // compareResults compares two results and says what differs.

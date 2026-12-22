@@ -103,7 +103,7 @@ verify = '''
 SELECT name, upper(type), "notnull", pk FROM pragma_table_info('workshops') ORDER BY cid;
 SELECT COUNT(*) AS unique_rules FROM pragma_index_list('workshops') WHERE "unique" = 1;
 SELECT name, upper(type), "notnull", pk FROM pragma_table_info('signups') ORDER BY cid;
-SELECT "from", lower("table") FROM pragma_foreign_key_list('signups') ORDER BY "from";
+SELECT "from", lower("table"), lower(coalesce("to", 'id')) AS refers_to FROM pragma_foreign_key_list('signups') ORDER BY "from";
 SELECT title, room FROM workshops ORDER BY title;
 SELECT w.title, s.customer_id FROM signups s JOIN workshops w ON w.id = s.workshop_id ORDER BY w.title, s.customer_id;
 '''
@@ -143,7 +143,7 @@ verify = '''
 SELECT name, upper(type), "notnull", pk FROM pragma_table_info('tags') ORDER BY cid;
 SELECT COUNT(*) AS unique_rules FROM pragma_index_list('tags') WHERE "unique" = 1;
 SELECT name, upper(type), "notnull", pk FROM pragma_table_info('product_tags') ORDER BY cid;
-SELECT "from", lower("table") FROM pragma_foreign_key_list('product_tags') ORDER BY "from";
+SELECT "from", lower("table"), lower(coalesce("to", 'id')) AS refers_to FROM pragma_foreign_key_list('product_tags') ORDER BY "from";
 SELECT id, name FROM tags ORDER BY id;
 SELECT product_id, tag_id FROM product_tags ORDER BY product_id, tag_id;
 '''

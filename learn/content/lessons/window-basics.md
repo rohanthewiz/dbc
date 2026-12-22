@@ -5,7 +5,7 @@ summary = "Put a total, an average or a count beside every row, without collapsi
 [[exercise]]
 prompt = """
 Show every product's `name` and `price`, and beside each one the average
-price of all the products, rounded to 2 decimal places.
+price of all the products, rounded to 2 decimal places. Use a window function.
 """
 solution = '''
 SELECT name, price, ROUND(AVG(price) OVER (), 2) AS avg_price
@@ -21,7 +21,7 @@ hints = [
 prompt = """
 Show every product's `name`, the `name` of its category, its `price`, and
 the average price of the products in its category, rounded to 2 decimal
-places.
+places. Use a window function.
 """
 solution = '''
 SELECT p.name, c.name AS category, p.price,
@@ -40,7 +40,8 @@ hints = [
 prompt = """
 For every row of `order_items`, show the `order_id`, the `product_id`, the
 line's total (`quantity * unit_price`), and the line's share of its whole
-order's total, as a percentage rounded to 1 decimal place.
+order's total, as a percentage rounded to 1 decimal place. Use a window
+function.
 """
 solution = '''
 SELECT order_id, product_id,
@@ -59,7 +60,7 @@ hints = [
 prompt = """
 List every customer's `first_name`, `last_name` and `joined_on`, with a
 fourth column: how many customers had joined by that day, counting the
-customer themselves. Show the earliest joiner first.
+customer themselves. Show the earliest joiner first. Use a window function.
 """
 solution = '''
 SELECT first_name, last_name, joined_on,

@@ -6,7 +6,8 @@ summary = "Running totals, moving averages, the row before and after, and the fr
 prompt = """
 Show how the payroll grew: every employee's `name`, `hired_on` and
 `salary`, and the running total of salaries in the order people were hired
-(the sum of this salary and every earlier hire's). Sort by `hired_on`.
+(the sum of this salary and every earlier hire's). Sort by `hired_on`. Use
+a window function.
 """
 solution = '''
 SELECT name, hired_on, salary,
@@ -26,7 +27,8 @@ prompt = """
 For every order, show its `id`, `customer_id` and `ordered_at`, and the
 number of days since the same customer's previous order, in calendar days
 (compare the dates, ignoring the time of day). A customer's first order
-has NULL there. Sort by `customer_id`, then `ordered_at`.
+has NULL there. Sort by `customer_id`, then `ordered_at`. Use a window
+function.
 """
 solution = '''
 SELECT id, customer_id, ordered_at,
@@ -50,7 +52,7 @@ Leave out cancelled orders. For each of the others, show its `id`,
 `ordered_at`, its total (the sum of `quantity * unit_price` over its
 items), and the average of the totals of this order and the two orders
 placed just before it (or fewer, for the first two orders), rounded to 2
-decimal places. Sort by `ordered_at`.
+decimal places. Sort by `ordered_at`. Use a window function.
 """
 solution = '''
 WITH totals AS (
@@ -77,7 +79,7 @@ hints = [
 [[exercise]]
 prompt = """
 Show every product's `name` and `price`, and beside it the name of the most
-expensive product in the same category.
+expensive product in the same category. Use a window function.
 """
 solution = '''
 SELECT name, price,

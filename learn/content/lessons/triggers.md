@@ -173,7 +173,9 @@ SELECT * FROM sold_out;
 Three rows were updated, and two were noted. Espresso Roast (product 5) had
 none left to begin with, so its WHEN is false. `UPDATE OF stock` looks at
 which column the UPDATE *sets*, not at whether the value changed, so testing
-OLD against NEW is up to you.
+OLD against NEW is up to you. If the column can be NULL, test it with `NEW.city
+IS NOT OLD.city`: `<>` is never true when either side is NULL, so it would miss
+a city filled in for the first time.
 
 ## Refusing a change: RAISE
 

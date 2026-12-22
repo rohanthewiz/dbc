@@ -108,17 +108,11 @@ func TestExercisesWellPosed(t *testing.T) {
 					}
 				}
 			}
-			if e.Ordered {
-				rev := reversedSide(t, e)
-				var a, b *result
-				if e.IsChange() {
-					a, b = x.verify[0], rev.verify[0]
-				} else {
-					a, b = x.query, rev.query
-				}
-				if !slices.Equal(a.keys, b.keys) {
-					t.Fatal("the solution's order is not total: with reverse_unordered_selects it comes back in another order. " +
-						"Add a tie-breaker to its ORDER BY (and say so in the prompt)")
+			if e.Ordered && !e.IsChange() {
+				tied := tiesFlipped(t, e)
+				if !slices.Equal(x.query.keys, tied.keys) {
+					t.Fatal("the solution's order is not total: rows that tie in its ORDER BY can come back in another order. " +
+						"Add a tie-breaker to it (and say so in the prompt)")
 				}
 			}
 			if miss := keywordTrouble(e, e.Solution); miss != "" {
@@ -128,39 +122,42 @@ func TestExercisesWellPosed(t *testing.T) {
 	}
 }
 
-// reversedSide runs e's solution with PRAGMA reverse_unordered_selects on:
-// SQLite then reads tables and indexes backwards wherever no ORDER BY pins
-// the order, so ties fall the other way. A solution whose rows differ is
-// relying on an order nothing promises.
-func reversedSide(t *testing.T, e *Exercise) *expectedSide {
+// tiesFlipped is the result of e's solution with the rows its ORDER BY leaves
+// tied turned over (flipTies). A solution whose rows then differ is relying
+// on an order nothing promises, and would fail a right answer that happens
+// to get the other one.
+func tiesFlipped(t *testing.T, e *Exercise) *result {
 	t.Helper()
 	ctx := context.Background()
-	conn, done, err := sandbox(ctx)
+	x, err := runSide(ctx, e, e.Solution)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer done()
-	if _, err = conn.ExecContext(ctx, "PRAGMA reverse_unordered_selects = ON"); err != nil {
-		t.Fatal(err)
+	stmts := splitSQL(e.Solution)
+	flipped, ok := flipTies(stmts[x.queryAt])
+	if !ok {
+		t.Fatal("an ordered exercise whose solution has no ORDER BY of its own")
 	}
-	side := &expectedSide{}
-	for _, s := range splitSQL(e.Solution) {
-		r, err := runStmt(ctx, conn, s)
-		if err != nil {
-			t.Fatal(err)
+	stmts[x.queryAt] = flipped
+	tied, err := runStmts(ctx, e, stmts)
+	if err != nil {
+		// a compound SELECT (UNION) takes no key but its columns, so its
+		// ties can't be turned over: rows that tie on all of them are the
+		// same row, so ask that it sorts on every column, or look by hand
+		if handChecked[e.ID] {
+			return x.query
 		}
-		if r != nil && len(r.cols) > 0 {
-			side.query = r
-		}
+		t.Fatalf("the solution's ties could not be turned over (%v): look at its order by hand, then list it in handChecked", err)
 	}
-	for _, v := range e.Verify {
-		r, err := runStmt(ctx, conn, v)
-		if err != nil {
-			t.Fatal(err)
-		}
-		side.verify = append(side.verify, r)
-	}
-	return side
+	return tied.query
+}
+
+// handChecked are the ordered exercises whose solution flipTies can't change,
+// and whose order was read instead.
+var handChecked = map[string]bool{
+	// Ava's activity, by its time: the only rows that tie are her two
+	// reviews of 2025-01-20, and those are the same in both columns.
+	"set-operations.4": true,
 }
 
 func sortedKeys(r *result) []string {
@@ -240,6 +237,106 @@ func TestHintsPlain(t *testing.T) {
 					t.Errorf("%s: hint %d uses Markdown the pane does not draw: %s", e.ID, i+1, h)
 				}
 			}
+		}
+	}
+}
+
+// TestRequireSaid: an exercise that insists on a construct says so in its
+// prompt. A right answer refused for the lack of something nobody asked for
+// is a trap, and the README promises there are none.
+func TestRequireSaid(t *testing.T) {
+	// what a prompt says for a keyword it wouldn't name as such
+	said := map[string][]string{
+		"OVER":           {"window function", "rank()"},
+		"RECURSIVE":      {"recursive cte"},
+		"BEGIN":          {"one transaction"},
+		"COMMIT":         {"commit"},
+		"ROLLBACK":       {"roll back"},
+		"CREATE TABLE":   {"create a table", "create a strict table"},
+		"CREATE VIEW":    {"create a view"},
+		"CREATE TRIGGER": {"write a trigger", "write an instead of trigger"},
+	}
+	for _, e := range course(t).Exercises() {
+		prompt := " " + strings.ToLower(strings.Join(strings.Fields(plain(e.Prompt)), " ")) + " "
+		for _, phrase := range append(slices.Clone(e.Require), e.Forbid...) {
+			ways, special := said[phrase]
+			if !special {
+				ways = []string{strings.ToLower(phrase)}
+			}
+			if !slices.ContainsFunc(ways, func(w string) bool { return strings.Contains(prompt, w) }) {
+				t.Errorf("%s insists on %s, but its prompt doesn't say so (looked for %q)", e.ID, phrase, ways)
+			}
+		}
+	}
+}
+
+// TestNearMisses: answers that look right and aren't, each refused, and for
+// the reason given. All of them once passed.
+func TestNearMisses(t *testing.T) {
+	const rebuilt = `CREATE TABLE wishlist_items (
+	  customer_id INTEGER NOT NULL REFERENCES customers (customer_id),
+	  product_id INTEGER NOT NULL REFERENCES products (id),
+	  added_on TEXT NOT NULL, PRIMARY KEY (customer_id, product_id))`
+	const ship = `UPDATE orders SET status = 'shipped', shipped_on = '2026-06-15' WHERE id = `
+	cases := []struct{ name, id, answer, title, detail string }{
+		{"no ORDER BY, only a window's", "window-frames.1",
+			"SELECT name, hired_on, salary, SUM(salary) OVER (ORDER BY hired_on) FROM employees",
+			"only by luck", "inside parentheses"},
+		{"no ORDER BY at all", "dates.1",
+			"SELECT strftime('%Y-%m', ordered_at) AS m, COUNT(*) FROM orders GROUP BY m",
+			"only by luck", "Add an ORDER BY"},
+		{"the tie-breaker left out", "order-by.4",
+			"SELECT id, status, shipped_on FROM orders ORDER BY shipped_on NULLS LAST",
+			"some of it is luck", "could as well be"},
+		{"the same, before a LIMIT and a comment", "order-by.4",
+			"SELECT id, status, shipped_on FROM orders ORDER BY shipped_on NULLS LAST -- not the id\nLIMIT 100",
+			"some of it is luck", "could as well be"},
+		{"no COMMIT", "transactions.3",
+			"BEGIN; " + ship + "30; SAVEPOINT s; " + ship + "31; ROLLBACK TO s",
+			"never committed", "COMMIT"},
+		{"no COMMIT, of a table the check then looks for", "create-table.1",
+			"BEGIN; CREATE TABLE stores (id INTEGER PRIMARY KEY, city TEXT NOT NULL, opened_on TEXT)",
+			"never committed", "COMMIT"},
+		{"no ROUND", "numbers.1", "SELECT name, price, price * 1.08875 FROM products", "not the right ones", ""},
+		{"a reference to a column that isn't there", "create-table.2", rebuilt, "Not quite", "pragma_foreign_key_list"},
+		{"half a CHECK", "create-table.3", `CREATE TABLE coupons (id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+			percent_off INTEGER NOT NULL CHECK (percent_off <= 100), active INTEGER NOT NULL DEFAULT 1);
+			INSERT INTO coupons (id, code, percent_off) VALUES (1, 'WELCOME10', 10), (2, 'HALFOFF', 50)`,
+			"Not quite", "P100"},
+		{"text in double quotes", "where.2",
+			`SELECT first_name, last_name, country FROM customers WHERE country <> "USA"`,
+			"Your SQL failed", "single quotes"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			e, ok := course(t).Exercise(c.id)
+			if !ok {
+				t.Fatalf("no exercise %s", c.id)
+			}
+			v := check(t, e, c.answer)
+			if v.Pass || !strings.Contains(v.Title, c.title) || !strings.Contains(strings.Join(v.Details, "\n"), c.detail) {
+				t.Fatalf("got pass=%v %q %q %q, want a refusal with %q and %q", v.Pass, v.Title, v.Details, v.Error, c.title, c.detail)
+			}
+		})
+	}
+}
+
+// TestErrorHints: SQLite's wordings of the mistakes the course leads to,
+// each with the hint that fits.
+func TestErrorHints(t *testing.T) {
+	e := testExercise("SELECT 1 AS x")
+	for sql, want := range map[string]string{
+		"SELECT name FROM products WHERE price > AVG(price)":                        "HAVING",
+		"SELECT COUNT(*) AS n FROM orders WHERE n > 3 GROUP BY customer_id":         "HAVING",
+		"SELECT AVG(SUM(price)) FROM products":                                      "inside another",
+		"SELECT id, ROW_NUMBER() OVER (ORDER BY id) AS rn FROM orders WHERE rn = 1": "before the window functions",
+		"SELECT id FROM orders WHERE ROW_NUMBER() OVER (ORDER BY id) = 1":           "before the window functions",
+		"SELECT YEAR(ordered_at) FROM orders":                                       "no function of that name",
+		`SELECT name FROM products WHERE name = "Earl Grey"`:                        "single quotes",
+	} {
+		v := check(t, e, sql)
+		if v.Error == "" || !strings.Contains(strings.Join(v.Details, "\n"), want) {
+			t.Errorf("%s\n got %q %q, want a hint with %q", sql, v.Error, v.Details, want)
 		}
 	}
 }
@@ -482,6 +579,19 @@ func TestEditorText(t *testing.T) {
 	want := "-- Exercise 1.1.1\n-- Show the name of every product, and a link too.\n\nSELECT\n"
 	if got != want {
 		t.Fatalf("EditorText:\n%q\nwant\n%q", got, want)
+	}
+	// marks go, what they mark stays as typed, and a lone * is text
+	for md, want := range map[string]string{
+		"how many *other* employees":        "how many other employees",
+		"`quantity * unit_price`, as *a* b": "quantity * unit_price, as a b",
+		"`SELECT * FROM t` and `a ** b`":    "SELECT * FROM t and a ** b",
+		"2 * 3 * 4":                         "2 * 3 * 4",
+		"**a `b*` c** `__x__`":              "a b* c __x__",
+		"`doc ->> '$.a[1]'` (one)":          "doc ->> '$.a[1]' (one)",
+	} {
+		if got := plain(md); got != want {
+			t.Errorf("plain(%q) = %q, want %q", md, got, want)
+		}
 	}
 }
 

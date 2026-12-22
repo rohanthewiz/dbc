@@ -5,7 +5,7 @@ summary = "Number and rank rows with ROW_NUMBER, RANK, DENSE_RANK and NTILE, and
 [[exercise]]
 prompt = """
 Show every employee's `name` and `salary`, and their rank by salary: 1 for
-the highest paid. Sort by salary, highest first.
+the highest paid. Sort by salary, highest first. Use a window function.
 """
 solution = '''
 SELECT name, salary, RANK() OVER (ORDER BY salary DESC) AS salary_rank
@@ -65,7 +65,7 @@ hints = [
 [[exercise]]
 prompt = """
 Find the most expensive product in each category: show the category's
-`name`, the product's `name` and its `price`.
+`name`, the product's `name` and its `price`. Use a window function.
 """
 solution = '''
 WITH ranked AS (
@@ -121,9 +121,9 @@ the three functions answer differently:
 ```sql
 SELECT customer_id,
   COUNT(*) AS orders,
-  ROW_NUMBER() OVER (ORDER BY COUNT(*) DESC, customer_id) AS row_number,
-  RANK()       OVER (ORDER BY COUNT(*) DESC) AS rank,
-  DENSE_RANK() OVER (ORDER BY COUNT(*) DESC) AS dense_rank
+  ROW_NUMBER() OVER (ORDER BY COUNT(*) DESC, customer_id) AS row_num,
+  RANK()       OVER (ORDER BY COUNT(*) DESC) AS rnk,
+  DENSE_RANK() OVER (ORDER BY COUNT(*) DESC) AS dense_rnk
 FROM orders
 GROUP BY customer_id
 ORDER BY orders DESC, customer_id;

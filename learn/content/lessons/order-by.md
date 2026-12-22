@@ -82,6 +82,21 @@ Numbers sort as numbers and text alphabetically, by character code (so
 capitals before lower case). ISO dates, being text that sorts, go from
 earliest to latest.
 
+Capitals first means that a product typed in as `decaf blend` would come
+after `Travel Tumbler`, at the very end. To sort without regard to case, add
+**COLLATE NOCASE** to the key:
+
+```sql
+SELECT name FROM products ORDER BY name COLLATE NOCASE;
+```
+
+It works in a comparison as well: `country = 'canada' COLLATE NOCASE` finds
+Canada.
+
+> **Dialects.** NOCASE is SQLite's. Postgres sorts by the database's locale,
+> which usually puts `decaf` beside `Decaf` already, and MySQL's default
+> collations ignore case. `ORDER BY lower(name)` does it in all three.
+
 ## Several keys
 
 List several sort keys, separated by commas. The second key decides only

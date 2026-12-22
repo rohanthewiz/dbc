@@ -42,7 +42,7 @@ CREATE TABLE wishlist_items (
 '''
 verify = '''
 SELECT name, upper(type), "notnull", pk FROM pragma_table_info('wishlist_items') ORDER BY cid;
-SELECT "from", lower("table") FROM pragma_foreign_key_list('wishlist_items') ORDER BY "from";
+SELECT "from", lower("table"), lower(coalesce("to", 'id')) AS refers_to FROM pragma_foreign_key_list('wishlist_items') ORDER BY "from";
 '''
 hints = [
   "`REFERENCES customers (id)` goes after the column's type, as NOT NULL does.",
@@ -56,7 +56,8 @@ KEY; `code` TEXT, NOT NULL and UNIQUE; `percent_off` INTEGER NOT NULL, with
 a CHECK that it is between 1 and 100; and `active` INTEGER NOT NULL, with a
 default of 1. Then try your rules out with the two statements the editor
 starts with: an `INSERT OR IGNORE`, which skips any row a constraint
-refuses, and a SELECT that shows which coupons went in.
+refuses, and a SELECT that shows which coupons went in. ✓ Check also tries
+coupons of 0, 1, 100 and 101 percent.
 """
 starter = '''
 -- your CREATE TABLE coupons goes here, above the INSERT
@@ -89,6 +90,9 @@ require = ["CREATE TABLE"]
 verify = '''
 SELECT name, upper(type), "notnull", pk FROM pragma_table_info('coupons') ORDER BY cid;
 SELECT id, code, percent_off, active FROM coupons ORDER BY id;
+INSERT OR IGNORE INTO coupons (id, code, percent_off)
+VALUES (11, 'P0', 0), (12, 'P1', 1), (13, 'P100', 100), (14, 'P101', 101)
+RETURNING code, percent_off;
 '''
 hints = [
   "Constraints follow the type, as many as the column needs: `code TEXT NOT NULL UNIQUE`.",

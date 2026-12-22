@@ -166,6 +166,33 @@ in date order, and the sort can be skipped. (A sort shows in the plan as
 everyone whose first name is Ava. So the order of the columns matters:
 the ones tested with `=` first, then the one used for a range or a sort.
 
+## Covering and partial indexes
+
+If an index holds every column a query uses, SQLite answers from the index
+alone and never goes to the table. The plan then says `COVERING INDEX`:
+
+```sql
+CREATE INDEX reviews_product_rating ON reviews (product_id, rating);
+
+EXPLAIN QUERY PLAN
+SELECT AVG(rating) FROM reviews WHERE product_id = 2;
+```
+
+An index with a WHERE of its own is a **partial index**. It holds only the
+rows that pass, so it stays small, and a change to any other row costs it
+nothing. That suits a question you ask all day about a few rows out of many,
+such as which orders are waiting to be sent:
+
+```sql
+CREATE INDEX orders_waiting ON orders (ordered_at) WHERE status = 'placed';
+
+EXPLAIN QUERY PLAN
+SELECT id, ordered_at FROM orders WHERE status = 'placed' ORDER BY ordered_at;
+```
+
+The plan says `SCAN`, but of `orders_waiting`: two entries, already in date
+order. Only a query whose own WHERE includes `status = 'placed'` can use it.
+
 ## When an index can't help
 
 An index holds a column's values in sorted order, so it helps only when a
@@ -203,4 +230,4 @@ InnoDB does.)
 > and `EXPLAIN ANALYZE` runs the query and reports real timings. Postgres
 > can build an index without blocking writes (`CREATE INDEX
 > CONCURRENTLY`), and has kinds beyond the sorted B-tree, such as GIN for
-> full-text search and arrays.
+> full-text search and arrays. It has partial indexes too; MySQL doesn't.

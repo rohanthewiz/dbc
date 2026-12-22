@@ -143,12 +143,40 @@ hints = [
   "Join that twice, once for order 1 and once for order 2. (Or use LEAD to put each order's next date beside it.)",
   "`julianday(second) - julianday(first)` counts the days. Take `date(ordered_at)` on both sides, so the time of day doesn't count.",
 ]
+
+[[exercise]]
+prompt = """
+Two accounts become one. Ava Thompson (customer 1) and Mia Johnson
+(customer 5) now live together, and want to keep only Ava's account. In one
+transaction, make everything that points at customer 5 point at customer 1
+instead, delete customer 5, and commit. Three columns in the shop hold a
+customer's id: find all three.
+"""
+solution = '''
+BEGIN;
+UPDATE orders    SET customer_id = 1 WHERE customer_id = 5;
+UPDATE reviews   SET customer_id = 1 WHERE customer_id = 5;
+UPDATE customers SET referred_by = 1 WHERE referred_by = 5;
+DELETE FROM customers WHERE id = 5;
+COMMIT
+'''
+require = ["BEGIN", "COMMIT"]
+verify = '''
+SELECT id, first_name, referred_by FROM customers ORDER BY id;
+SELECT id, customer_id FROM orders ORDER BY id;
+SELECT id, customer_id FROM reviews ORDER BY id;
+'''
+hints = [
+  "Two tables have a `customer_id`. The third column is in `customers` itself: who referred whom.",
+  "Mia referred James, so customer 12's `referred_by` has to change, as well as the `customer_id` of Mia's orders and review.",
+  "Three UPDATEs, then the DELETE, between BEGIN and COMMIT. The DELETE goes last, so that nothing ever points at a customer who isn't there.",
+]
 +++
-You've now met the whole of the language the shop runs on: reading,
+You've now met most of the SQL that everyday work asks for: reading,
 filtering, joining, grouping, window functions, changing data and defining
-it. This last lesson is a set of questions the shop's owner might ask.
-Each one needs several of those ideas at once, and they're harder than the
-other lessons' exercises, on purpose.
+it. This last lesson is a set of questions the shop's owner might ask, and
+one change to make. Each needs several of those ideas at once, and they're
+harder than the other lessons' exercises, on purpose.
 
 ## How to approach a big query
 
@@ -211,3 +239,34 @@ question doesn't say what to do with a tie, decide, and say so.
 
 > **Tip.** On each exercise, **Expected result** shows the rows you're
 > aiming for. Check your row count against it before chasing the values.
+
+## When a program runs your SQL
+
+Sooner or later your SQL will run from a program, with values that somebody
+typed in. **Never paste those values into the statement's text.** Say the
+shop's website looks a customer up like this:
+
+```text
+sql = "SELECT * FROM customers WHERE email = '" + typed + "'"
+```
+
+A visitor types `x' OR 'a' = 'a`, and this is what the database gets:
+
+```sql
+SELECT * FROM customers WHERE email = 'x' OR 'a' = 'a';
+```
+
+Every customer comes back. That's **SQL injection**, among the oldest and
+commonest ways into a system, and the same mistake breaks the page for an
+honest O'Brien. Put a **placeholder** in the statement instead, and hand the
+value over beside it:
+
+```text
+query("SELECT * FROM customers WHERE email = ?", typed)
+```
+
+The database then takes the value as a value, and never reads it as SQL.
+Every language's database library can do this. The mark is `?` in SQLite and
+MySQL, and `$1`, `$2` in Postgres. It stands for a value only, not for the
+name of a table or a column: when one of those has to vary, let the program
+pick it from a list of its own.

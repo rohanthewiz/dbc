@@ -30,6 +30,7 @@ prompt = """
 List everyone who works under Priya Sharma, directly or further down: each
 one's `name` and their depth below her, 1 for the people who report to her
 directly, 2 for the people who report to them, and so on. Leave Priya out.
+Use a recursive CTE.
 """
 solution = '''
 WITH RECURSIVE team(id, name, depth) AS (
@@ -54,7 +55,8 @@ hints = [
 prompt = """
 Ava Thompson referred some customers, and some of them referred others in
 turn. List the `id`, `first_name` and `last_name` of every customer Ava
-referred, directly or through someone she referred. Leave Ava out.
+referred, directly or through someone she referred. Leave Ava out. Use a
+recursive CTE.
 """
 solution = '''
 WITH RECURSIVE referred(id) AS (
@@ -81,7 +83,7 @@ hints = [
 prompt = """
 For each day from `2026-06-08` to `2026-06-14`, show the date and the
 number of orders placed that day, with 0 for a day that had none, earliest
-day first.
+day first. Make the days with a recursive CTE.
 """
 solution = '''
 WITH RECURSIVE days(day) AS (

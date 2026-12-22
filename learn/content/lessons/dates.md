@@ -153,7 +153,9 @@ of a month: go to the start of the month, add a month, step back a day.
 
 One surprise: `date('2025-01-31', '+1 month')` is `2025-03-03`. SQLite
 moves to February 31st, which doesn't exist, and rolls over into March.
-Going via `'start of month'` avoids that.
+Going via `'start of month'` avoids that. So does the modifier `'floor'`
+(SQLite 3.46 and later), which stops at the last day of the month instead:
+`date('2025-01-31', '+1 month', 'floor')` is `2025-02-28`.
 
 `'now'` is today, in UTC (add the `'localtime'` modifier for your own
 clock):

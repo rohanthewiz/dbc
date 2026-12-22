@@ -188,8 +188,26 @@ GROUP BY in the subquery, then match its rows on their key. Make sure each
 row being updated matches at most one row of the FROM. If it matches
 several, which one sets the value is up to the database.
 
+## A subquery as the new value
+
+The new value can come from a subquery as well, one that refers to the row
+being updated. Here the Black Friday order (21) goes back to list prices:
+
+```sql
+UPDATE order_items
+SET unit_price = (SELECT price FROM products WHERE products.id = order_items.product_id)
+WHERE order_id = 21;
+
+SELECT * FROM order_items WHERE order_id = 21;
+```
+
+This form works in every database. It has one trap. A row that finds no match
+in UPDATE … FROM is left as it was, but here the subquery's value is then
+NULL, and NULL is what the column gets (or the UPDATE fails, if the column is
+NOT NULL). So use WHERE to leave such rows out, or keep the old value with
+`COALESCE((SELECT …), unit_price)`.
+
 > **Dialects.** UPDATE … FROM works in SQLite (3.33 and later) and
 > Postgres. MySQL writes the join into the UPDATE itself:
 > `UPDATE products p JOIN categories c ON c.id = p.category_id SET p.stock
-> = p.stock + 5 WHERE c.name = 'Snacks'`. Every engine also takes a
-> subquery as a SET value: `SET stock = (SELECT …)`.
+> = p.stock + 5 WHERE c.name = 'Snacks'`.

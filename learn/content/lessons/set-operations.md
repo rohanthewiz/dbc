@@ -7,7 +7,7 @@ prompt = """
 Make one list of everyone the shop knows: every customer and every
 employee. Show two columns: the person's name (for a customer, their first
 name, a space, then their last name), and the text `'customer'` or
-`'employee'`.
+`'employee'`. Combine two SELECTs with UNION or UNION ALL.
 """
 solution = '''
 SELECT first_name || ' ' || last_name, 'customer' FROM customers
@@ -68,6 +68,7 @@ prompt = """
 Show Ava Thompson's (customer 1) activity, oldest first: one row for each
 order she placed, with its `ordered_at` and the text `'order'`, and one row
 for each review she wrote, with its `reviewed_on` and the text `'review'`.
+Combine two SELECTs with UNION or UNION ALL, whichever is right here.
 """
 solution = '''
 SELECT ordered_at, 'order' FROM orders WHERE customer_id = 1
@@ -119,6 +120,28 @@ Two queries on the *same* table joined by UNION are usually an OR in
 disguise: `WHERE stock = 0 OR discontinued = 1` is simpler. Set operations
 earn their place when the rows come from different tables, or from queries
 too different to merge into one WHERE.
+
+## A total under a report
+
+UNION ALL is also how you put a line of totals under a grouped result: one
+query makes the groups, the other the total. A column that is 0 for the
+groups and 1 for the total keeps it at the bottom:
+
+```sql
+SELECT status, orders
+FROM (
+  SELECT status, COUNT(*) AS orders, 0 AS is_total
+  FROM orders
+  GROUP BY status
+  UNION ALL
+  SELECT 'total', COUNT(*), 1
+  FROM orders
+) AS report
+ORDER BY is_total, status;
+```
+
+(Postgres and MySQL can add the total in the GROUP BY itself: look up
+`ROLLUP`.)
 
 ## Matching columns
 

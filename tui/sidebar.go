@@ -46,7 +46,13 @@ func (m *Model) refreshConns() {
 		if c.TLS != "" && c.TLS != config.TLSDisable {
 			sub += " · tls"
 		}
+		if c.ReadOnly {
+			sub += " · ro" // as dbc web's; the status bar spells it out
+		}
 		it := listItem{label: c.Name, sub: sub, data: c.Name}
+		if c.ReadOnly {
+			it.subMin = "ro"
+		}
 		if col, ok := m.careColor(c.Care); ok {
 			it.labelSt = &Style{Fg: col}
 		}

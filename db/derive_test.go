@@ -56,12 +56,12 @@ func TestMySQLConfigDerived(t *testing.T) {
 // sql.OpenDB, which dials nothing until used — and still refuses a DSN it
 // cannot parse rather than failing at the first ping.
 func TestOpenPoolMySQLDerived(t *testing.T) {
-	dbh, err := openPool("mysql", "app:pw@tcp(127.0.0.1:1)/shop", config.TLSOpts{}, "reports")
+	dbh, err := openPool("mysql", "app:pw@tcp(127.0.0.1:1)/shop", config.Connection{Database: "reports"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	_ = dbh.Close()
-	if _, err := openPool("mysql", "not a dsn", config.TLSOpts{}, "reports"); err == nil {
+	if _, err := openPool("mysql", "not a dsn", config.Connection{Database: "reports"}); err == nil {
 		t.Error("a bad DSN was accepted")
 	}
 }

@@ -39,6 +39,32 @@ func mustExec(t *testing.T, c Conn, stmts ...string) {
 	}
 }
 
+// Nothing is loaded into a read-only end, by any of the ways in, and the
+// message names it. The dry run says the same as its problem.
+func TestReadOnlyDestination(t *testing.T) {
+	ctx := context.Background()
+	src, dst := fileConn(t, SQLite, "src.db"), fileConn(t, SQLite, "dst.db")
+	mustExec(t, src, "CREATE TABLE t (a int)", "INSERT INTO t VALUES (1)")
+	mustExec(t, dst, "CREATE TABLE t (a int)", "INSERT INTO t VALUES (7)")
+	dst.ReadOnly = true
+	src.ReadOnly = true // a source may be: it is only read
+	const want = "dst.db is read-only (read_only = true)"
+	_, copyErr := Copy(ctx, src, "t", dst, CopyOptions{Truncate: true})
+	_, writeErr := NewWriter(ctx, dst, "t", []string{"a"}, WriteOptions{})
+	_, emptyErr := Empty(ctx, dst, "t", WriteOptions{Truncate: true})
+	for what, err := range map[string]error{"Copy": copyErr, "NewWriter": writeErr, "Empty": emptyErr} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v, want %q", what, err, want)
+		}
+	}
+	if p, err := PlanCopy(ctx, src, "t", dst, CopyOptions{}); err != nil || !strings.Contains(p.Problem, want) {
+		t.Errorf("the plan: %+v, %v", p, err)
+	}
+	if got := dump(t, dst, "SELECT a FROM t"); len(got) != 1 || got[0][0] != "7" {
+		t.Errorf("the destination holds %v, want its own row", got)
+	}
+}
+
 // dump reads a whole query back as strings, NULL as "NULL", for comparing.
 func dump(t *testing.T, c Conn, query string) [][]string {
 	t.Helper()

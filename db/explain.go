@@ -87,7 +87,13 @@ func (s *Session) explain(ctx context.Context, stmt string, opt ExplainOptions) 
 	read := eff == effectNone
 
 	var notes []string
-	if opt.Analyze && !read && engine != explain.Postgres {
+	if opt.Analyze && !read && cc.ReadOnly {
+		// even on Postgres, which would roll it back: its engine refuses
+		// the write before it can be measured
+		opt.Analyze = false
+		notes = append(notes, "not analyzed: "+s.name+" is read-only, and that would run the statement"+
+			" — this is the planner's estimate instead")
+	} else if opt.Analyze && !read && engine != explain.Postgres {
 		opt.Analyze = false
 		what := "the write"
 		if eff == effectSession {

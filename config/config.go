@@ -164,7 +164,7 @@ type Connection struct {
 	Introspect string `toml:"introspect"`
 
 	// Care holds the keys that say how careful to be with this connection:
-	// label and color (care.go). Embedded untagged, as TLSOpts is.
+	// label, color and read_only (care.go). Embedded untagged, as TLSOpts is.
 	Care
 
 	// Demo marks a built-in demo connection, the only kind db.Manager seeds

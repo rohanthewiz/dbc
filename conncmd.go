@@ -50,13 +50,17 @@ func connsAction(ctx context.Context, cmd *cli.Command) error {
 // connsResult is the list as a result, for any --format.
 func connsResult(cfg *config.Config) *model.Result {
 	def := defaultConnName(cfg)
-	r := &model.Result{Conn: "config", Query: "dbc conns", Columns: []string{"name", "driver", "default", "from", "label"}}
+	r := &model.Result{Conn: "config", Query: "dbc conns", Columns: []string{"name", "driver", "default", "from", "label", "read_only"}}
 	for _, cn := range cfg.Conns() {
 		isDef := ""
 		if cn.Name == def {
 			isDef = "yes"
 		}
-		row := []string{cn.Name, cn.Driver, isDef, connSource(cn), cn.Label}
+		ro := ""
+		if cn.ReadOnly {
+			ro = "yes"
+		}
+		row := []string{cn.Name, cn.Driver, isDef, connSource(cn), cn.Label, ro}
 		raw := make([]any, len(row))
 		for i, v := range row {
 			raw[i] = v

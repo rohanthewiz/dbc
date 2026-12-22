@@ -29,7 +29,7 @@
 //
 //	Edit ─► web-added? ─ no ─► Invalid ("edit the file")
 //	         │ FormDSN, Check, expand
-//	         │ reconnects (name, driver, DSN or TLS changed)?
+//	         │ reconnects (name, driver, DSN, TLS or read_only changed)?
 //	         │     └► inUse(name) refuses? ─► that refusal
 //	         ├► cfg.ReplaceConn ─ clash / gone ─► Conflict / NotFound
 //	         ├► saved.Update ── fails? ─► cfg.ReplaceConn back, error
@@ -122,7 +122,8 @@ type Form struct {
 	// (config.IntrospectLevels), "" for the global default. Check
 	// normalizes it and refuses anything else.
 	Introspect string `json:"introspect"`
-	// Care is the connection's label and color. Check normalizes them.
+	// Care is the connection's label, color and read_only. Check
+	// normalizes the first two.
 	config.Care
 	// TLS as typed: ${VAR}s unexpanded and a relative path relative, as the
 	// saved file keeps them (config.SavedConn); TLSFor resolves them.
@@ -302,7 +303,7 @@ func (e *Editor) Test(ctx context.Context, f Form, from string) (TestResult, err
 	if timeout <= 0 {
 		timeout = TestTimeoutCap
 	}
-	res, err := db.Probe(ctx, config.Connection{Name: name, Driver: f.Driver, DSN: dsn, TLSOpts: tlsOpts}, timeout)
+	res, err := db.Probe(ctx, config.Connection{Name: name, Driver: f.Driver, DSN: dsn, TLSOpts: tlsOpts, Care: f.Care}, timeout)
 	out := TestResult{OK: res.OK, Took: res.Took, Note: res.Note, ProbeErr: err, Warnings: warns}
 	if err != nil {
 		out.OK, out.Took, out.Note = false, 0, ""
@@ -360,15 +361,15 @@ func (e *Editor) Add(f Form) (warns []string, err error) {
 // picks, tab groups).
 type EditResult struct {
 	Renamed    bool
-	Reconnects bool // name, driver, DSN or TLS changed: the old pool was dropped
+	Reconnects bool // name, driver, DSN, TLS or read_only changed: the old pool was dropped
 	Warnings   []string
 }
 
 // Edit changes a connection added from inside dbc — its name, driver, DSN,
-// TLS, ai_rows, introspect, label or color — in place. An empty DSN keeps
-// the stored one (FormDSN).
+// TLS, ai_rows, introspect, label, color or read_only — in place. An empty
+// DSN keeps the stored one (FormDSN).
 //
-// The name, driver, DSN and TLS are what the connection connects to and
+// The name, driver, DSN, TLS and read_only are what the connection connects to and
 // what it is called, and whatever is on it holds a session opened under the
 // old ones; inUse (nil: nothing ever is) is asked before a change to those,
 // and its error refuses the edit. A change to the others alone goes through
@@ -398,7 +399,8 @@ func (e *Editor) Edit(name string, f Form, inUse func(name string) error) (EditR
 	// is one, and the pool should pick it up. TLS settings are part of how
 	// the pool dials, so a change to them reconnects too.
 	res := EditResult{Renamed: f.Name != name}
-	res.Reconnects = res.Renamed || f.Driver != cur.Driver || dsn != cur.DSN || tlsOpts != cur.TLSOpts
+	res.Reconnects = res.Renamed || f.Driver != cur.Driver || dsn != cur.DSN || tlsOpts != cur.TLSOpts ||
+		f.ReadOnly != cur.ReadOnly // its sessions were opened the other way
 	if res.Reconnects && inUse != nil {
 		if err := inUse(name); err != nil {
 			return EditResult{}, err

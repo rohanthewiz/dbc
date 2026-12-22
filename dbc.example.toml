@@ -173,6 +173,9 @@ migrations = "db/migrate"
 # of red, yellow, green, teal, blue or purple.
 # label = "prod"
 # color = "red"
+# Refuse every write on it, wherever it comes from: the editor, a script, a
+# pipeline, `dbc copy`, `dbc migrate up`.
+# read_only = true
 
 [[connection]]
 name   = "reporting-mysql"

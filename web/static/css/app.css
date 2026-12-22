@@ -229,10 +229,12 @@ body.row-dragging { cursor: row-resize; user-select: none; }
 .conn-item[data-color] .name, .active-conn[data-color] { color: var(--mc); }
 .conn-item .clabel { margin: 0 auto 0 7px; } /* beside the name; the driver keeps the right edge */
 .active-conn[data-color] { font-weight: 700; }
-#conn-label { margin-left: -5px; }
-#conn-label[hidden] { display: none; }
+#conn-label, #conn-ro { margin-left: -5px; }
+#conn-label[hidden], #conn-ro[hidden] { display: none; }
 /* a connection with TLS set (other than disable) says so beside its driver */
 .conn-item[data-tls]:not([data-tls="disable"]) .driver::after { content: " · tls"; }
+.conn-item[data-readonly] .driver::after { content: " · ro"; }
+.conn-item[data-readonly][data-tls]:not([data-tls="disable"]) .driver::after { content: " · tls · ro"; }
 /* added in the browser (kept in connections.toml, editable and removable from
    the right-click menu): a muted pencil before its driver. Not a dot, and not
    in the accent: a green ● reads as "connected" — the TUI marks the active

@@ -74,6 +74,7 @@ const (
 	cfTLSKeyPass
 	cfLabel // the label's field and the colour's swatches share a row
 	cfColor
+	cfReadOnly
 	cfIntrospect
 	cfAIRows
 	cfTest
@@ -146,6 +147,7 @@ type connFormModal struct {
 	// introspection, "" for the global default
 	introspect string
 	color      string // a cfColors entry; the label is a field
+	readOnly   bool
 
 	fields map[cfCtl]*editor // every text control, made once
 
@@ -251,6 +253,7 @@ func (cf *connFormModal) fill(sc config.SavedConn) {
 		cf.color = col
 	}
 	cf.set(cfLabel, sc.Label)
+	cf.readOnly = sc.ReadOnly
 	cf.set(cfName, sc.Name)
 	// the TLS settings as saved — ${VAR}s and relative paths as typed — so
 	// saving does not pin them to today's expansion
@@ -336,7 +339,7 @@ func (cf *connFormModal) rows() []cfCtl {
 			out = append(out, cfTLSCA, cfTLSCert, cfTLSKey, cfTLSKeyPass, cfTLSHint)
 		}
 	}
-	return append(out, cfLabel, cfIntrospect, cfAIRows)
+	return append(out, cfLabel, cfReadOnly, cfIntrospect, cfAIRows)
 }
 
 // order is the focus order: the rows' controls, then the buttons.
@@ -407,7 +410,7 @@ func (cf *connFormModal) dirty() bool {
 // DSN text otherwise, and TLS only for a server engine.
 func (cf *connFormModal) form() connedit.Form {
 	f := connedit.Form{Name: cf.fields[cfName].Text(), Driver: cf.driver, AIRows: cf.aiRows, Introspect: cf.introspect,
-		Care: config.Care{Label: cf.fields[cfLabel].Text(), Color: cf.color}}
+		Care: config.Care{Label: cf.fields[cfLabel].Text(), Color: cf.color, ReadOnly: cf.readOnly}}
 	if cf.asDSN {
 		f.DSN = cf.fields[cfDSN].Text()
 	} else if cf.dirty() {
@@ -570,6 +573,10 @@ func (cf *connFormModal) draw(m *Model, full Surface) *caret {
 		}
 		return out, lines
 	}
+	check := func(c cfCtl, y int, on bool, text string) {
+		st := pick(cf.focus == c, m.st.sel, onBg(m.st.base, bg))
+		cf.rects[c] = shown(chip(s, cfLabelW, y, pick(on, "[✓] ", "[ ] ")+text, st))
+	}
 	same := func(n string) string { return n }
 	fw := s.W() - cfLabelW - 1 // a text field's width
 
@@ -643,10 +650,10 @@ func (cf *connFormModal) draw(m *Model, full Surface) *caret {
 			s.Put(1, y, "Label", label)
 			field(cfLabel, cfLabelW, y, 14)
 			cf.colorR = cf.drawSwatches(m, s, cfLabelW+16, y, label)
+		case cfReadOnly:
+			check(cfReadOnly, y, cf.readOnly, "Read-only: refuse every write (read_only)")
 		case cfAIRows:
-			box := pick(cf.aiRows, "[✓]", "[ ]")
-			st := pick(cf.focus == cfAIRows, m.st.sel, onBg(m.st.base, bg))
-			cf.rects[cfAIRows] = shown(chip(s, cfLabelW, y, box+" Let the assistant see result rows (ai_rows)", st))
+			check(cfAIRows, y, cf.aiRows, "Let the assistant see result rows (ai_rows)")
 		}
 		y++
 	}
@@ -797,6 +804,10 @@ func (cf *connFormModal) key(m *Model, k tea.KeyPressMsg) (tea.Cmd, bool) {
 			i := slices.Index(cfColors, cf.color)
 			cf.color = cfColors[(i+pick(s == "left", len(cfColors)-1, 1))%len(cfColors)]
 		}
+	case cfReadOnly:
+		if s == "space" {
+			cf.readOnly = !cf.readOnly
+		}
 	case cfAIRows:
 		if s == "space" {
 			cf.aiRows = !cf.aiRows
@@ -868,6 +879,8 @@ func (cf *connFormModal) click(m *Model, x, y, clicks int, shift bool) (tea.Cmd,
 			return cf.save(m)
 		case cfCancel:
 			return nil, true
+		case cfReadOnly:
+			cf.focus, cf.readOnly = cfReadOnly, !cf.readOnly
 		case cfAIRows:
 			cf.focus, cf.aiRows = cfAIRows, !cf.aiRows
 		default:

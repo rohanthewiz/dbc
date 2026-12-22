@@ -1539,6 +1539,24 @@ func TestRefreshedWhat(t *testing.T) {
 	}
 }
 
+// A statement dbc refused on a read-only connection was never sent: the run
+// says why, and neither relists nor recounts, nor marks the session.
+func TestReadOnlyRunRelistsNothing(t *testing.T) {
+	w := newTestWorkspace(t)
+	countsOn(t, w)
+	for i := range w.cfg.Connections {
+		w.cfg.Connections[i].ReadOnly = true // once open: a demo could not be seeded so
+	}
+	ev := run(t, w, "CREATE TABLE never_made (id INTEGER)")
+	var ro *db.ReadOnlyError
+	if !errors.As(ev.Err, &ro) || ev.Relist != nil || ev.Counts != nil || ev.Wrote {
+		t.Errorf("a refused CREATE: %+v", ev)
+	}
+	if ev = run(t, w, "SELECT 1"); ev.Err != nil {
+		t.Errorf("a read after it: %v", ev.Err)
+	}
+}
+
 // A run whose statements change the catalog relists the sidebar: the table
 // it created is listed once its Relist lands, through a re-read that is a
 // Refresh in all but its words — same session, Changed false, the status

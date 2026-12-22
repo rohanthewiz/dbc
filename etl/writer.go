@@ -98,6 +98,9 @@ type loader interface {
 // NewWriter opens the load's transaction on c, runs opt.Setup and the
 // optional truncate, and is then ready for rows in the order of cols.
 func NewWriter(ctx context.Context, c Conn, table string, cols []string, opt WriteOptions) (*Writer, error) {
+	if err := c.Writable(); err != nil {
+		return nil, err
+	}
 	if len(cols) == 0 {
 		return nil, serr.New("etl: a Writer needs at least one column", "table", table)
 	}
@@ -164,6 +167,9 @@ func EmptySameDatabase(ctx context.Context, c Conn, table string, opt WriteOptio
 }
 
 func emptyLoad(ctx context.Context, c Conn, table string, opt WriteOptions) (bool, error) {
+	if err := c.Writable(); err != nil {
+		return false, err
+	}
 	// the probe runs on the pool, outside the transaction: a failed
 	// statement in a Postgres transaction would abort it
 	if _, err := c.DB.ExecContext(ctx, "SELECT 1 FROM "+c.Engine.QuoteTable(table)+" WHERE 1 = 0"); err != nil {

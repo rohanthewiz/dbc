@@ -303,3 +303,27 @@ func TestCareRidesTheForm(t *testing.T) {
 		t.Error("a 17-letter label was taken")
 	}
 }
+
+// read_only is the part of the form's care that is how the pool connects:
+// a change to it reconnects, so one in use refuses it.
+func TestReadOnlyReconnects(t *testing.T) {
+	e, dir := newEditor(t)
+	if _, err := e.Add(Form{Name: "a", Driver: "sqlite", DSN: filepath.Join(dir, "a.db")}); err != nil {
+		t.Fatal(err)
+	}
+	ro := Form{Name: "a", Driver: "sqlite", Care: config.Care{ReadOnly: true}}
+	busy := errors.New("in use")
+	if _, err := e.Edit("a", ro, func(string) error { return busy }); !errors.Is(err, busy) {
+		t.Fatalf("read_only changed under a run: %v", err)
+	}
+	if e.Cfg.CareFor("a").ReadOnly {
+		t.Fatal("the refused edit took")
+	}
+	res, err := e.Edit("a", ro, func(string) error { return nil })
+	if err != nil || !res.Reconnects {
+		t.Fatalf("%+v, %v; want a reconnect", res, err)
+	}
+	if sc, ok, err := e.Saved.Get("a"); err != nil || !ok || !sc.ReadOnly || !e.Cfg.CareFor("a").ReadOnly {
+		t.Errorf("saved %+v (%v, %v)", sc.Care, ok, err)
+	}
+}

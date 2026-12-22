@@ -21,7 +21,7 @@ import (
 // A connection's TLS settings (config.TLSOpts: tls, tls_ca, tls_cert,
 // tls_key) become each driver's own, here, as its pool is opened:
 //
-//	openPool(drv, dsn, opts, database)
+//	openPool(drv, dsn, cc)
 //	  │
 //	  ├─ pgx    ─► pgTLSDSN: the settings become the DSN's sslmode,
 //	  │            sslrootcert, sslcert and sslkey, replacing any it had;
@@ -64,7 +64,10 @@ func tlsOpen(drv, dsn string, t config.TLSOpts) (string, driver.Connector, error
 		return out, nil, err
 	case "mysql":
 		c, err := mysqlConnector(dsn, t, "")
-		return dsn, c, err
+		if err != nil {
+			return "", nil, err // not c, a nil pointer that is a non-nil Connector
+		}
+		return dsn, c, nil
 	}
 	return "", nil, serr.New("tls settings are for postgres and mysql — this driver opens a local file, with no connection to encrypt",
 		"driver", drv)
@@ -164,7 +167,7 @@ func pgClientCert(pcfg *pgx.ConnConfig, t config.TLSOpts) error {
 // mysqlConnector parses a MySQL DSN and opens its connector per
 // mysqlConfig: with the TLS config t asks for, and on database when that is
 // set.
-func mysqlConnector(dsn string, t config.TLSOpts, database string) (driver.Connector, error) {
+func mysqlConnector(dsn string, t config.TLSOpts, database string) (*mysqlKillConnector, error) {
 	mc, err := mysqlConfig(dsn, t, database)
 	if err != nil {
 		return nil, err

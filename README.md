@@ -167,10 +167,50 @@ color  = "red"               # red | yellow | green | teal | blue | purple
 The colour is on the connection's row, on its tabs, on its name (the header
 in `dbc web`, the status bar in the TUI) and on a line over the editor while
 the tab is on it. The label is written out beside it, so nothing rests on
-colour alone; `dbc conns` lists it as well. A connection's
+colour alone; `dbc conns` lists it as well, and says which are read-only. A connection's
 [tab group](#tab-groups) takes its colour, and no other group is drawn in a
 colour a connection uses. The server's other databases (`ProdDr/analytics`)
 are marked as it is.
+
+### Read-only connections
+
+`read_only = true` on a connection (the **Read-only** box in the connection
+forms) refuses every write on it, in the editor, headless, in scripts,
+pipelines and jobs, in a `dbc copy` into it and in `dbc migrate up` and
+`down`. `migrate status`, `version` and `pending` still work.
+
+```toml
+[[connection]]
+name      = "ProdDr"
+driver    = "postgres"
+dsn       = "postgres://app:${PGPASS}@proddr.example.com/app"
+read_only = true
+```
+
+Two checks stand behind it:
+
+- **The engine.** On Postgres, MySQL and SQLite dbc opens every session
+  read-only (`default_transaction_read_only`, `SET SESSION TRANSACTION READ
+  ONLY`, `query_only`), so a write hidden in a function or a procedure is
+  refused too. bytdb has no such setting, so dbc checks each statement
+  itself, and refuses the ones it cannot read, such as `EXECUTE`.
+- **dbc.** It looks at the statement before sending it, so the message is
+  plain (*ProdDr is read-only (read_only = true), so dbc did not run
+  DELETE*), and it refuses statements that would switch the engine's setting
+  off. A refusal leaves an open transaction as it was.
+
+It guards against accidents. It is not a permission: a Go script that takes
+the raw handle (`s.DB`) can still switch the engine's setting off, and a
+function that acts outside the tables (`pg_terminate_backend`, say) still
+runs. For a hard limit, connect as a user with no right to write.
+
+The connection's row says `ro`, and the header or the status bar says
+**read-only**. A read-only SQLite or bytdb file must exist: dbc does not
+create one. Behind a PgBouncer that drops
+`default_transaction_read_only`, the connection fails to open rather than
+being read-only in name alone. Changing the setting reconnects, so switch
+the connection's tabs away first. The server's other databases
+(`ProdDr/analytics`) are read-only as it is.
 
 ### Levels of introspection
 
@@ -1926,7 +1966,8 @@ them.
 **Adding connections.** The **+** beside *Connections* opens a menu:
 **Add a connection…** and **Postgres in Docker…**. The first opens a form: name,
 driver, the connection itself, [TLS](#tls), a **Label** and a **Color**
-(see [Marking a connection](#marking-a-connection)), **Introspect** (how much of the
+(see [Marking a connection](#marking-a-connection)), **Read-only**
+(see [Read-only connections](#read-only-connections)), **Introspect** (how much of the
 database dbc reads unasked: see
 [Levels of introspection](#levels-of-introspection)), and whether the
 assistant may see result rows (`ai_rows`). *Enter as* switches between **Fields** (host, port,

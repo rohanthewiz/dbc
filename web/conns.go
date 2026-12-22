@@ -144,7 +144,7 @@ type connForm struct {
 	// Introspect is the connection's level of introspection, "" for the
 	// global default (connedit.Form.Introspect).
 	Introspect string `json:"introspect"`
-	// Care is the connection's label and color, as typed.
+	// Care is the connection's label, color and read_only, as typed.
 	config.Care
 	// TLS as typed: ${VAR}s unexpanded and a relative path relative, as the
 	// saved file keeps them (config.SavedConn); connedit resolves them.

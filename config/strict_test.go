@@ -112,7 +112,7 @@ func TestNearKey(t *testing.T) {
 	for key, want := range map[string]string{
 		"ssl": "tls", "SSLMode": "tls", "tls_mode": "tls", "sslrootcert": "tls_ca", "sslkey": "tls_key",
 		"dns": "dsn", "drvier": "driver", "nme": "name", "ai_row": "ai_rows",
-		"colour": "color", "shade": "", "x": "", "migrate": "",
+		"colour": "color", "readonly": "read_only", "shade": "", "x": "", "migrate": "",
 	} {
 		if got := nearKey(key, connectionKeys); got != want {
 			t.Errorf("nearKey(%q) = %q, want %q", key, got, want)
@@ -239,7 +239,7 @@ tls_mod = "verify-full"
 // message the day it is added, and nothing internal is.
 func TestTomlKeys(t *testing.T) {
 	if got := strings.Join(connectionKeys, ","); got !=
-		"name,driver,dsn,tls,tls_ca,tls_cert,tls_key,tls_key_password,migrations,ai_rows,introspect,label,color" {
+		"name,driver,dsn,tls,tls_ca,tls_cert,tls_key,tls_key_password,migrations,ai_rows,introspect,label,color,read_only" {
 		t.Errorf("connection keys = %s", got)
 	}
 	for _, internal := range []string{"Path", "path", "Demo", "demo", "Warnings", "connMu"} {

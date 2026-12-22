@@ -424,6 +424,51 @@ func TestCreate(t *testing.T) {
 	}
 }
 
+// On a read-only database status and version look without making the
+// version table, on every engine here, and a failure that is not "no such
+// table" is an error, not "nothing applied".
+func TestReadOnlyLooks(t *testing.T) {
+	ctx := context.Background()
+	dir := writeMigrations(t, map[string]string{"10_a.sql": migA})
+	for name, dbh := range engines(t) {
+		t.Run(name, func(t *testing.T) {
+			d, err := DialectFor(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			m, err := New(dbh, d, dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			m.ReadOnly = true
+			if sts, err := m.Statuses(ctx); err != nil || len(sts) != 1 || sts[0].Applied {
+				t.Fatalf("status with no version table: %+v, %v", sts, err)
+			}
+			if v, err := m.Version(ctx); err != nil || v != 0 {
+				t.Fatalf("version with no version table: %d, %v", v, err)
+			}
+			if m.hasTable(ctx, dbh) {
+				t.Error("looking made the version table")
+			}
+			m.ReadOnly = false
+			if _, err = m.Up(ctx); err != nil {
+				t.Fatal(err)
+			}
+			m.ReadOnly = true
+			if v, err := m.Version(ctx); err != nil || v != 10 {
+				t.Errorf("version after up: %d, %v", v, err)
+			}
+			_ = dbh.Close()
+			if _, err = m.Statuses(ctx); err == nil {
+				t.Error("status on a closed database reported something")
+			}
+			if _, err = m.Pending(ctx); err == nil {
+				t.Error("pending on a closed database reported something")
+			}
+		})
+	}
+}
+
 // Pending is up's dry run (N-297): what up would apply, the same refusal
 // up would give, and nothing written — not even the version table.
 func TestPending(t *testing.T) {

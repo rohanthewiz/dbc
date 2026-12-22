@@ -68,6 +68,49 @@ func TestCareIsDrawn(t *testing.T) {
 	check("two tabs")
 }
 
+// A read-only connection says so in words on its row and in the status bar,
+// and its form has the box, which Space ticks.
+func TestReadOnlyIsDrawn(t *testing.T) {
+	m := newTestModelCfg(t, markDemo)
+	// marked once it is open: no file can mark a demo read-only, and one
+	// opened so could not be seeded
+	for i := range m.cfg.Connections {
+		if cn := &m.cfg.Connections[i]; cn.Name == m.ws.Active() {
+			cn.ReadOnly = true
+		}
+	}
+	// beside a label the row has room for "ro" alone; without one, for all
+	for label, want := range map[string]string{"prod": " prod  ro ", "": " sqlite · ro "} {
+		for i := range m.cfg.Connections {
+			if m.cfg.Connections[i].Name == m.ws.Active() {
+				m.cfg.Connections[i].Label = label
+			}
+		}
+		m.refreshConns()
+		c := frame(m)
+		_, y := connRowAt(t, m, m.ws.Active())
+		if row := c.Line(y); !strings.Contains(row, want) {
+			t.Errorf("labelled %q, the row reads %q, want %q in it", label, row, want)
+		}
+		if bar := c.Line(m.h - 1); !strings.Contains(bar, " read-only ") {
+			t.Errorf("labelled %q, the status bar reads %q", label, bar)
+		}
+	}
+	key(t, m, "ctrl+l")
+	key(t, m, "a")
+	cf := connFormOf(t, m)
+	for i := 0; cf.focus != cfReadOnly; i++ {
+		if i > 30 {
+			t.Fatal("Tab never reaches the read-only box")
+		}
+		key(t, m, "tab")
+	}
+	key(t, m, "space")
+	if !cf.form().ReadOnly || !strings.Contains(frame(m).Text(), "[✓] Read-only: refuse every write") {
+		t.Errorf("the box is not ticked:\n%s", frame(m).Text())
+	}
+}
+
 // Tabs say which connection they are on. In a connection's group the chip
 // has the label for all of them; elsewhere each tab has its own. Tabs on
 // an unmarked connection stay plain.

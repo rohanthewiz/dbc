@@ -74,7 +74,7 @@ func (s *S) ETLConn(name string) (etl.Conn, error) {
 		return etl.Conn{}, err
 	}
 	trace := func(stmt string) { s.logDDL(name, stmt) }
-	return etl.Conn{Name: name, DB: dbh, Engine: e, Trace: trace}, nil
+	return etl.Conn{Name: name, DB: dbh, Engine: e, Trace: trace, ReadOnly: s.mgr.ReadOnly(name)}, nil
 }
 
 // Copy copies table from connection src into connection dst:

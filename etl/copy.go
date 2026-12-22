@@ -144,6 +144,9 @@ const defaultProgressEvery = 100_000
 // does, on both paths, so a Query that writes (DELETE … RETURNING) loses
 // its change when the load fails rather than losing the rows.
 func Copy(ctx context.Context, src Conn, table string, dst Conn, opt CopyOptions) (CopyStats, error) {
+	if err := dst.Writable(); err != nil {
+		return CopyStats{}, err
+	}
 	start := time.Now()
 	query, dest, err := copySource(src.Engine, table, opt)
 	if err != nil {

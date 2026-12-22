@@ -34,8 +34,11 @@ type listItem struct {
 	labelSt *Style
 	tag     string
 	tagSt   Style
-	desc    string // muted text after the label (at list.descCol), cut before sub
-	muted   bool   // drawn dim — e.g. a view among tables
+	// subMin is what of sub must not be lost: drawn in its place where a
+	// tag leaves too little room for the whole of it.
+	subMin string
+	desc   string // muted text after the label (at list.descCol), cut before sub
+	muted  bool   // drawn dim — e.g. a view among tables
 	// head is a row that cannot be picked: a section heading or a note
 	// between the rows (the scripts browser's "Examples", "Trash (2) ▸").
 	// The cursor steps over it, and it never lights up under the mouse.
@@ -215,9 +218,13 @@ func (l *list) draw(s Surface, st styles, bg Style, focused bool, empty string) 
 			tagW = width(it.tag) + 1
 		}
 		subW := 0
-		if it.sub != "" && (tagW == 0 || x+width(it.label)+tagW+width(it.sub)+2 <= row.W()) {
-			subW = width(it.sub) + 1
-			row.PutRight(row.W()-1, 0, it.sub, rs.WithFg(st.muted.Fg))
+		sub := it.sub
+		if tagW > 0 && x+width(it.label)+tagW+width(sub)+2 > row.W() {
+			sub = it.subMin // the label gives way to it, as it does to the tag
+		}
+		if sub != "" {
+			subW = width(sub) + 1
+			row.PutRight(row.W()-1, 0, sub, rs.WithFg(st.muted.Fg))
 		}
 		end := row.Put(x, 0, truncate(it.label, row.W()-x-subW-tagW-1), ls)
 		if tagW > 0 {

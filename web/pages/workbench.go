@@ -230,6 +230,8 @@ func (p Workbench) topbar(b *element.Builder) any {
 		b.SpanClass("active-conn", "id", "active-conn").T(p.Active),
 		// its label, in its colour (app.js drawCare)
 		b.SpanClass("clabel", "id", "conn-label", "hidden", "hidden").R(),
+		b.SpanClass("clabel", "id", "conn-ro", "hidden", "hidden",
+			"title", "read_only = true: every write on this connection is refused").T("read-only"),
 		b.SpanClass("badge", "id", "stateful", "hidden", "hidden",
 			"title", "This tab's session may hold a transaction, SET values or temp tables. "+
 				"Switching connections closes it, rolling back whatever is open.").
@@ -415,6 +417,9 @@ func (p Workbench) connsList(b *element.Builder) any {
 				}
 				if c.Color != "" {
 					attrs = append(attrs, "data-color", c.Color)
+				}
+				if c.ReadOnly {
+					attrs = append(attrs, "data-readonly", "1")
 				}
 				// the edit form's TLS fields start from these, and data-tls
 				// marks the entry in the list (css: .conn-item[data-tls])

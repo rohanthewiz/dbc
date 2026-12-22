@@ -34,18 +34,9 @@ ten session docs in `ai_docs/claude_sessions/`
   reason). Moving among Open, Validate and Roadmap is fine.
 - Open, Validate and Roadmap stay in ID order. Never renumber, never delete.
 
-**Next ID:** N-378
+**Next ID:** N-379
 
 ## Open
-
-- **N-355** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
-  Read-only connections: `read_only = true`. Where the engine can enforce
-  it, it does (Postgres `default_transaction_read_only`, SQLite
-  `query_only`, MySQL `SET SESSION TRANSACTION READ ONLY`). dbc also refuses
-  writes by its own classifier (`db/effect.go`), so the message is clear. It
-  covers scripts, pipelines and `dbc copy` too, or it isn't a promise. Needs
-  the live Postgres and MySQL suites. After N-354. (UI/UX plan U-11, phase
-  2)
 
 - **N-356** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   Ask before the statement you'd regret. Today a `DELETE` with no `WHERE`
@@ -202,6 +193,15 @@ ten session docs in `ai_docs/claude_sessions/`
   and the log's buttons 16 px tall. Make them at least 24×24. Offer
   "comfortable" and "compact" rows in the grid. Seen. (UI/UX plan U-32,
   phase 6)
+
+- **N-378** · raised `SESSION` · value low
+  The web e2e step "go to and rename an alias and a column" failed once in
+  some twenty runs, on Monaco's own unhandled `Canceled` rejection: an
+  editor or its rename box was disposed with a request still out, and the
+  harness counts every unhandled rejection as an error. `editor.js` already
+  catches one such promise. Find which dispose it is, and either wait for
+  the request in the step or catch it there; do not have the harness ignore
+  every `Canceled`.
 
 ## Validate
 
@@ -908,6 +908,16 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-355** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  Read-only connections: `read_only = true`. Where the engine can enforce
+  it, it does (Postgres `default_transaction_read_only`, SQLite
+  `query_only`, MySQL `SET SESSION TRANSACTION READ ONLY`). dbc also refuses
+  writes by its own classifier (`db/effect.go`), so the message is clear. It
+  covers scripts, pipelines and `dbc copy` too, or it isn't a promise. Needs
+  the live Postgres and MySQL suites. After N-354. (UI/UX plan U-11, phase
+  2)
+  closed 2026-12-22, `SESSION`: `read_only = true` on a connection, in the config file, the saved file and both forms (`config.Care`). The engine enforces it where it can: Postgres by a startup parameter, checked on each new session so a pooler that drops it fails the open; MySQL and SQLite on each new connection. bytdb has no such setting, so its driver connection is wrapped and every statement checked. dbc's own look at the statement (`db/readonly.go`) comes first, for the message, and refuses what would switch the engine's setting off; what the text does not say (CALL, DO, EXECUTE) is the engine's to decide, and refused on bytdb. A refusal leaves an open transaction alone, does not mark the session, and does not relist. `etl.Conn.ReadOnly` refuses copies, writers and pipeline sinks before the source is read; `migrate up`/`down`/`redo` are refused, and `status`/`version` look without making the version table. `pending` and those two now report a failure to read that table instead of calling everything pending. A change of the setting reconnects, so it is refused while a tab is on the connection. Marked `ro` on the row and `read-only` in the header and the status bar, and listed by `dbc conns`. Not covered, and said in the README: a script that takes `s.DB` and switches the engine's setting off itself. Tests: `db/readonly_test.go` (a table of statements, SQLite and bytdb end to end, live Postgres and MySQL), `TestReadOnlyDestination`, `TestReadOnlyLooks`, `TestReadOnlyReconnects`, `TestReadOnlyRunRelistsNothing`, `TestReadOnlyIsDrawn`, the web e2e step "a connection's label and colour", and the built binary by hand on all four engines.
 
 - **N-354** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   A connection has a colour and a role. Nothing marks which connection is

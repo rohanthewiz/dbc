@@ -15,6 +15,7 @@ import (
 //	name  = "ProdDr"
 //	label = "prod"     # a word written beside the name wherever it shows
 //	color = "red"      # what marks its row, its tabs and a line over the editor
+//	read_only = true   # nothing is written through it (db/readonly.go)
 //
 // It is one struct, embedded untagged as TLSOpts is, because the same keys
 // travel through five types — the config file's Connection, the saved
@@ -30,6 +31,11 @@ import (
 type Care struct {
 	Label string `toml:"label,omitempty" json:"label,omitempty"`
 	Color string `toml:"color,omitempty" json:"color,omitempty"`
+	// ReadOnly opens every session of the connection read-only, where the
+	// engine can, and has dbc refuse writes on it (db/readonly.go). Unlike
+	// the two above it is part of how the pool connects: a change to it
+	// reconnects.
+	ReadOnly bool `toml:"read_only,omitempty" json:"read_only,omitempty"`
 }
 
 // ConnColors are the colours a connection can take, in the order the forms

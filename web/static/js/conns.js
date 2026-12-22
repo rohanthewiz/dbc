@@ -93,7 +93,7 @@
         "data-conn": c.name, "data-driver": c.driver,
         "data-saved": c.saved ? "1" : null, "data-airows": c.ai_rows ? "1" : null,
         "data-introspect": c.introspect || null,
-        "data-label": c.label || null, "data-color": c.color || null,
+        "data-label": c.label || null, "data-color": c.color || null, "data-readonly": c.read_only ? "1" : null,
         "data-tls": c.tls || null, "data-tls-ca": c.tls_ca || null,
         "data-tls-cert": c.tls_cert || null, "data-tls-key": c.tls_key || null,
         "data-tls-key-password": c.tls_key_password || null,
@@ -105,7 +105,7 @@
 
   // ── adding and editing ─────────────────────────────────────────────────
   // openForm shows the form: empty to add a connection, or filled from cur
-  // ({name, driver, aiRows, introspect, label, color} — what the sidebar knows) to edit one added
+  // ({name, driver, aiRows, introspect, label, color, readOnly} — what the sidebar knows) to edit one added
   // here. Test runs the DSN through POST /conns/test and says what happened
   // in the result box; Save adds it (whether or not it was tested — a
   // database that is down right now may still be worth adding) and switches
@@ -187,6 +187,7 @@
       colorName.textContent = r.value || "none";
     };
     setColor("");
+    const readOnly = el("input", { type: "checkbox", id: "cf-readonly" });
     const result = el("div", { class: "connresult", "aria-live": "polite", hidden: "hidden" });
 
     // Each row is its label and its control, kept together so a group can
@@ -225,6 +226,7 @@
       introspect.value = cur.introspect || "";
       mark.value = cur.label || "";
       setColor(cur.color || "");
+      readOnly.checked = !!cur.readOnly;
       tls.value = cur.tls || "";
       tlsCA.value = cur.tlsCA || "";
       tlsCert.value = cur.tlsCert || "";
@@ -301,6 +303,9 @@
       el("label", { for: "cf-label", title: "Marks the connection's row, its tabs, its name in the header and a line " +
         "over the editor, so production does not look like scratch. The label is written out beside the colour." }, "Label"),
       el("span", "carerow", mark, el("span", "clab", "Color"), swatches, colorName),
+      el("span"), el("label", { class: "check full", title: "Every session is opened read-only where the engine can (Postgres, MySQL, " +
+        "SQLite), and dbc refuses writes on it: in the editor, in scripts and pipelines, and in a copy into it." },
+      readOnly, "Read-only: refuse every write"),
       el("label", { for: "cf-introspect", title: "How much of the database dbc reads without being asked: " +
         "on a connect, a refresh, and for completion. Row counts and routines are their own switches." }, "Introspect"),
       introspect,
@@ -320,7 +325,7 @@
     function body() {
       const b = { name: name.value, driver: driver.value, dsn: dsn.value, ai_rows: aiRows.checked,
         introspect: introspect.value,
-        label: mark.value, color: (swatches.querySelector(":checked") || {}).value || "",
+        read_only: readOnly.checked, label: mark.value, color: (swatches.querySelector(":checked") || {}).value || "",
         from: cur ? cur.name : undefined };
       if (fieldMode()) {
         b.dsn = "";
@@ -422,7 +427,7 @@
 
   // openEdit edits the sidebar entry b — a connection added here.
   const openEdit = (b) => openForm({ name: b.dataset.conn, driver: b.dataset.driver, aiRows: !!b.dataset.airows,
-    introspect: b.dataset.introspect, label: b.dataset.label, color: b.dataset.color,
+    introspect: b.dataset.introspect, label: b.dataset.label, color: b.dataset.color, readOnly: !!b.dataset.readonly,
     tls: b.dataset.tls, tlsCA: b.dataset.tlsCa, tlsCert: b.dataset.tlsCert, tlsKey: b.dataset.tlsKey,
     tlsKeyPassword: b.dataset.tlsKeyPassword });
 

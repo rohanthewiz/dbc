@@ -637,6 +637,9 @@ func (m *Model) drawStatus(s Surface) {
 		if label, st := m.careChip(care); label != "" {
 			x = s.Put(x+1, 0, label, st)
 		}
+		if care.ReadOnly {
+			x = s.Put(x+1, 0, " read-only ", m.st.button)
+		}
 	} else {
 		x = s.Put(0, 0, " ○ not connected", bar)
 	}

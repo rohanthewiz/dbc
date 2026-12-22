@@ -236,8 +236,11 @@ func (w *Workspace) runLocked(stmts []string, tag string, again *resultTab) (Sta
 			// A failed statement may still have written (a stop
 			// mid-INSERT on a driver without transactional DDL, a
 			// multi-row write cut short), so it counts as well as
-			// the ones that succeeded.
-			eff.see(stmt)
+			// the ones that succeeded. One dbc refused on a read-only
+			// connection was never sent, and changed nothing.
+			if refused := (*db.ReadOnlyError)(nil); !errors.As(err, &refused) {
+				eff.see(stmt)
+			}
 			if err != nil {
 				if len(stmts) > 1 {
 					err = serr.Wrap(err, "statement", fmt.Sprintf("%d/%d", i+1, len(stmts)))

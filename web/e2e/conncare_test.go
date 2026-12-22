@@ -30,6 +30,7 @@ func connCare(t *testing.T, e *env, p *rod.Page) {
 	p.MustElement("#cf-file").MustInput(filepath.Join(e.home, "lite2.db"))
 	p.MustElement("#cf-label").MustInput("prod")
 	p.MustElement(`.swatch[value="red"]`).MustClick()
+	p.MustElement("#cf-readonly").MustClick()
 	if got := evalStr(t, p, `() => document.querySelector(".carerow .hint").textContent`); got != "red" {
 		t.Errorf("the picked colour is named %q", got)
 	}
@@ -58,10 +59,11 @@ func connCare(t *testing.T, e *env, p *rod.Page) {
 	  if (getComputedStyle(tab).boxShadow.includes(red)) out.push("tab");
 	  const chip = document.querySelector("#qtabs .qchip"); // its connection's group says it for the tabs in it
 	  if (tab.querySelector(".clabel") || (chip && chip.textContent.includes("(prod)"))) out.push("tab-label");
-	  if (tab.title.includes("on liteprod (prod)")) out.push("tab-title");
+	  if (tab.title.includes("on liteprod (prod) — read-only")) out.push("tab-title");
+	  if (document.getElementById("conn-ro").getClientRects().length) out.push("ro");
 	  return out.join(" ");
 	}`
-	const all = "row row-label header header-label line tab tab-label tab-title"
+	const all = "row row-label header header-label line tab tab-label tab-title ro"
 	for _, w := range []int{1400, 420} {
 		p.MustSetViewport(w, 900, 1, false)
 		if got := evalStr(t, p, marks); got != all {
@@ -71,9 +73,20 @@ func connCare(t *testing.T, e *env, p *rod.Page) {
 	}
 	p.MustSetViewport(1400, 900, 1, false)
 	if b, err := os.ReadFile(filepath.Join(e.home, ".config", "dbc", "connections.toml")); err != nil ||
-		!strings.Contains(string(b), `label = "prod"`) || !strings.Contains(string(b), `color = "red"`) {
+		!strings.Contains(string(b), `label = "prod"`) || !strings.Contains(string(b), `color = "red"`) ||
+		!strings.Contains(string(b), "read_only = true") {
 		t.Errorf("connections.toml (%v):\n%s", err, b)
 	}
+
+	// read-only (N-355): a write is refused in dbc's words, a read runs
+	eval(t, p, `() => dbc.editor.setText("CREATE TABLE no_ro (a int)")`)
+	p.MustElement("#run").MustClick()
+	waitFor(t, p, "the refusal", `() => document.body.innerText.includes("liteprod is read-only (read_only = true), so dbc did not run CREATE")`)
+	shot(t, p, "readonly-refused")
+	before := gridSeq(t, p)
+	eval(t, p, `() => dbc.editor.setText("SELECT 1 AS still_reads")`)
+	p.MustElement("#run").MustClick()
+	waitResult(t, p, before, "still_reads")
 
 	// on another connection the page is plain, but for the row
 	clickAt(t, p, `#conns .conn-item[data-conn="lite"]`, proto.InputMouseButtonLeft)
@@ -89,11 +102,16 @@ func connCare(t *testing.T, e *env, p *rod.Page) {
 	menuPick(t, p, "Edit…")
 	waitFor(t, p, "the edit form, filled", `() => !!document.getElementById("cf-label") &&
 	  document.getElementById("cf-label").value === "prod" && document.querySelector('.swatch[value="red"]').checked &&
-	  document.getElementById("cf-mode-f").checked`)
+	  document.getElementById("cf-mode-f").checked && document.getElementById("cf-readonly").checked`)
 	eval(t, p, `() => { document.getElementById("cf-label").value = ""; }`)
 	p.MustElement(`.swatch[value=""]`).MustClick()
+	// read-only is how its session was opened: not while a tab is on it
+	p.MustElement("#cf-readonly").MustClick()
 	p.MustElementR(".modal button", "^Save$").MustClick()
-	waitFor(t, p, "the marks gone", `() => (`+marks+`)() === ""`)
+	waitFor(t, p, "the edit refused", `() => document.querySelector(".modal").innerText.includes("switch it to another connection first")`)
+	p.MustElement("#cf-readonly").MustClick()
+	p.MustElementR(".modal button", "^Save$").MustClick()
+	waitFor(t, p, "the marks gone, but for read-only", `() => (`+marks+`)() === "ro"`)
 
 	clickAt(t, p, `#conns .conn-item[data-conn="lite"]`, proto.InputMouseButtonLeft)
 	waitConnected(t, p, "lite")

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-sql-driver/mysql"
 	"github.com/rohanthewiz/serr"
 
 	"github.com/rohanthewiz/dbc/sqlsplit"
@@ -124,6 +125,11 @@ type Migrator struct {
 	// not tested on top of the higher one, and so do we.
 	AllowMissing bool
 
+	// ReadOnly is a database nothing may be written to: Statuses and
+	// Version then read the version table if there is one, instead of
+	// making it (look). The writing commands are the caller's to refuse.
+	ReadOnly bool
+
 	// Log receives a line per migration applied or rolled back. Nil is silent.
 	Log func(string)
 }
@@ -191,8 +197,49 @@ func (m *Migrator) ensureTable(ctx context.Context, q querier) error {
 }
 
 func (m *Migrator) hasTable(ctx context.Context, q querier) bool {
+	return m.probeTable(ctx, q) == nil
+}
+
+func (m *Migrator) probeTable(ctx context.Context, q querier) error {
 	var n int
-	return q.QueryRowContext(ctx, "SELECT count(*) FROM "+VersionTable).Scan(&n) == nil
+	return q.QueryRowContext(ctx, "SELECT count(*) FROM "+VersionTable).Scan(&n)
+}
+
+// look is applied without the CREATE: a database with no version table has
+// nothing applied. Only that failure means it. Any other (no right to read
+// the table, a lost connection) is returned, or every migration would be
+// reported as pending on a database that has them all.
+func (m *Migrator) look(ctx context.Context) (map[int64]Status, error) {
+	if err := m.probeTable(ctx, m.db); err != nil {
+		if missingTable(err) {
+			return map[int64]Status{}, nil
+		}
+		return nil, serr.Wrap(err, "op", "read versions")
+	}
+	return m.readVersions(ctx, m.db)
+}
+
+// seen is what Statuses and Version report from.
+func (m *Migrator) seen(ctx context.Context) (map[int64]Status, error) {
+	if m.ReadOnly {
+		return m.look(ctx)
+	}
+	return m.applied(ctx, m.db)
+}
+
+// missingTable reports whether err is an engine saying a table is not
+// there: Postgres's SQLSTATE 42P01, MySQL's error 1146, and the words
+// SQLite and bytdb use.
+func missingTable(err error) bool {
+	var pg interface{ SQLState() string }
+	if errors.As(err, &pg) {
+		return pg.SQLState() == "42P01"
+	}
+	var my *mysql.MySQLError
+	if errors.As(err, &my) {
+		return my.Number == 1146
+	}
+	return strings.Contains(err.Error(), "no such table")
 }
 
 func (m *Migrator) record(ctx context.Context, ex execer, version int64) error {
@@ -220,6 +267,11 @@ func (m *Migrator) applied(ctx context.Context, q querier) (map[int64]Status, er
 	if err := m.ensureTable(ctx, q); err != nil {
 		return nil, err
 	}
+	return m.readVersions(ctx, q)
+}
+
+// readVersions is applied on a version table that is there.
+func (m *Migrator) readVersions(ctx context.Context, q querier) (map[int64]Status, error) {
 	rows, err := q.QueryContext(ctx,
 		"SELECT version_id, is_applied, tstamp FROM "+VersionTable+" ORDER BY id DESC")
 	if err != nil {
@@ -299,7 +351,7 @@ func renderTime(v any) string {
 // order — the `status` command. It takes no lock: a status during a run
 // shows what the run has committed so far, which is what one asks it for.
 func (m *Migrator) Statuses(ctx context.Context) ([]Status, error) {
-	app, err := m.applied(ctx, m.db)
+	app, err := m.seen(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -315,7 +367,7 @@ func (m *Migrator) Statuses(ctx context.Context) ([]Status, error) {
 // Version returns the highest applied version, 0 when none is. Like
 // Statuses it takes no lock.
 func (m *Migrator) Version(ctx context.Context) (int64, error) {
-	app, err := m.applied(ctx, m.db)
+	app, err := m.seen(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -408,12 +460,9 @@ func (m *Migrator) toApply(app map[int64]Status, target int64) ([]Migration, err
 // has every migration pending). It refuses as Up would, so a dry run says
 // what the real run will say.
 func (m *Migrator) Pending(ctx context.Context) ([]Migration, error) {
-	if !m.hasTable(ctx, m.db) {
-		// applied would create the version table; a dry run creates
-		// nothing, and with no table every migration is pending
-		return m.toApply(map[int64]Status{}, -1)
-	}
-	app, err := m.applied(ctx, m.db)
+	// applied would create the version table; a dry run creates nothing,
+	// and with no table every migration is pending
+	app, err := m.look(ctx)
 	if err != nil {
 		return nil, err
 	}

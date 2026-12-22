@@ -91,6 +91,19 @@ type Conn struct {
 	// scripts log the DDL among these (sdb.S.LogDDL), which is why the
 	// statements are handed over as written rather than summarized.
 	Trace func(stmt string)
+	// ReadOnly says nothing may be written to this end (dbc's read_only =
+	// true). The engine refuses it too, in most cases; Writable says it
+	// before the source is read, in words that name the connection.
+	ReadOnly bool
+}
+
+// Writable is nil when c may be loaded, else why it may not. Every load
+// asks it before anything else.
+func (c Conn) Writable() error {
+	if c.ReadOnly {
+		return serr.New(c.Name + " is read-only (read_only = true), so nothing can be copied into it")
+	}
+	return nil
 }
 
 // trace hands stmt to c.Trace, when there is one.

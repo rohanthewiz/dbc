@@ -45,6 +45,9 @@ func Probe(ctx context.Context, cc config.Connection, timeout time.Duration) (Pr
 		return ProbeResult{}, err
 	}
 	if path := embeddedPath(drv, cc.DSN); path != "" {
+		if err = checkReadOnlyFile(drv, cc); err != nil {
+			return ProbeResult{}, err // it will not be created: see below
+		}
 		if _, statErr := os.Stat(path); errors.Is(statErr, os.ErrNotExist) {
 			return ProbeResult{OK: true, Note: "the file does not exist yet — it will be created on first connect"}, nil
 		}
@@ -55,7 +58,7 @@ func Probe(ctx context.Context, cc config.Connection, timeout time.Duration) (Pr
 	}
 
 	start := time.Now()
-	dbh, err := openPool(drv, dsn, cc.TLSOpts, cc.Database)
+	dbh, err := openPool(drv, dsn, cc)
 	if err != nil {
 		if errors.Is(err, bytdb.ErrLocked) {
 			return ProbeResult{}, inUse(cc.Name, err)

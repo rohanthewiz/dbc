@@ -78,7 +78,7 @@ type SavedConn struct {
 	// unset, so an entry that never chose a level keeps following the
 	// config file's introspect rather than pinning today's.
 	Introspect string `toml:"introspect,omitempty"`
-	// Care is Connection.Care: label and color, left out when unset.
+	// Care is Connection.Care: label, color and read_only, left out when unset.
 	Care
 	// Added orders the sidebar in dbc web (after the config file's). It is
 	// kept across an edit so an edited entry does not move.

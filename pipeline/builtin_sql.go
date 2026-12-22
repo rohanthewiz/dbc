@@ -277,6 +277,9 @@ func (s *sqlWrite) Open(e *Env, cols []Col) error {
 	if err != nil {
 		return err
 	}
+	if err = c.Writable(); err != nil {
+		return err // before the CREATE TABLE below, which no Writer sees
+	}
 	names := make([]string, len(cols))
 	types := make([]string, len(cols))
 	for i, col := range cols {

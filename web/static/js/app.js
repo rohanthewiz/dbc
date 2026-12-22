@@ -190,10 +190,10 @@
 
   // careOf is the label and colour that mark connection name (config.Care),
   // read from its row, so another database of a server has its server's:
-  // {label, color}, each "" when unset.
+  // {label, color, readOnly}, the first two "" when unset.
   function careOf(name) {
     const b = name ? connItem(name) : null;
-    return { label: (b && b.dataset.label) || "", color: (b && b.dataset.color) || "" };
+    return { label: (b && b.dataset.label) || "", color: (b && b.dataset.color) || "", readOnly: !!(b && b.dataset.readonly) };
   }
 
   // drawCare marks the page for name, the connection the tab on screen is
@@ -212,6 +212,7 @@
     }
     chip.textContent = c.label;
     chip.hidden = !c.label;
+    $("conn-ro").hidden = !c.readOnly;
   }
   // onNoConn: a tab whose code names its own connections, so it is on none
   const onNoConn = (t) => !!(t && (t.script || t.pipeline || t.job));
@@ -4885,6 +4886,7 @@
         title: (t.script ? (scriptKit.isPlugin(t.script) ? "plugin file " : "script ") : t.pipeline ? "pipeline " : t.job ? "job " : t.design ? "query design " : "") + t.title + (i < 9 ? " (Alt+" + (i + 1) + ")" : "") +
           (t.console ? " — console " + t.cdb.label + " · " + t.console : "") + (g ? " — group " + g.name : "") +
           (care.label || care.color ? " — on " + t.conn + (care.label ? " (" + care.label + ")" : "") : "") +
+          (care.readOnly ? " — read-only" : "") +
           (t.script ? " — double-click renames the script" : t.pipeline ? " — double-click renames the pipeline" :
             t.job ? " — double-click renames the job" : " — double-click renames") },
       t.script ? el("span", "qgo", scriptKit.isPlugin(t.script) ? "◈" : "▷") : t.pipeline ? el("span", "qgo", "⛓") : t.job ? el("span", "qgo", "⧉") :

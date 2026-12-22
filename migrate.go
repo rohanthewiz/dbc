@@ -76,6 +76,16 @@ func runMigrate(cfg *config.Config, mgr *db.Manager, args []string, f export.For
 		return
 	}
 
+	// status, version and pending only look; the rest change the schema.
+	// Said before the files are read or the connection opened: the engine
+	// would refuse the first statement, in words that do not name the key
+	switch cmd {
+	case "up", "up-by-one", "up-to", "down", "down-to", "redo":
+		if cfg.CareFor(conn).ReadOnly {
+			fail(&db.ReadOnlyError{Conn: conn, What: "migrate " + cmd}, "migrate "+cmd+" refused")
+		}
+	}
+
 	m := openMigrator(mgr, cfg, conn, dir)
 	ctx, stop := interruptible()
 	defer stop()
@@ -171,6 +181,7 @@ func openMigrator(mgr *db.Manager, cfg *config.Config, conn, dir string) *migrat
 	}
 	m := migrate.NewWith(dbh, d, migs)
 	m.AllowMissing = flagMissing
+	m.ReadOnly = cc.ReadOnly
 	m.Log = func(s string) { fmt.Println(s) }
 	return m
 }

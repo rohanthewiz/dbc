@@ -119,6 +119,9 @@ func PlanCopy(ctx context.Context, src Conn, table string, dst Conn, opt CopyOpt
 			p.Truncate = setup[len(setup)-1]
 		}
 	}
+	if err := dst.Writable(); err != nil {
+		p.Problem = err.Error() // the first reason, whatever else is wrong
+	}
 	return p, nil
 }
 

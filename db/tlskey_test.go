@@ -183,7 +183,7 @@ func TestPgEncryptedKey(t *testing.T) {
 
 	// and through openPool, a bad passphrase fails the open, not the first query
 	t.Setenv("DBC_TEST_TLS_KEY_PASS", "wrong-one")
-	if _, err = openPool("pgx", "host=db.internal", opts, ""); err == nil ||
+	if _, err = openPool("pgx", "host=db.internal", config.Connection{TLSOpts: opts}); err == nil ||
 		!strings.Contains(err.Error(), "wrong tls_key_password") {
 		t.Errorf("openPool with a wrong passphrase: %v", err)
 	}

@@ -49,6 +49,9 @@ import (
 // know their server id and kill their statement when it is canceled.
 type mysqlKillConnector struct {
 	inner driver.Connector
+	// readOnly makes each connection's session read-only as it opens
+	// (readonly.go). One that cannot be made so is not handed out.
+	readOnly bool
 }
 
 // Connect opens a driver connection and learns its id. Failing to learn it
@@ -58,6 +61,12 @@ func (k *mysqlKillConnector) Connect(ctx context.Context) (driver.Conn, error) {
 	c, err := k.inner.Connect(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if k.readOnly {
+		if err = mysqlReadOnly(ctx, c); err != nil {
+			_ = c.Close()
+			return nil, err
+		}
 	}
 	return &mysqlKillConn{inner: c, k: k, id: connectionID(ctx, c)}, nil
 }

@@ -259,7 +259,10 @@ func (m *Manager) open(ctx context.Context, name string) (dbh *sql.DB, anchor *s
 	if drv == "sqlite" {
 		dsn = sqliteDSN(dsn)
 	}
-	dbh, err = openPool(drv, dsn, cc.TLSOpts, cc.Database)
+	if err = checkReadOnlyFile(drv, cc); err != nil {
+		return nil, nil, connectErr{err}
+	}
+	dbh, err = openPool(drv, dsn, cc)
 	if err != nil {
 		if errors.Is(err, bytdb.ErrLocked) {
 			return nil, nil, inUse(name, connectErr{err})
@@ -369,7 +372,12 @@ func IsConnectErr(err error) bool {
 //	pgx    pgx.ParseConfig ─► Config.Database = database
 //	mysql  mysqlConnector  ─► Config.DBName   = database (and the TLS
 //	                          config, when t is set, on the same connector)
-func openPool(drv, dsn string, t config.TLSOpts, database string) (*sql.DB, error) {
+//
+// t, database and whether every session is opened read-only (readonly.go)
+// are cc's; the driver's canonical name and the DSN as the pool wants it
+// (sqliteDSN) are the caller's.
+func openPool(drv, dsn string, cc config.Connection) (*sql.DB, error) {
+	t, database := cc.TLSOpts, cc.Database
 	if drv == "mysql" {
 		// A MySQL pool always goes through a connector of dbc's own, TLS
 		// or not: a derived pool's database can be changed only on a
@@ -381,6 +389,7 @@ func openPool(drv, dsn string, t config.TLSOpts, database string) (*sql.DB, erro
 		if err != nil {
 			return nil, err
 		}
+		c.readOnly = cc.ReadOnly
 		return sql.OpenDB(c), nil
 	}
 	dsn, connector, err := tlsOpen(drv, dsn, t)
@@ -391,7 +400,19 @@ func openPool(drv, dsn string, t config.TLSOpts, database string) (*sql.DB, erro
 		return sql.OpenDB(connector), nil
 	}
 	if drv != "pgx" {
-		return sql.Open(drv, dsn)
+		if !cc.ReadOnly {
+			return sql.Open(drv, dsn)
+		}
+		if drv == "sqlite" {
+			return sql.Open(drv, sqliteReadOnly(dsn))
+		}
+		inner, err := bytdbdrv.Driver{}.OpenConnector(dsn)
+		if err != nil {
+			return nil, err
+		}
+		return sql.OpenDB(&guardConnector{Connector: inner, check: func(stmt string) error {
+			return readOnlyRefusal(cc.Name, stmt, sqlsplit.Bytdb, false)
+		}}), nil
 	}
 	pcfg, err := pgx.ParseConfig(dsn)
 	if err != nil {
@@ -411,7 +432,12 @@ func openPool(drv, dsn string, t config.TLSOpts, database string) (*sql.DB, erro
 	// A canceled statement is stopped with a cancel request, keeping the
 	// connection (pgCancelHandler).
 	pcfg.BuildContextWatcherHandler = pgCancelHandler
-	return pgxstdlib.OpenDB(*pcfg, pgxstdlib.OptionShouldPing(pgShouldPing)), nil
+	opts := []pgxstdlib.OptionOpenDB{pgxstdlib.OptionShouldPing(pgShouldPing)}
+	if cc.ReadOnly {
+		pgReadOnly(pcfg)
+		opts = append(opts, pgxstdlib.OptionAfterConnect(pgCheckReadOnly))
+	}
+	return pgxstdlib.OpenDB(*pcfg, opts...), nil
 }
 
 // pgCancelGrace is how long a canceled Postgres statement has to stop after
@@ -769,6 +795,9 @@ func (m *Manager) run(ctx context.Context, ex execQuerier, name, stmt string, ar
 	stmt = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(stmt), ";"))
 	if stmt == "" {
 		return nil, serr.New("empty statement")
+	}
+	if err := m.refuseWrite(name, stmt); err != nil {
+		return nil, err
 	}
 	start := time.Now()
 	// "" for a name the config does not hold: kindOf then keeps to Query

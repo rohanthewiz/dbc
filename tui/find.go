@@ -6,6 +6,8 @@ import (
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/rohanthewiz/dbc/workspace"
 )
 
 // Find in the grid, the log and the editor (N-292). The Tables pane had
@@ -315,67 +317,11 @@ func (m *Model) withFind(f *findLine, s Surface, focused bool, draw func(Surface
 // Matching
 // ---------------------------------------------------------------------------
 
-// foldLower is s lower-cased for matching: ASCII by a byte loop that does
-// not allocate when s is already lower case, anything else by
-// strings.ToLower.
-func foldLower(s string) string {
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if c >= utf8.RuneSelf {
-			return strings.ToLower(s)
-		}
-		if 'A' <= c && c <= 'Z' {
-			return strings.ToLower(s)
-		}
-	}
-	return s
-}
-
-// containsFold reports whether s holds q, ignoring case; q is already
-// folded (foldLower). The common case — ASCII text, an ASCII query — is a
-// scan with no allocation; a cell of a million-row result is tested per
-// keystroke, so lower-casing every cell first would be a copy of the
-// result each time.
-func containsFold(s, q string) bool {
-	return indexFold(s, q, 0) >= 0
-}
-
-// indexFold is the byte offset of the first q in s at or after from,
-// ignoring case, or -1. q is folded. Text past ASCII is lowered and
-// searched as strings; a rune whose lower case has another length in bytes
-// (rare: a few Unicode letters) can then put the offset off by a byte or
-// two, which only the editor reads, and it re-anchors on rune bounds.
-func indexFold(s, q string, from int) int {
-	if from < 0 {
-		from = 0
-	}
-	if q == "" || from > len(s) {
-		return -1
-	}
-	if !isASCII(q) || !isASCII(s[from:]) {
-		low := strings.ToLower(s[from:])
-		i := strings.Index(low, q)
-		if i < 0 {
-			return -1
-		}
-		return from + i
-	}
-	n := len(q)
-	first := q[0]
-	for i := from; i+n <= len(s); i++ {
-		if lowerASCII(s[i]) != first {
-			continue
-		}
-		j := 1
-		for j < n && lowerASCII(s[i+j]) == q[j] {
-			j++
-		}
-		if j == n {
-			return i
-		}
-	}
-	return -1
-}
+// The matching itself is the workspace's (workspace/find.go), which dbc web
+// searches a result with too.
+func foldLower(s string) string           { return workspace.FoldLower(s) }
+func containsFold(s, q string) bool       { return workspace.ContainsFold(s, q) }
+func indexFold(s, q string, from int) int { return workspace.IndexFold(s, q, from) }
 
 // lastIndexFold is the byte offset of the last q in s that starts before
 // before, ignoring case, or -1. Forward scans from the start: the buffers
@@ -388,22 +334,6 @@ func lastIndexFold(s, q string, before int) int {
 	return last
 }
 
-func isASCII(s string) bool {
-	for i := 0; i < len(s); i++ {
-		if s[i] >= utf8.RuneSelf {
-			return false
-		}
-	}
-	return true
-}
-
-func lowerASCII(c byte) byte {
-	if 'A' <= c && c <= 'Z' {
-		return c + 'a' - 'A'
-	}
-	return c
-}
-
 // ---------------------------------------------------------------------------
 // The panes' searches
 // ---------------------------------------------------------------------------
@@ -414,33 +344,16 @@ func lowerASCII(c byte) byte {
 // search wrapped past the last cell (or, back, the first). A hidden
 // column is not searched: a find takes what the user sees, as a copy does.
 func (g *grid) find(q string, dir int, next bool) (found, wrapped bool) {
-	rows, cols := g.Rows(), g.Cols()
-	if rows == 0 || cols == 0 {
-		return false, false
+	// a NULL is matched by its "NULL", as it is drawn: a find takes what the
+	// user sees
+	r, c, found, wrapped := workspace.FindCell(g.Rows(), g.Cols(), g.cur.row, g.cur.col, dir, next, q, func(r, c int) string {
+		text, _, _ := g.value(r, c)
+		return text
+	})
+	if found {
+		g.moveTo(r, c, false)
 	}
-	total := rows * cols
-	at := g.cur.row*cols + g.cur.col
-	start := 0
-	if next {
-		start = 1
-	}
-	for k := start; k <= total; k++ {
-		if k == total && !next {
-			break // the cursor's cell, once, is enough
-		}
-		i := at + dir*k
-		w := i < 0 || i >= total
-		i = ((i % total) + total) % total
-		r, c := i/cols, i%cols
-		// a NULL is matched by its "NULL", as it is drawn: a find takes
-		// what the user sees
-		text, _, ok := g.value(r, c)
-		if ok && containsFold(text, q) {
-			g.moveTo(r, c, false)
-			return true, w
-		}
-	}
-	return false, false
+	return found, wrapped
 }
 
 // find moves the log's mark to the next line holding q and scrolls it into
@@ -540,7 +453,7 @@ func editorFind(e *editor, q string, dir int, next bool) (found, wrapped bool) {
 		return false, false
 	}
 	end := i + len(q)
-	if !isASCII(q) {
+	if !workspace.IsASCII(q) {
 		// the folded query may differ in length from the text it matched;
 		// take as many runes of the text as the query has
 		end = i

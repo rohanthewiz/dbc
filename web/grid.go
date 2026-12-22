@@ -30,6 +30,7 @@ import (
 //
 //	GET  …/result?from=&n=&sort=&desc=   a page of display rows (sorted here)
 //	GET  …/cell?seq=&sort=&desc=&row=&col=  one value whole (Inspect)
+//	GET  …/find?seq=&sort=&desc=&cols=&q=&row=&col=&dir=&next=  the next cell holding q
 //	POST …/copy   {seq, sort, desc, cols, rows, format, transpose}  → {text, html, what}
 //	GET  …/export?format=&sort=&desc=&cols=&seq=&t=1               → a download
 //
@@ -283,6 +284,62 @@ func (s *Server) handleCell(ctx rweb.Context) error {
 	default:
 		out.Value = &v.res.Rows[ri][col]
 	}
+	return ok(ctx, out)
+}
+
+// foundCell is where a find in the grid landed: a display row, and an index
+// into the columns the request named.
+type foundCell struct {
+	Seq     int  `json:"seq"`
+	Found   bool `json:"found"`
+	Row     int  `json:"row"`
+	Col     int  `json:"col"`
+	Wrapped bool `json:"wrapped,omitempty"` // past the end, or back past the start
+}
+
+// handleFind is the grid's find (/, n, N): the next cell holding q from the
+// cursor (row, col), dir=-1 for back, next=1 to leave the cursor's own cell.
+// It is the server's to do: the page has only the rows near those in view and
+// the heads of long values. The columns are the shown ones, as a copy's are,
+// and a result replaced since is refused (409).
+//
+//	GET …/find?seq=&sort=&desc=&cols=0,2,5&q=ada&row=3&col=1&dir=1&next=1
+func (s *Server) handleFind(ctx rweb.Context) error {
+	t, err := s.hub.get(ctx.Request().PathParam("id"))
+	if err != nil {
+		return fail(ctx, err)
+	}
+	q := ctx.Request()
+	v := t.view(intParam(q.QueryParam("sort"), -1), q.QueryParam("desc") == "1")
+	if v == nil {
+		return fail(ctx, badRequest("no result — run a query first"))
+	}
+	if intParam(q.QueryParam("seq"), 0) != v.seq {
+		return fail(ctx, &reqError{status: http.StatusConflict,
+			msg: "the result changed since this view was drawn — try again"})
+	}
+	cols := intList(q.QueryParam("cols"))
+	for _, c := range cols {
+		if c < 0 || c >= len(v.res.Columns) {
+			return fail(ctx, badRequest("no column %d in this result", c))
+		}
+	}
+	rows := s.shown(v.res)
+	row := min(max(intParam(q.QueryParam("row"), 0), 0), max(rows-1, 0))
+	col := min(max(intParam(q.QueryParam("col"), 0), 0), max(len(cols)-1, 0))
+	dir := 1
+	if q.QueryParam("dir") == "-1" {
+		dir = -1
+	}
+	out := foundCell{Seq: v.seq}
+	out.Row, out.Col, out.Found, out.Wrapped = workspace.FindCell(rows, len(cols), row, col, dir, q.QueryParam("next") == "1",
+		workspace.FoldLower(q.QueryParam("q")), func(r, c int) string {
+			vals := v.res.Rows[v.order[r]] // a NULL is "NULL" here, as it is drawn
+			if cols[c] >= len(vals) {
+				return "" // a short row's missing cell, blank as drawn
+			}
+			return vals[cols[c]]
+		})
 	return ok(ctx, out)
 }
 

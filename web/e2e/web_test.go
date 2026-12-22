@@ -87,6 +87,7 @@ func TestWeb(t *testing.T) {
 		{"the plan starts at the plan", planHead},
 		{"a quiet line for copies and downloads", quietNote},
 		{"a first run's ways to start", firstRun},
+		{"F6 round the panes, and / in the grid", panesByKey},
 		{"fold the recent conversations", foldRecentChats},
 		{"script tabs", scriptTabs},
 		{"pipeline tabs", pipelineTabs},

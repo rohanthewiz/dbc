@@ -278,6 +278,7 @@
   // instead of the "how to run" hint: a result tab whose rows were
   // released (app.js showResultOf, N-335) says so and how to get them back.
   function clear(note) {
+    closeFind(); // it is about the rows that were here
     Object.assign(g, { seq: 0, cols: [], vis: [], total: 0, rows: 0, more: "", pages: new Map() });
     viewChanged();
     if (typeof note === "string" && note) {
@@ -990,7 +991,8 @@
         { label: "Inspect value", key: dbc.commands.keyOf("inspect"), why: why(), act: inspect });
     }
     items.push({ head: wholeHead() }, ...copyItems("whole"),
-      { head: "" }, { label: "Sort by this column", why: why(), act: () => sortBy(g.cur.col) },
+      { head: "" }, { label: "Find…", key: dbc.commands.keyOf("find-cell"), why: why(), act: openFind },
+      { label: "Sort by this column", why: why(), act: () => sortBy(g.cur.col) },
       ...columnItems(),
       { head: "" }, { label: g.flip ? "Turn upright (rows across)" : "Transpose (each row a column)", key: "t", act: transpose });
     if (dbc.cmd.showPlan && dbc.cmd.hasPlan && dbc.cmd.hasPlan()) {
@@ -1243,6 +1245,79 @@
     if (hc) sortBy(+hc.dataset.c);
   });
 
+  // ── find ───────────────────────────────────────────────────────────────
+  // The TUI's find line (tui/find.go), under the grid:
+  //
+  //   │ 41  Ada       ada@example.com   ◄ the cursor, on the match      │
+  //   │ ⌕ [example      ]  wrapped to the top              ↑  ↓  ✕      │
+  //
+  // / opens it or goes back into it; typing goes to the first match from the
+  // cursor on; Enter and ↓ to the next, Shift+Enter and ↑ to the one before;
+  // Esc closes it and leaves the cursor there. In the grid, n and N repeat
+  // it. The search is the server's (GET …/find), over every row, where the
+  // page has a few hundred. The browser's own Ctrl+F is left alone, and sees
+  // only what is drawn.
+  const findBar = el("div", { class: "gfind", hidden: "" });
+  const findIn = el("input", { type: "text", spellcheck: "false", autocomplete: "off", placeholder: "find in the results", "aria-label": "Find in the results" });
+  const findNote = el("span", { class: "gfnote", role: "status" });
+  const findBtn = (label, title, act) => {
+    const b = el("button", { type: "button", title, "aria-label": title }, label);
+    b.addEventListener("click", act);
+    return b;
+  };
+  findBar.append(el("span", { "aria-hidden": "true" }, "⌕"), findIn, findNote,
+    findBtn("↑", "Previous match (Shift+Enter; N in the grid)", () => findStep(-1, true)),
+    findBtn("↓", "Next match (Enter; n in the grid)", () => findStep(1, true)),
+    findBtn("✕", "Close (Esc)", () => closeFind(true)));
+  root.parentElement.after(findBar);
+
+  // Steps are taken one at a time, each from where the last one landed: two
+  // quick Enters are two matches on. Of the ones typing asks for only the
+  // newest is worth taking (findTyped).
+  let findQueue = Promise.resolve(), findTyped = 0;
+  function findStep(dir, next, typed) {
+    findQueue = findQueue.then(async () => {
+      const q = findIn.value;
+      if (typed && typed !== findTyped) return;
+      if (!q || !g.seq || !g.total) { findSays("", false); return; }
+      const seq = g.seq;
+      try {
+        const r = await dbc.api("GET", dbc.wsPath("/find?seq=" + seq + "&sort=" + g.sort + "&desc=" + (g.desc ? 1 : 0) + "&cols=" + g.vis.join(",") +
+          "&row=" + g.cur.row + "&col=" + g.cur.col + "&dir=" + dir + "&next=" + (next ? 1 : 0) + "&q=" + encodeURIComponent(q)));
+        if (r.seq !== g.seq) return; // another result is on the grid by now
+        if (r.found) moveTo(r.row, r.col, false);
+        findSays(!r.found ? "no match" : !r.wrapped ? "" : dir > 0 ? "wrapped to the top" : "wrapped to the end", !r.found);
+      } catch (e) {
+        if (seq === g.seq) findSays(e.message, true);
+      }
+    });
+  }
+  function findSays(text, miss) {
+    findNote.textContent = text;
+    findBar.classList.toggle("miss", miss);
+  }
+  function openFind() {
+    findBar.hidden = false;
+    findIn.focus();
+    findIn.select(); // typing replaces the last find; Enter repeats it
+  }
+  function closeFind(back) {
+    if (findBar.hidden) return false;
+    const had = findBar.contains(document.activeElement);
+    findBar.hidden = true;
+    findSays("", false);
+    if (back || had) root.focus({ preventScroll: true });
+    return true;
+  }
+  findIn.addEventListener("input", () => findStep(1, false, ++findTyped));
+  findBar.addEventListener("keydown", (e) => {
+    const step = { Enter: e.shiftKey ? -1 : 1, ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (e.key === "Escape") closeFind(true);
+    else if (step && e.target === findIn && !e.ctrlKey && !e.metaKey && !e.altKey) findStep(step, true);
+    else return;
+    e.preventDefault();
+  });
+
   // ── keys (the grid focused) ────────────────────────────────────────────
   root.addEventListener("keydown", (e) => {
     if (!g.seq || e.defaultPrevented) return;
@@ -1272,7 +1347,12 @@
       case "End": horiz(Infinity); break;
       case "g": moveTo(0, g.cur.col, false); break;
       case "G": moveTo(g.total - 1, g.cur.col, false); break;
-      case "Escape": // a selection first, then the note over the grid (app.js)
+      case "/": openFind(); break;
+      case "n": case "N": // the last find again, its line open or closed
+        if (findIn.value) findStep(k === "n" ? 1 : -1, true); else openFind();
+        break;
+      case "Escape": // the find line, a selection, then the note over the grid (app.js)
+        if (closeFind()) break;
         if (g.sel) { g.sel = false; render(); } else done = !!(dbc.cmd.dismissNote && dbc.cmd.dismissNote());
         break;
       case "Enter": inspect(); break;

@@ -38,13 +38,6 @@ ten session docs in `ai_docs/claude_sessions/`
 
 ## Open
 
-- **N-362** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
-  Keyboard reach in the web. No key moves from the editor to the grid, and
-  the grid has no find (`/` does nothing). `F6` and `Shift+F6` cycle
-  sidebar, editor, results and log, with a visible focus ring. `/` in the
-  grid finds, as in the TUI, with `n` and `N`. Seen; read. (UI/UX plan U-18,
-  phase 3)
-
 - **N-363** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   Get the rest of a cut result. Next to N-346's notice: `fetch 10,000`,
   `fetch all` and `export all`. Each reruns the statement with another cap,
@@ -818,6 +811,14 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-362** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  Keyboard reach in the web. No key moves from the editor to the grid, and
+  the grid has no find (`/` does nothing). `F6` and `Shift+F6` cycle
+  sidebar, editor, results and log, with a visible focus ring. `/` in the
+  grid finds, as in the TUI, with `n` and `N`. Seen; read. (UI/UX plan U-18,
+  phase 3)
+  closed 2026-12-22, `SESSION`: in dbc web `F6` and `Shift+F6` go round the sidebar, the editor, the results and the log, from inside Monaco too. A folded pane is passed over, and the one reached is ringed until the next key or click. `/` in the grid (or "Find…" in its menu) opens the TUI's find line under it: typing goes to the first match, `Enter` and `Shift+Enter` step, `Esc` closes, and `n` and `N` repeat it from the grid. The search is the server's (`GET …/find`), over every row, the whole of long values and only the shown columns, since the page holds a few hundred rows. The matching moved from the TUI to `workspace/find.go`, and both use it. The TUI has `Tab` for the panes and was left as it was. Checked: `web/find_test.go`, the TUI's find tests, the browser step "F6 round the panes, and / in the grid" (find also at 420 px), screenshots at 1400 px (dark theme), and all the suites but the live ones.
 
 - **N-361** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   A first run that leads somewhere. Today it is an empty editor and one line

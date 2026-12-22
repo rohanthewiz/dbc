@@ -189,7 +189,7 @@ func (p Workbench) Render() string {
 							b.ButtonClass("logbtn", "id", "log-clear", "type", "button",
 								"title", "Clear this connection's log").T("✕ Clear"),
 						),
-						b.DivClass("log", "id", "log", "role", "log").R(),
+						b.DivClass("log", "id", "log", "role", "log", "tabindex", "0", "aria-label", "Log").R(),
 					),
 				),
 				p.chat(b),

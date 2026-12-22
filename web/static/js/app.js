@@ -2694,6 +2694,41 @@
     if (pendingConnsH && els.sidebar.clientHeight) { setConnsHeight(pendingConnsH); pendingConnsH = 0; }
   });
 
+  // ── F6: from pane to pane ──────────────────────────────────────────────
+  //
+  //   sidebar ─► editor ─► results ─► log ─► (the sidebar again)
+  //
+  // Shift+F6 goes back. A folded pane is passed over, and from anywhere else
+  // (the top bar, the assistant) F6 goes to the editor. The pane reached is
+  // ringed until the next key or click: an editor's caret, or a log, which
+  // has none, does not show well enough where the keyboard went.
+  const PANES = [
+    { box: els.sidebar, on: () => !!els.sidebar.clientHeight, go: () => {
+      const at = els.conns.querySelector(".conn-item.active") || els.conns.querySelector(".conn-item") || $("conn-add");
+      at.focus();
+    } },
+    { box: $("editor-wrap"), on: () => true, go: () => focusWork(state.tab) },
+    { box: els.results, on: () => true, go: () => {
+      const start = document.querySelector("#grid-msg .starters button");
+      if (els.results.classList.contains("plan-on")) $("plan").focus();
+      else if (!$("grid").hidden) dbc.grid.focus();
+      else if (start && !$("grid-msg").hidden) start.focus();
+      else $("grid-msg").focus();
+    } },
+    { box: $("log").parentElement, on: () => !logFolded(), go: () => $("log").focus() },
+  ];
+  dbc.cmd.stepPane = (dir) => {
+    const at = PANES.findIndex((p) => p.box.contains(document.activeElement));
+    let i = at < 0 ? 1 : at;
+    if (at >= 0) do i = (i + dir + PANES.length) % PANES.length; while (!PANES[i].on());
+    PANES[i].go();
+    unring();
+    PANES[i].box.classList.add("ringed");
+  };
+  function unring() { for (const p of PANES) p.box.classList.remove("ringed"); }
+  document.addEventListener("pointerdown", unring, true);
+  document.addEventListener("keydown", (e) => { if (e.key !== "F6" && e.key !== "Shift") unring(); }, true);
+
   // Ctrl+B / ⌘B from inside the editor, which Monaco must be given as a
   // command of its own (editor.js bindKeys): on a Mac it takes Ctrl+B for
   // its emacs-style cursor-left, so the key never reaches the document

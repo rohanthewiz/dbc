@@ -90,8 +90,8 @@ func TestPageCarriesOutEveryCommand(t *testing.T) {
 
 	// the other way: a key no command has would be in no list. F2 renames a
 	// result tab: the editor's own F2 is another command, so it is a row of
-	// the keys list alone.
-	moves := strings.Fields("ArrowUp ArrowDown ArrowLeft ArrowRight PageUp PageDown Home End g G Escape ContextMenu F2")
+	// the keys list alone; n and N repeat a find, and are in its row.
+	moves := strings.Fields("ArrowUp ArrowDown ArrowLeft ArrowRight PageUp PageDown Home End g G Escape ContextMenu F2 n N")
 	for pane, keys := range map[commands.Where][]string{commands.Results: append(grid, tab...), commands.Plan: plan} {
 		for _, k := range keys {
 			if !slices.Contains(moves, k) && commands.For(commands.Web, pane, strings.ToLower(k[:1])+k[1:]) == "" && commands.For(commands.Web, pane, k) == "" {

@@ -575,6 +575,21 @@ body.side-dragging { cursor: col-resize; user-select: none; }
 .results.behind #grid .gh, .results.behind #grid .gb, .results.behind #grid-msg { opacity: .45; }
 .rpane { position: relative; flex: 1 1 auto; min-height: 0; display: flex; }
 .grid-msg { padding: 16px; color: var(--muted); overflow: auto; }
+/* the pane F6 went to (app.js stepPane), until the next key or click. Over the
+   pane rather than an outline on it, which Monaco and the grid would cover */
+.ringed { position: relative; }
+.ringed::after { content: ""; position: absolute; inset: 0; z-index: 6; border: 2px solid var(--accent); pointer-events: none; }
+/* the grid's find line (grid.js openFind) */
+.gfind { flex: none; display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-top: 1px solid var(--line); background: var(--panel2); font-size: 12px; }
+.gfind[hidden], .results.plan-on .gfind { display: none; }
+.gfind input { flex: 0 1 260px; min-width: 60px; padding: 2px 6px; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; }
+.gfind input:focus { outline: 1px solid var(--accent); }
+.gfind button { min-width: 24px; padding: 2px 6px; font-size: 12px; }
+.gfnote { flex: 1; min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gfind.miss .gfnote { color: var(--err); }
+.gfind.miss input { border-color: var(--err); }
+.log:focus { outline: none; }
+.log:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); }
 /* the ways to start, while nothing has ever been run (grid.js showStarters) */
 .grid-msg p { margin: 0 0 10px; }
 .grid-msg .muted { font-size: 12px; }

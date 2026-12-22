@@ -7,6 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/rohanthewiz/dbc/commands"
 	"github.com/rohanthewiz/dbc/explain"
 	"github.com/rohanthewiz/dbc/export"
 	"github.com/rohanthewiz/dbc/model"
@@ -112,27 +113,50 @@ const (
 	btnScripts
 	btnTables
 	btnAssistant
+	btnMore
 	btnConn
 )
 
-// buttonSpec is a toolbar button in three widths; the widest tier that fits
-// the terminal is used for all of them, so the bar never wraps and never
-// changes a button's position except on resize.
+// buttonSpec is a toolbar button. Its label is as long as the terminal has
+// room for, the same step for every button, so the bar never wraps and a
+// button moves only on a resize (N-359):
+//
+//	wide    ▶ Run ^R  ■ Stop ^K  ◈ Explain ^X  ⧉ Copy ▾  ⤓ Export ^E …
+//	~115    ▶ Run  ■ Stop  ◈ Explain  ⧉ Copy  ⤓ Export  ⌕ History …
+//	~66     ▶ Run  ■ Stop  ⧉ Copy  ✦ Ask  ⋯ More
+//	less    ▶  ■  ⧉  ✦  ⋯
+//
+// A glyph alone names nothing, so where the words do not all fit, the ones
+// used most keep theirs (keep) and the rest are rows of ⋯ More's menu,
+// in words and with their keys.
 type buttonSpec struct {
 	id               btnID
+	cmd              string // the command it gives (package commands): its key, and its name on hover
 	full, mid, short string
+	keep             bool
 }
 
 var toolbarSpecs = []buttonSpec{
-	{btnRun, "▶ Run ^R", "▶ Run", "▶"},
-	{btnStop, "■ Stop ^K", "■ Stop", "■"},
-	{btnExplain, "◈ Explain ^X", "◈ Explain", "◈"},
-	{btnCopy, "⧉ Copy ▾", "⧉ Copy", "⧉"},
-	{btnExport, "⤓ Export ^E", "⤓ Export", "⤓"},
-	{btnHistory, "⌕ History ^P", "⌕ History", "⌕"},
-	{btnScripts, "ƒ Scripts ^O", "ƒ Scripts", "ƒ"},
-	{btnTables, "▦ Tables ^T", "▦ Tables", "▦"},
-	{btnAssistant, "✦ Assistant ^A", "✦ Ask", "✦"},
+	{btnRun, "run", "▶ Run", "▶ Run", "▶", true},
+	{btnStop, "stop", "■ Stop", "■ Stop", "■", true},
+	{btnExplain, "explain", "◈ Explain", "◈ Explain", "◈", false},
+	{btnCopy, "copy-as", "⧉ Copy ▾", "⧉ Copy", "⧉", true},
+	{btnExport, "export", "⤓ Export", "⤓ Export", "⤓", false},
+	{btnHistory, "history", "⌕ History", "⌕ History", "⌕", false},
+	{btnScripts, "scripts", "ƒ Scripts", "ƒ Scripts", "ƒ", false},
+	{btnTables, "list-tables", "▦ Tables", "▦ Tables", "▦", false},
+	{btnAssistant, "chat", "✦ Assistant", "✦ Ask", "✦", true},
+}
+
+var moreSpec = buttonSpec{btnMore, "", "⋯ More", "⋯ More", "⋯", true}
+
+// withKey is the widest label: the words and the key. A menu's has ▾ where
+// the key would go, since its key works in the results alone.
+func (s buttonSpec) withKey() string {
+	if strings.HasSuffix(s.full, "▾") {
+		return s.full
+	}
+	return s.full + " " + menuKeyOf(s.cmd)
 }
 
 // Size limits for the user-adjustable panes.
@@ -224,40 +248,46 @@ func (m *Model) layoutButtons(w int) []button {
 	}
 	connW := width(connLabel) + 2
 	avail := w - 6 - connW // " dbc " badge and a gap
-	tiers := []func(buttonSpec) string{
-		func(s buttonSpec) string { return s.full },
-		func(s buttonSpec) string { return s.mid },
-		func(s buttonSpec) string { return s.short },
+	mid := func(s buttonSpec) string { return s.mid }
+	kept := []buttonSpec{}
+	for _, s := range toolbarSpecs {
+		if s.keep {
+			kept = append(kept, s)
+		}
 	}
-	pick := tiers[len(tiers)-1]
+	kept = append(kept, moreSpec)
+	tiers := []struct {
+		specs []buttonSpec
+		label func(buttonSpec) string
+	}{
+		{toolbarSpecs, buttonSpec.withKey},
+		{toolbarSpecs, mid},
+		{kept, mid},
+		{kept, func(s buttonSpec) string { return s.short }},
+	}
+	tier := tiers[len(tiers)-1]
 	for _, t := range tiers {
 		total := 0
-		for _, s := range toolbarSpecs {
-			total += width(t(s)) + 3 // padding and gap
+		for _, s := range t.specs {
+			total += width(t.label(s)) + 3 // padding and gap
 		}
 		if total <= avail {
-			pick = t
+			tier = t
 			break
 		}
 	}
 	var out []button
 	x := 6
-	for _, s := range toolbarSpecs {
-		label := " " + pick(s) + " "
+	for _, s := range tier.specs {
+		label := " " + tier.label(s) + " "
 		bw := width(label)
 		if x+bw > w-connW {
 			break
 		}
-		b := button{id: s.id, r: Rect{x, 0, bw, 1}, label: label, enabled: true}
+		b := button{id: s.id, r: Rect{x, 0, bw, 1}, label: label, enabled: m.buttonWhy(s.id) == ""}
 		switch s.id {
 		case btnRun:
-			b.enabled, b.hot = !m.ws.Busy(), true
-		case btnStop:
-			b.enabled = m.ws.Busy()
-		case btnExplain:
-			b.enabled = !m.ws.Busy()
-		case btnCopy, btnExport:
-			b.enabled = m.ws.LastResult() != nil
+			b.hot = true
 		case btnAssistant:
 			b.hot = m.chat.open
 		}
@@ -267,6 +297,65 @@ func (m *Model) layoutButtons(w int) []button {
 	out = append(out, button{id: btnConn, r: Rect{w - connW, 0, connW, 1},
 		label: " " + connLabel + " ", enabled: true})
 	return out
+}
+
+// buttonWhy says why a toolbar button does nothing now, "" when it works.
+func (m *Model) buttonWhy(id btnID) string {
+	switch id {
+	case btnRun, btnExplain:
+		if m.ws.Busy() {
+			return "a run is going"
+		}
+	case btnStop:
+		if !m.ws.Busy() {
+			return commands.NeedRun.Why()
+		}
+	case btnCopy, btnExport:
+		if m.ws.LastResult() == nil {
+			return commands.NeedResult.Why()
+		}
+	}
+	return ""
+}
+
+// buttonTip names a toolbar button for the status bar: what it does and its
+// key, or why it does not now.
+func (m *Model) buttonTip(id btnID) string {
+	switch id {
+	case btnMore:
+		return "Explain, export, history, scripts, tables, and every other command"
+	case btnConn:
+		return "The tab's connection: switch it, refresh it, leave it"
+	}
+	for _, s := range toolbarSpecs {
+		if s.id != id {
+			continue
+		}
+		c, _ := commands.Get(commands.TUI, s.cmd)
+		if why := m.buttonWhy(id); why != "" {
+			return c.Name + " — " + why
+		}
+		if id == btnCopy { // its key, c, is the results pane's
+			return c.Name
+		}
+		return c.Name + "  " + menuKeyOf(s.cmd)
+	}
+	return ""
+}
+
+// openMoreMenu is ⋯ More: the toolbar's buttons that had no room, in words,
+// then the palette, which has everything else.
+func (m *Model) openMoreMenu(x, y int) {
+	var items []menuItem
+	for _, s := range toolbarSpecs {
+		if !s.keep {
+			items = append(items, menuItem{label: s.full, key: menuKeyOf(s.cmd), why: m.buttonWhy(s.id),
+				act: func(m *Model) tea.Cmd { return m.pressButton(button{id: s.id, enabled: true}) }})
+		}
+	}
+	items = append(items, heading(""), menuItem{label: "Every command and key…", key: menuKeyOf("keys"),
+		act: func(m *Model) tea.Cmd { m.openHelp(); return nil }})
+	m.openMenu(x, y, items)
 }
 
 // ---------------------------------------------------------------------------
@@ -662,7 +751,11 @@ func (m *Model) drawStatus(s Surface) {
 	case strings.HasPrefix(m.status, "error"):
 		st = bar.WithFg(m.st.err.Fg)
 	}
-	x = s.Put(x, 0, m.status, st)
+	text := m.status
+	if tip := m.buttonTip(m.hover.onBtn); tip != "" { // the toolbar button under the mouse, named
+		text, st = tip, bar.WithFg(m.st.accent.Fg)
+	}
+	x = s.Put(x, 0, text, st)
 
 	// A pipeline or job running in this process: "● nightly 3m12s" at the
 	// right end, where the key hints give way to it; a click opens its

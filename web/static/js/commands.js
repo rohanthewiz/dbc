@@ -66,6 +66,9 @@
     "next-console": () => dbc.cmd.nextConsole(),
     design: () => dbc.cmd.newDesign(),
     designs: () => dbc.cmd.savedDesigns(),
+    "new-script": () => dbc.cmd.newScript(),
+    "new-pipeline": () => dbc.cmd.newPipeline(),
+    "new-job": () => dbc.cmd.newJob(),
     "add-conn": () => dbc.conns.openAdd(),
     docker: () => dbc.conns.openPGDocker(),
     disconnect: () => dbc.cmd.disconnect(),
@@ -192,7 +195,7 @@
   }
 
   dbc.commands = {
-    all: table.commands, keys: table.keys, acts, everywhere, lacks, give, perform, key, chordOf,
+    all: table.commands, get: (id) => byId.get(id), keys: table.keys, acts, everywhere, lacks, give, perform, key, chordOf,
     // keyOf is the key shown beside a menu row that gives command id
     keyOf: (id) => (byId.get(id) || {}).key || "",
   };

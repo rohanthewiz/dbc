@@ -81,6 +81,7 @@ func TestWeb(t *testing.T) {
 		{"tab groups", tabGroups},
 		{"many tabs stay findable", manyTabs},
 		{"F1 finds and runs, every command does something", palette},
+		{"the top bar in groups, and its menus", topBar},
 		{"fold the recent conversations", foldRecentChats},
 		{"script tabs", scriptTabs},
 		{"pipeline tabs", pipelineTabs},
@@ -869,7 +870,7 @@ func runAllTabs(t *testing.T, _ *env, p *rod.Page) {
 	const first, second = "SELECT name FROM cats ORDER BY id", "SELECT breed, age FROM cats ORDER BY id"
 	eval(t, p, `(sql) => dbc.editor.setText(sql)`, first+";\n"+second)
 	before := gridSeq(t, p)
-	p.MustElement("#run-all").MustClick()
+	runAll(t, p)
 	waitResult(t, p, before, "breed", "age")
 	waitFor(t, p, "two tabs, the second on screen", `(want) => [...document.querySelectorAll("#rstrip .rt")]
 	  .map((r) => r.querySelector(".tt").textContent + (r.classList.contains("on") ? "*" : "")).join(" | ") === want`,
@@ -883,7 +884,7 @@ func runAllTabs(t *testing.T, _ *env, p *rod.Page) {
 
 	// Run all again, from the first tab: both refilled, the second back
 	// on screen, no tab added
-	p.MustElement("#run-all").MustClick()
+	runAll(t, p)
 	waitResult(t, p, seq1, "breed", "age")
 	waitFor(t, p, "the same two tabs, the second on screen", `(want) => [...document.querySelectorAll("#rstrip .rt")]
 	  .map((r) => r.querySelector(".tt").textContent + (r.classList.contains("on") ? "*" : "")).join(" | ") === want`,

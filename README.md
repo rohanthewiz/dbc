@@ -517,7 +517,7 @@ with no database picker.
 | Where | Gesture | Does |
 | --- | --- | --- |
 | anywhere | click | focuses that pane — the keyboard follows the mouse |
-| toolbar | click | Run, Stop, Explain, Copy ▾, Export, History, Scripts, Tables, Assistant; `● conn ▾` switches connection |
+| toolbar | click | Run, Stop, Explain, Copy ▾, Export, History, Scripts, Tables, Assistant; where they do not all fit in words, **⋯ More** has the ones left out; `● conn ▾` switches connection. The status bar names the button under the mouse, and says why one is dim |
 | connections | click | connects |
 | connections | right-click (or the toolbar's `● conn ▾`) | **Disconnect** the active connection, **Refresh** it (read its databases, schemas and tables again, for what another client created or dropped — the session and any open transaction stay), then the list to connect to; on a row, **New query console on** it (a new query tab on that connection with a new, empty console; the tab you are in keeps its connection), **Edit…** and **Remove…** for a connection added in dbc (below), and **Stop container** on one Postgres in Docker made; **Dump database…** on a Postgres one ([below](#dumping-a-database)); **Add a connection…**; **Postgres in Docker…** ([below](#postgres-in-docker)) |
 | tables | click `⛁ db ▾` / `◫ schema ▾` | *(Postgres; MySQL has `⛁ db` only)* pick another of the server's databases / another schema, from a list you can type into |
@@ -1903,6 +1903,13 @@ and checked for correctness and speed as it grows. New to SQL? **✎ Learn**
 (`Alt+L`) opens [an interactive SQL course](#learning-sql-in-dbc-web) beside
 the editor.
 
+**The top bar** is in groups: **▶ Run** with a **▾** for the other ways to run
+(every statement, explain, explain analyze) and **■ Stop**; **+ New ▾** for a
+query tab, a design, a Go script, a pipeline or a job, and for opening saved
+ones; **⟲ History** and **◷ Runs**; then the **✦ Assistant**, **✎ Learn** and
+light or dark. In a window of 1100 px or less the last two groups are rows of
+**⋯**. Every row shows its key.
+
 **Layout.** A draggable bar separates every pair of neighbouring sections:
 the sidebar and the work column, Connections and Tables, the editor and the
 results, the results and the log, and the work column and the assistant.
@@ -2136,7 +2143,7 @@ sending**, as the TUI's ✦ Chat does. Copilot sign-in runs in the
 pane: dbc shows the device code, with buttons to copy it and open GitHub's
 page.
 
-**Scripts** (`Ctrl+O`, or ▷ Scripts) open the scripts browser: run, make,
+**Scripts** (`Ctrl+O`, or **+ New ▾** → *Scripts, pipelines and jobs*) open the scripts browser: run, make,
 rename or trash a script, or copy one of the built-in examples. Editing a
 script opens a script tab — Go in Monaco, errors marked as you type, `sdb`
 completion, `Ctrl+S` to save, and Run saves first. `s.Print` lines reach the
@@ -2149,8 +2156,9 @@ its session released — anything left open is rolled back.
 
 ### The query designer
 
-**◇ Design** (`Alt+D`), or a table's right-click **Design a query from
-it**, opens a design tab: a query built on a canvas rather than typed.
+**+ New ▾** → **◇ Query design** (`Alt+D`), or a table's right-click **Design
+a query from it**, opens a design tab: a query built on a canvas rather than
+typed.
 Tables come from the list on its left, with the tables one foreign key
 from the design listed first. A click adds one, and a drag places it.
 A table added is **joined by its foreign key** to what is already there,
@@ -2491,8 +2499,8 @@ resolve, never silently overwritten.
 
 ### The scripts browser
 
-`Ctrl+O` (or ƒ / ▷ Scripts on the toolbar) opens it, in the TUI and in dbc
-web alike:
+`Ctrl+O` (or ƒ Scripts on the TUI's toolbar, **+ New ▾** in dbc web) opens it,
+in the TUI and in dbc web alike:
 
 ```
 ┌ Scripts · ~/.config/dbc/scripts ─────────────────────── [+ New] ┐
@@ -2569,8 +2577,8 @@ with the grid and the log beside it as for a query.
 - A script names its own connections, so a script tab is never connected:
   a click on a connection in the sidebar puts its name in at the caret (in
   the script itself: while the tab is still opening the click only says so,
-  and a query tab's console is never typed into), and Explain, Run all and
-  the rows box are hidden.
+  and a query tab's console is never typed into), and Run's ▾ menu (run
+  all, explain) and the rows box are hidden.
 - **Several results.** Each `s.Show` is kept (the newest 20 of a run) in
   the one result tab the run lands in (see
   [Result tabs](#result-tabs-and-the-log-per-connection)), and
@@ -3005,7 +3013,7 @@ in a dependency graph, on a schedule.
 
 ### Pipeline tabs in dbc web
 
-`Ctrl+O` (▷ Scripts) lists your pipelines and the examples beside the
+`Ctrl+O` lists your pipelines and the examples beside the
 scripts. Copy an example, or **+ New ▾ → Pipeline**, and it opens in a
 **pipeline tab**: a canvas in the editor's place, the grid and the log
 below it as for a query.

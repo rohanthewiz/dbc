@@ -138,6 +138,9 @@ var All = []Command{
 	{ID: "new-console", Name: "New console", Also: "buffer scratch", TUI: "alt+n", Web: "alt+n", Needs: needs(NeedSQL, NeedConn)},
 	{ID: "next-console", Name: "Next console of the database", Also: "buffer switch", TUI: "alt+c", Web: "alt+c", Needs: needs(NeedSQL, NeedConn)},
 	{ID: "design", Name: "New query design", Also: "designer canvas visual builder", Web: "alt+d"},
+	{ID: "new-script", Name: "New script…", Also: "go plugin template create", Web: NoKey},
+	{ID: "new-pipeline", Name: "New pipeline…", Also: "etl create", Web: NoKey},
+	{ID: "new-job", Name: "New job…", Also: "dag schedule cron create", Web: NoKey},
 	{ID: "designs", Name: "Saved query designs…", Also: "designer open", Web: "alt+shift+d"},
 
 	{ID: "connections", Name: "Go to the connections list", TUI: "ctrl+l"},

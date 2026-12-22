@@ -66,7 +66,8 @@ const multiClickWindow = 400 * time.Millisecond
 
 // hoverState is what the mouse is over, for highlight feedback.
 type hoverState struct {
-	btn   btnID
+	btn   btnID // the toolbar button lit: one that works
+	onBtn btnID // the one the mouse is on, working or not: the status bar names it
 	split dragKind
 	// strip is where the mouse is over the tab strip (onStrip), kept as a
 	// position rather than a chip: the strip is laid out afresh each frame,
@@ -375,8 +376,11 @@ func (m *Model) mouseMotion(msg tea.MouseMotionMsg) tea.Cmd {
 	}
 	if m.lay.toolbar.Contains(x, y) {
 		for _, b := range m.lay.buttons {
-			if b.r.Contains(x, y) && b.enabled {
-				m.hover.btn = b.id
+			if b.r.Contains(x, y) {
+				m.hover.onBtn = b.id
+				if b.enabled {
+					m.hover.btn = b.id
+				}
 			}
 		}
 		return nil
@@ -523,6 +527,8 @@ func (m *Model) pressButton(b button) tea.Cmd {
 		return m.listTables()
 	case btnAssistant:
 		return m.toggleChat()
+	case btnMore:
+		m.openMoreMenu(b.r.X, b.r.Y+1)
 	case btnConn:
 		m.openConnMenu(b.r.X, b.r.Y+1, "")
 	}

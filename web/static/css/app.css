@@ -109,8 +109,19 @@ button:focus-visible, textarea:focus-visible, li:focus-visible { outline: 1px so
 .tx button { font-size: 12px; padding: 1px 8px; }
 .busy { color: var(--warn); animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .3; } }
-.actions { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-#run { border-color: var(--accent); }
+.actions { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 18px; }
+.agroup { display: flex; gap: 6px; }
+/* Run and its ▾ are one button in two parts */
+.split { display: flex; }
+.split button:first-child { border-radius: 4px 0 0 4px; }
+.split button + button { border-radius: 0 4px 4px 0; border-left: 0; padding: 3px 6px; }
+/* the last groups fold into ⋯, rather than the bar onto a second line */
+#more-btn { display: none; }
+@media (max-width: 1100px) {
+  .agroup[data-fold] { display: none; }
+  #more-btn { display: inline-block; }
+}
+#run, #run-menu { border-color: var(--accent); }
 /* a run is going (app.js setBusy): Run steps back, Stop is lit */
 button[aria-disabled="true"], button[aria-disabled="true"]:hover { color: var(--muted); border-color: var(--line); cursor: default; opacity: .6; }
 #stop:not(:disabled) { color: var(--err); border-color: var(--err); font-weight: 600; }
@@ -1402,12 +1413,13 @@ a.btnlink:hover { border-color: var(--accent); }
 
 /* ── script tabs ───────────────────────────────────────────────────────────
    A script tab edits Go, never connects, and has no statement to run all
-   of or explain: the workbench drops what does not apply (app.js setMode
-   puts .script-mode on .app), and a query tab drops the script's two
-   buttons. The sidebar's tables and their controls are about a connection
+   of or explain: the workbench drops what does not apply, Run's menu
+   (app.js setMode puts .script-mode on .app), and a query tab drops the
+   script's two buttons. The sidebar's tables and their controls are about a connection
    the tab is not on. */
-.app.script-mode #run-all, .app.script-mode #explain-btn,
+.app.script-mode #run-menu,
 .app.script-mode #row-counts-box, .app.script-mode #erd-all { display: none; }
+.app.script-mode #run { border-radius: 4px; } /* whole, with its ▾ gone */
 .app:not(.script-mode) #check-btn, .app:not(.script-mode) #save-btn { display: none; }
 /* in the strip: ▷ before the name, ● while unsaved (the accent, apart from
    the running ● in the warn colour) */
@@ -1810,7 +1822,6 @@ body.insp-dragging { cursor: col-resize; user-select: none; }
    splitter left a query tab's editor (a drag can still make it taller) */
 .app.design-mode .editor-wrap { min-height: max(340px, 56vh); }
 .app.design-mode .editor-wrap .monaco, .app.design-mode #editor { visibility: hidden; }
-.app.design-mode #run-all { display: none; }
 
 .qdbar .qdconn { color: var(--muted); font-size: 12px; }
 /* whether the design is kept under a name (✓ saved) or only in its tab */

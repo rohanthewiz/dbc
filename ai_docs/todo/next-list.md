@@ -38,17 +38,6 @@ ten session docs in `ai_docs/claude_sessions/`
 
 ## Open
 
-- **N-359** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
-  A toolbar in groups. Web: eleven controls of equal weight become `Run ▾`
-  (run, run all, explain, analyze) with Stop, then `New ▾` (query, design,
-  script, pipeline, job), then History and Runs, then the Assistant and
-  Learn toggles at the right; below 1100 px the last groups fold into `⋯`
-  instead of wrapping. TUI: at 100 columns and below the bar is nine bare
-  glyphs, and hovering one doesn't name it (`toolbarSpecs`,
-  `tui/layout.go:116`); when labels don't fit, keep them on Run, Stop, Copy
-  and Ask, and move the rest behind `⋯ More`. Hovering any button names it
-  in the status bar. After N-358. Seen. (UI/UX plan U-15, phase 3)
-
 - **N-360** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   Short messages near the action. In dbc web, "copied…" and "downloaded…"
   appear only in the log. One quiet line at the bottom right for "copied 3×4
@@ -863,6 +852,18 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-359** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  A toolbar in groups. Web: eleven controls of equal weight become `Run ▾`
+  (run, run all, explain, analyze) with Stop, then `New ▾` (query, design,
+  script, pipeline, job), then History and Runs, then the Assistant and
+  Learn toggles at the right; below 1100 px the last groups fold into `⋯`
+  instead of wrapping. TUI: at 100 columns and below the bar is nine bare
+  glyphs, and hovering one doesn't name it (`toolbarSpecs`,
+  `tui/layout.go:116`); when labels don't fit, keep them on Run, Stop, Copy
+  and Ask, and move the rest behind `⋯ More`. Hovering any button names it
+  in the status bar. After N-358. Seen. (UI/UX plan U-15, phase 3)
+  closed 2026-12-22, `SESSION`: both bars are in groups, and every row and button is one of the command table's. dbc web: `▶ Run` with a `▾` (run, run all, explain, analyze) and Stop; `+ New ▾` (query tab, design, Go script, pipeline, job, and opening saved ones); History and Runs; the Assistant, Learn and light or dark. At 1100 px and below the last two groups are rows of `⋯`; `+ New ▾`'s script, pipeline and job are commands too, so F1 finds them. The TUI: where the words do not all fit, Run, Stop, Copy and Ask keep theirs and the rest are in `⋯ More`, with their keys and why one is dim; bare glyphs are left only under about 66 columns. The status bar names the button under the mouse, with its key or why it does nothing now. Checked: `tui/toolbar_test.go` at 180, 120, 100, 80 and 50 columns, the browser step "the top bar in groups, and its menus" at 1400, 1101, 1100, 900, 760 and 420 px (one line, nothing off the edge, each menu's rows, and picks from them doing their work), screenshots in both themes, and all the suites but the live ones.
 
 - **N-378** · raised `2026-1222-1421-n355-n356-n357-read-only-ask-first-real-transaction` · value low
   The web e2e step "go to and rename an alias and a column" failed once on

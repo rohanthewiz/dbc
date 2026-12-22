@@ -43,7 +43,7 @@ func pipelineTabs(t *testing.T, e *env, p *rod.Page) {
 	}
 
 	// ── the browser's Pipelines section ───────────────────────────────────
-	clickSel(t, p, "#scripts-btn", proto.InputMouseButtonLeft)
+	openScripts(t, p)
 	waitFor(t, p, "the browser's pipeline examples", `() =>
 	  document.querySelectorAll(".slist .srow.pexample").length >= 3 &&
 	  [...document.querySelectorAll(".slist .snote")].some((n) => /copy an example/.test(n.textContent))`)

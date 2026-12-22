@@ -33,8 +33,8 @@ type Workbench struct {
 
 // Render returns the whole document.
 //
-//	┌ topbar: dbc · connection · [transaction open, Commit, Rollback] · ▶ Run ▶▶ Run all ◈ Explain ■ Stop ⟲ History ▷ Scripts ◷ Runs ✦ ✎ ◐ ┐
-//	  (a script tab: dbc · ▷ name.go ● · ▶ Run ✓ Check ⤓ Save ■ Stop ⟲ History ▷ Scripts ✦ ◐)
+//	┌ topbar: dbc · connection · [transaction open, Commit, Rollback] · ▶ Run ▾ ■ Stop · + New ▾ · ⟲ History ◷ Runs · ✦ ✎ ◐ ┐
+//	  (a script tab: dbc · ▷ name.go ● · ▶ Run ✓ Check ⤓ Save ■ Stop · the rest as above)
 //	  (a pipeline tab: the same with ⛓ name.json ●, and its canvas in the editor's place;
 //	   a job tab: ⧉ name.json ●, its DAG canvas — or its runs — in the editor's place;
 //	   a design tab ◇: a query tab with the query designer's canvas in the editor's place)
@@ -245,27 +245,40 @@ func (p Workbench) topbar(b *element.Builder) any {
 			b.Button("id", "tx-rollback", "type", "button", "title", "Roll back the open transaction").T("Rollback"),
 		),
 		b.SpanClass("busy", "id", "busy", "hidden", "hidden").T("●"),
+		// The bar's groups, most used first (N-359): what runs, what starts
+		// something new, the past, and the panes. Below 1100 px the last two
+		// are rows of ⋯ instead, so the bar keeps to its line. The menus are
+		// app.js's ("the top bar's menus").
 		b.DivClass("actions").R(
-			b.Button("id", "run", "type", "button", "title", tip("Run the statement under the caret", "run")).T("▶ Run"),
-			b.Button("id", "run-all", "type", "button", "title", tip("Run every statement", "run-all")).T("▶▶ Run all"),
-			// a script tab's two (app.js "script tabs"); hidden in a query
-			// tab by the stylesheet, as Run all and Explain are in a script tab
-			b.Button("id", "check-btn", "type", "button",
-				"title", "Compile the script without running it, and list what is wrong (errors are also marked as you type)").T("✓ Check"),
-			b.Button("id", "save-btn", "type", "button", "title", tip("Save the script", "save")+" — Run saves first too").T("⤓ Save"),
-			b.Button("id", "explain-btn", "type", "button",
-				"title", "Explain the statement under the caret ("+key("explain")+" with nothing selected; "+key("analyze")+" analyzes)").T("◈ Explain"),
-			// a new design tab: the query designer (designer.js, web/design.go)
-			b.Button("id", "design-btn", "type", "button",
-				"title", tip("Design a query on a canvas — checked for correctness and speed as you build it", "design")).T("◇ Design"),
-			b.Button("id", "stop", "type", "button", "disabled", "disabled", "title", tip("Stop the run or connect", "stop")).T("■ Stop"),
-			b.Button("id", "history-btn", "type", "button", "title", tip("Past statements, here and in the TUI", "history")).T("⟲ History"),
-			b.Button("id", "scripts-btn", "type", "button", "title", tip("Go scripts, pipelines and jobs: run, edit, start one", "scripts")).T("▷ Scripts"),
-			b.Button("id", "runs-btn", "type", "button", "title", tip("Every run of a job or a pipeline, drilled into", "runs")).T("◷ Runs"),
-			b.Button("id", "chat-btn", "type", "button", "title", tip("The assistant: ask about the query or result", "chat")).T("✦ Assistant"),
-			// the Learn SQL pane (learn.js): the interactive SQL course
-			b.Button("id", "learn-btn", "type", "button", "title", tip("Learn SQL: an interactive course, from SELECT to window functions", "learn")).T("✎ Learn"),
-			b.ButtonClass("iconbtn", "id", "theme-btn", "type", "button", "title", "Switch light / dark", "aria-label", "Switch light / dark").T("◐"),
+			b.DivClass("agroup").R(
+				b.DivClass("split").R(
+					b.Button("id", "run", "type", "button", "title", tip("Run the statement under the caret", "run")).T("▶ Run"),
+					b.Button("id", "run-menu", "type", "button", "aria-haspopup", "menu", "aria-label", "Other ways to run",
+						"title", "Run every statement ("+key("run-all")+"), explain ("+key("explain")+"), explain analyze ("+key("analyze")+")").T("▾"),
+				),
+				// a script, pipeline or job tab's two (app.js "script tabs"),
+				// in place of Run's menu; hidden in a query tab by the stylesheet
+				b.Button("id", "check-btn", "type", "button",
+					"title", "Compile the script without running it, and list what is wrong (errors are also marked as you type)").T("✓ Check"),
+				b.Button("id", "save-btn", "type", "button", "title", tip("Save the script", "save")+" — Run saves first too").T("⤓ Save"),
+				b.Button("id", "stop", "type", "button", "disabled", "disabled", "title", tip("Stop the run or connect", "stop")).T("■ Stop"),
+			),
+			b.DivClass("agroup").R(
+				b.Button("id", "new-btn", "type", "button", "aria-haspopup", "menu",
+					"title", "A new query tab, design, Go script, pipeline or job — or open one ("+key("scripts")+")").T("+ New ▾"),
+			),
+			b.DivClass("agroup", "data-fold", "").R(
+				b.Button("id", "history-btn", "type", "button", "title", tip("Past statements, here and in the TUI", "history")).T("⟲ History"),
+				b.Button("id", "runs-btn", "type", "button", "title", tip("Every run of a job or a pipeline, drilled into", "runs")).T("◷ Runs"),
+			),
+			b.DivClass("agroup", "data-fold", "").R(
+				b.Button("id", "chat-btn", "type", "button", "title", tip("The assistant: ask about the query or result", "chat")).T("✦ Assistant"),
+				// the Learn SQL pane (learn.js): the interactive SQL course
+				b.Button("id", "learn-btn", "type", "button", "title", tip("Learn SQL: an interactive course, from SELECT to window functions", "learn")).T("✎ Learn"),
+				b.ButtonClass("iconbtn", "id", "theme-btn", "type", "button", "title", "Switch light / dark", "aria-label", "Switch light / dark").T("◐"),
+			),
+			b.Button("id", "more-btn", "type", "button", "aria-haspopup", "menu", "aria-label", "More: history, runs, the assistant, Learn SQL",
+				"title", "History, runs, the assistant, Learn SQL, light or dark").T("⋯"),
 		),
 	)
 	return nil

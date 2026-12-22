@@ -151,7 +151,7 @@ var Sections = []Section{
 	}},
 
 	{Name: "Script tabs", UI: Web, Rows: []Row{
-		{Keys: "{scripts} · ▷ Scripts", What: "the scripts browser: Enter runs · Shift+Enter edits · F2 renames · Ctrl+Delete trashes · Alt+N new"},
+		{Keys: "{scripts} · + New ▾", What: "the scripts browser: Enter runs · Shift+Enter edits · F2 renames · Ctrl+Delete trashes · Alt+N new"},
 		{Keys: "{run:1} · ▶ Run", What: "save the script, then run it"},
 		{Keys: "{save}", What: "save it (a script never autosaves; unsaved edits survive a reload in this browser)"},
 		{Keys: "✓ Check", What: "compile it without running — errors are also marked as you type, each message shown after its line"},
@@ -162,7 +162,7 @@ var Sections = []Section{
 		{Keys: "Result 1 · 2 · 3", What: "on the results bar: each result the script showed"},
 	}},
 	{Name: "Design tabs", UI: Web, Rows: []Row{
-		{Keys: "{design} · ◇ Design", What: "a new design: a query built on a canvas, checked as you build it"},
+		{Keys: "{design} · + New ▾", What: "a new design: a query built on a canvas, checked as you build it"},
 		{Keys: "click · drag a table", What: "from the list on the left: onto the canvas, joined by its foreign keys (related tables are listed first)"},
 		{Keys: "tick a column · click a column", What: "show it in the result · its menu: aggregates, filter on it, sort by it"},
 		{Keys: "drag a column onto another table's", What: "join on those columns; click the join's label to change its kind — inner, left, full, has any, has none, summarize"},

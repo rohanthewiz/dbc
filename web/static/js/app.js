@@ -76,7 +76,7 @@
     findFilter: $("find-filter"), tableFind: $("table-find"), findLabel: $("find-label"),
 
     active: $("active-conn"), tx: $("tx"), txWord: $("tx-word"), txCommit: $("tx-commit"), txRollback: $("tx-rollback"), busy: $("busy"),
-    run: $("run"), runAll: $("run-all"), stop: $("stop"), history: $("history-btn"), scripts: $("scripts-btn"),
+    run: $("run"), runMenu: $("run-menu"), stop: $("stop"), history: $("history-btn"),
     check: $("check-btn"), save: $("save-btn"), rsets: $("rsets"),
     qtabs: $("qtabs"), theme: $("theme-btn"), help: $("help-btn"),
     splitter: $("splitter"), work: document.querySelector(".work"),
@@ -98,7 +98,7 @@
     els.busy.hidden = !busy;
     els.stop.disabled = !busy && !document.querySelector(".conn-item.connecting");
     const t = state.tab, hold = busy && !(t && (t.pipeline || t.job));
-    for (const b of [els.run, els.runAll]) b.setAttribute("aria-disabled", hold ? "true" : "false");
+    els.run.setAttribute("aria-disabled", hold ? "true" : "false");
     if (!busy && noteRun) { noteRun = null; drawNote(); }
   }
 
@@ -2394,11 +2394,41 @@
 
   const held = (b) => b.getAttribute("aria-disabled") === "true"; // see setBusy
   els.run.addEventListener("click", () => { if (!held(els.run)) run(false); });
-  els.runAll.addEventListener("click", () => { if (!held(els.runAll)) run(true); });
   els.stop.addEventListener("click", stop);
   els.history.addEventListener("click", history);
-  els.scripts.addEventListener("click", scripts);
   $("runs-btn").addEventListener("click", () => runsKit.open());
+
+  // ── the top bar's menus ────────────────────────────────────────────────
+  //
+  //   [▶ Run|▾] [■ Stop]   [+ New ▾]   [⟲ History] [◷ Runs]   [✦ Assistant] [✎ Learn] [◐]
+  //                                    └──────── below 1100 px: [⋯] ────────┘
+  //
+  // Each row is one of the table's commands (commands.js), so it has the
+  // command's key and says why it cannot run.
+  function row(id, label, why) {
+    const c = dbc.commands.get(id);
+    return { label, key: c.key, why: why || dbc.commands.lacks(c), act: () => dbc.commands.perform(c) };
+  }
+  const topMenu = (id, items) => $(id).addEventListener("click", () => dbc.menu.at($(id), items()));
+  topMenu("run-menu", () => {
+    const busy = held(els.run) ? "a run is going" : "";
+    const design = state.tab && state.tab.design ? "a design is one statement" : "";
+    return [row("run", "▶ Run the statement", busy), row("run-all", "▶▶ Run every statement", busy || design), { head: "" },
+      row("explain", "◈ Explain", busy), row("analyze", "◈ Explain analyze (runs it, timed)", busy)];
+  });
+  topMenu("new-btn", () => [{ head: "new" }, row("new-tab", "Query tab"), row("design", "◇ Query design, on a canvas"),
+    row("new-script", "▷ Go script…"), row("new-pipeline", "⧉ Pipeline…"), row("new-job", "⛁ Job of pipelines…"),
+    { head: "open" }, row("scripts", "Scripts, pipelines and jobs…"), row("designs", "Saved designs…")]);
+  topMenu("more-btn", () => {
+    const on = (id) => ($(id).classList.contains("on") ? "● " : "");
+    return [row("history", "⟲ History…"), row("runs", "◷ Runs of pipelines and jobs…"), { head: "" },
+      row("chat", on("chat-btn") + "✦ Assistant"), row("learn", on("learn-btn") + "✎ Learn SQL"), row("theme", "◐ Switch light / dark"),
+      { head: "" }, row("keys", "Every command and key…")];
+  });
+  dbc.cmd.newScript = () => scriptKit.newMenu($("new-btn"));
+  dbc.cmd.newPipeline = () => pipeKit.newPipeline();
+  dbc.cmd.newJob = () => jobKit.newJob();
+
   els.save.addEventListener("click", () => saveNow(state.tab));
   els.check.addEventListener("click", () => checkNow(state.tab));
 
@@ -3301,7 +3331,7 @@
   // design writes, kept there on every analysis — so ▶ Run, ◈ Explain,
   // the history and the assistant need nothing of their own here.
   //
-  //   topbar   ◇ Design (Alt+D) opens one; a table's right-click
+  //   topbar   + New ▾ (Alt+D) opens one; a table's right-click
   //            "Design a query from it" opens one on that table
   //   editor   the canvas (.design-mode hides the editor under it)
   //   results  the grid and the plan, as for a query tab
@@ -3512,7 +3542,6 @@
     newDesign("", { design: r.analysis.design, conn: t.conn, sql: r.analysis.sql });
     log("ok", "opened the query as a design — its Guide judges it, its Story tells it");
   }
-  $("design-btn").addEventListener("click", () => newDesign(""));
 
   // ── the Runs view ──────────────────────────────────────────────────────
   // Every run of a job or a pipeline, and a run page drilling into one
@@ -3635,11 +3664,11 @@
     if (!job) els.app.classList.remove("job-runs"); // the job kit sets it while its run page is up
     els.app.classList.toggle("pipe-json", pipe && (job ? jobKit.json(t.job) : pipeKit.json(t.pipeline)));
     els.app.classList.toggle("design-mode", !!(t && t.design));
-    els.run.title = pipe ? "Save the " + what + ", then run it (Ctrl+Enter)" :
-      on ? "Save the script, then run it (Ctrl+Enter)" : "Run the statement under the caret (Ctrl+Enter)";
+    els.run.title = pipe ? "Save the " + what + ", then run it (" + keyOf("run") + ")" :
+      (on ? "Save the script, then run it (" : "Run the statement under the caret (") + keyOf("run") + ")";
     els.check.title = pipe ? "Check the " + what + " without running it, and list what is wrong (marked on the canvas as you edit)" :
       "Compile the script without running it, and list what is wrong (errors are also marked as you type)";
-    els.save.title = pipe ? "Save the " + what + " (Ctrl+S) — Run saves first too" : "Save the script (Ctrl+S) — Run saves first too";
+    els.save.title = pipe ? "Save the " + what + " (" + keyOf("save") + ") — Run saves first too" : "Save the script (" + keyOf("save") + ") — Run saves first too";
   }
 
   // drawScriptHead is the header for a script or pipeline tab: its name,

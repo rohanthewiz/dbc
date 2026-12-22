@@ -4,7 +4,7 @@
 // loaded here as a file — mounted into #plan. This module is the glue the
 // workbench adds around it, the TUI's Plan-tab actions:
 //
-//   Ctrl+X / Ctrl+Shift+X (the editor), ◈ Explain   explain / analyze the caret's statement
+//   Ctrl+X / Ctrl+Shift+X (the editor), Run ▾   explain / analyze the caret's statement
 //   e / a                                         explain the plan's statement again / analyze it
 //   y / Y                                         copy the plan as text / the engine's own output
 //   m                                             copy the plan as a Mermaid chart
@@ -240,8 +240,6 @@
     const f = acts[e.key];
     if (f) { e.preventDefault(); f(); }
   });
-
-  $("explain-btn").addEventListener("click", (e) => explain(e.shiftKey, false));
 
   // reset drops the view — another query tab is coming on screen, whose
   // plan (if it has one) onState loads. Plan seqs are per query tab, so a

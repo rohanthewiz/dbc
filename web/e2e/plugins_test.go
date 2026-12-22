@@ -8,7 +8,6 @@ import (
 
 	"github.com/go-rod/rod"
 	"github.com/go-rod/rod/lib/input"
-	"github.com/go-rod/rod/lib/proto"
 )
 
 // pluginFiles is Phase 6's user plugins in the browser — a Go file in
@@ -58,7 +57,7 @@ func pluginFiles(t *testing.T, e *env, p *rod.Page) {
 	plugTab := func() { t.Helper(); openFrom("plugin", "mask_email.go", "◈ mask_email.go") }
 
 	// ── the browser's Plugins section ─────────────────────────────────────
-	clickSel(t, p, "#scripts-btn", proto.InputMouseButtonLeft)
+	openScripts(t, p)
 	waitFor(t, p, "the plugin examples and the empty note", `() =>
 	  document.querySelectorAll(".slist .srow.plexample").length === 4 &&
 	  [...document.querySelectorAll(".slist .snote")].some((n) => /New ▾ → Plugin/.test(n.textContent))`)

@@ -81,7 +81,7 @@ func scriptTabs(t *testing.T, e *env, p *rod.Page) {
 	}
 
 	// ── the browser, on an empty scripts dir ──────────────────────────────
-	clickSel(t, p, "#scripts-btn", proto.InputMouseButtonLeft)
+	openScripts(t, p)
 	waitFor(t, p, "the scripts browser", `() => !!document.querySelector(".modal.scripts .slist")`)
 	got := evalStr(t, p, `() => [document.querySelectorAll(".slist .srow.template").length > 0,
 	  document.querySelectorAll(".slist .srow.example").length > 0,

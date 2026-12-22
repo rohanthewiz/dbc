@@ -108,7 +108,7 @@ func jobTabs(t *testing.T, e *env, p *rod.Page) {
 	}
 
 	// ── the browser's Jobs section, and the example copied ───────────────
-	clickSel(t, p, "#scripts-btn", proto.InputMouseButtonLeft)
+	openScripts(t, p)
 	waitFor(t, p, "the browser's job example", `() =>
 	  [...document.querySelectorAll(".slist .srow.jexample")].some((r) => r.dataset.name === "nightly.json")`)
 	eval(t, p, `() => [...document.querySelectorAll(".slist .srow.jexample")].find((r) => r.dataset.name === "nightly.json")
@@ -270,7 +270,7 @@ func jobTabs(t *testing.T, e *env, p *rod.Page) {
 	    localStorage.getItem("dbc.job.draft." + me + ":e2e_nightly.json") === null; }`)
 
 	// ── + New ▾ → Job, one step dropped in, a live run stopped ───────────
-	clickSel(t, p, "#scripts-btn", proto.InputMouseButtonLeft)
+	openScripts(t, p)
 	waitFor(t, p, "the browser, the job listed", `() => [...document.querySelectorAll(".slist .srow.job")].some((r) => r.dataset.name === "e2e_nightly.json")`)
 	eval(t, p, `() => document.querySelector(".modal .mfoot button.primary").click()`)
 	waitFor(t, p, "the New menu", `() => !!document.querySelector(".menu")`)

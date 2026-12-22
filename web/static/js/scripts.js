@@ -440,6 +440,14 @@
       await makePlugin(name, r.text, "Copy the example plugin " + name);
     }
 
+    // newMenu lists the templates under button, for one to start from: the
+    // top bar's + New ▾ → Script, without the browser
+    async function newMenu(button) {
+      let r;
+      try { r = await list(); } catch (err) { log("err", "scripts: " + err.message); return; }
+      dbc.menu.at(button, [{ head: "new script from" }].concat(r.templates.map((t) => ({ label: t.title, act: () => newFrom(t) }))));
+    }
+
     async function newFrom(tpl) {
       let r;
       try {
@@ -555,7 +563,7 @@
     }
 
     // ── the browser ────────────────────────────────────────────────────
-    // Ctrl+O, ▷ Scripts. One list in sections, filtered by name and
+    // Ctrl+O, + New ▾. One list in sections, filtered by name and
     // description as you type:
     //
     //	┌ Scripts · ~/.config/dbc/scripts ─────────────────────────────┐
@@ -1071,7 +1079,7 @@
     }
 
     return {
-      key, load, save, edited, check, flush, forget, onEvent, browse, rename, duplicate, trash, copyPath, register,
+      key, load, save, edited, check, flush, forget, onEvent, browse, newMenu, rename, duplicate, trash, copyPath, register,
       entry: (name) => files.get(name) || null,
       dirty: (name) => isDirty(files.get(name)),
       diags: (name) => (files.get(name) || {}).diags || [],

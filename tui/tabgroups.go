@@ -124,13 +124,33 @@ var groupHues = [2][6]string{
 // groupColor is g's colour under the palette in use. Read at paint time,
 // never cached, so a cats theme change restyles the chips with everything
 // else.
-func (m *Model) groupColor(g *tabGroup) Color {
-	set := 0
-	if lightBg(m.st.pal.Bg) {
-		set = 1
+func (m *Model) groupColor(g *tabGroup) Color { return m.hue(m.groupHue(g)) }
+
+// groupHue is the hue g is drawn in. A connection group whose connection
+// has a colour of its own (config.Care) takes that. Any other keeps the one
+// it was given, unless a connection has claimed it: a scratch group in the
+// red that marks production would say the wrong thing, so it moves on to
+// the next hue no connection uses. With all six claimed it stays.
+func (m *Model) groupHue(g *tabGroup) int {
+	if g.isConn() {
+		if h, ok := careHues[m.cfg.CareFor(g.conn).Color]; ok {
+			return h
+		}
 	}
-	n := len(groupHues[set])
-	return hex(groupHues[set][((g.color%n)+n)%n])
+	claimed := map[int]bool{}
+	for _, cn := range m.cfg.Conns() {
+		if h, ok := careHues[cn.Color]; ok {
+			claimed[h] = true
+		}
+	}
+	n := len(groupHues[0])
+	own := ((g.color % n) + n) % n
+	for d := range n {
+		if h := (own + d) % n; !claimed[h] {
+			return h
+		}
+	}
+	return own
 }
 
 // lightBg reports whether a palette background is a light one, by its
@@ -149,7 +169,7 @@ func lightBg(bg string) bool {
 func (m *Model) nextGroupColor() int {
 	used := map[int]bool{}
 	for _, g := range m.groups {
-		used[g.color] = true
+		used[g.color], used[m.groupHue(g)] = true, true
 	}
 	for c := range len(groupHues[0]) {
 		if !used[c] {
@@ -519,10 +539,22 @@ func (m *Model) groupChipText(i int) (string, *tabGroup, bool) {
 	}
 	if g.collapsed {
 		if n := m.groupHiddenCount(g); n > 0 {
-			return fmt.Sprintf(" %s +%d ", g.name, n), g, true
+			return fmt.Sprintf(" %s +%d ", m.groupTitle(g), n), g, true
 		}
 	}
-	return " " + g.name + " ", g, true
+	return " " + m.groupTitle(g) + " ", g, true
+}
+
+// groupTitle is g's name with its connection's label, when it is a
+// connection group and the connection has one: "ProdDr (prod)". The tabs
+// in it then need not repeat it (tabParts).
+func (m *Model) groupTitle(g *tabGroup) string {
+	if g.isConn() {
+		if l := m.cfg.CareFor(g.conn).Label; l != "" {
+			return g.name + " (" + l + ")"
+		}
+	}
+	return g.name
 }
 
 // describeGroup is a group's one-line summary for menu heads and the

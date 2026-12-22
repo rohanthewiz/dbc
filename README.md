@@ -149,6 +149,29 @@ The ad-hoc `--dsn` takes an envelope too, so a script or a cron line can carry
 one in place of the password (`dbc --driver postgres --dsn 'enc:v1:…' …`); it
 is used as sealed, with no `${VAR}` expansion, as a `--dsn` always is.
 
+### Marking a connection
+
+`label` and `color` mark a connection, so that production does not look
+like a scratch database. Both are optional, and both are in the connection
+forms too.
+
+```toml
+[[connection]]
+name   = "ProdDr"
+driver = "postgres"
+dsn    = "postgres://app:${PGPASS}@proddr.example.com/app"
+label  = "prod"              # a word or two, at most 16 characters
+color  = "red"               # red | yellow | green | teal | blue | purple
+```
+
+The colour is on the connection's row, on its tabs, on its name (the header
+in `dbc web`, the status bar in the TUI) and on a line over the editor while
+the tab is on it. The label is written out beside it, so nothing rests on
+colour alone; `dbc conns` lists it as well. A connection's
+[tab group](#tab-groups) takes its colour, and no other group is drawn in a
+colour a connection uses. The server's other databases (`ProdDr/analytics`)
+are marked as it is.
+
 ### Levels of introspection
 
 `introspect` says how much of a database dbc reads without being asked: on
@@ -546,9 +569,11 @@ the same form as `dbc web`'s **+** (see
 [the browser workbench](#the-browser-workbench-dbc-web)): name, driver,
 *Enter as* **Fields** (host, port, user, password, database and options —
 or a file for SQLite and bytdb) or the whole **DSN**, TLS for Postgres and
-MySQL, the [level of introspection](#levels-of-introspection) (the line
+MySQL, a [label and a colour](#marking-a-connection), the
+[level of introspection](#levels-of-introspection) (the line
 under the form says what the level under the cursor reads), and whether
-the assistant may see result rows. `Tab`/`Shift+Tab` (or
+the assistant may see result rows. On a short terminal the rows scroll with
+the focus. `Tab`/`Shift+Tab` (or
 `↑`/`↓`) move between the controls, `←`/`→` or `Space` change a choice,
 and a click works everywhere. **Test connection** (`Ctrl+T`) dials, pings
 and closes, and says how long it took or the driver's error, inside the
@@ -562,8 +587,8 @@ password withheld as in the browser (leave it empty to keep it; the DSN as
 text starts empty, meaning "keep the saved one"). **Remove…** asks first.
 The connection dbc is on can't be renamed, given a new DSN, driver or TLS,
 or removed — disconnect (`x`) or switch first — though whether the
-assistant may see its rows, and its level of introspection, can change at
-any time (a new level shows at the next refresh). A rename takes the
+assistant may see its rows, its level of introspection, its label and its
+colour can change at any time (a new level shows at the next refresh). A rename takes the
 connection's schema picks along. The config file's connections are changed
 in the file: their Edit and Remove rows say so.
 
@@ -1900,7 +1925,8 @@ them.
 
 **Adding connections.** The **+** beside *Connections* opens a menu:
 **Add a connection…** and **Postgres in Docker…**. The first opens a form: name,
-driver, the connection itself, [TLS](#tls), **Introspect** (how much of the
+driver, the connection itself, [TLS](#tls), a **Label** and a **Color**
+(see [Marking a connection](#marking-a-connection)), **Introspect** (how much of the
 database dbc reads unasked: see
 [Levels of introspection](#levels-of-introspection)), and whether the
 assistant may see result rows (`ai_rows`). *Enter as* switches between **Fields** (host, port,

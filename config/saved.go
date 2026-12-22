@@ -78,6 +78,8 @@ type SavedConn struct {
 	// unset, so an entry that never chose a level keeps following the
 	// config file's introspect rather than pinning today's.
 	Introspect string `toml:"introspect,omitempty"`
+	// Care is Connection.Care: label and color, left out when unset.
+	Care
 	// Added orders the sidebar in dbc web (after the config file's). It is
 	// kept across an edit so an edited entry does not move.
 	Added time.Time `toml:"added"`
@@ -330,8 +332,10 @@ func (c *Config) MergeSaved(saved []SavedConn, knownDriver func(string) bool) []
 				sc.Name, level, quotedLevels(), c.IntrospectDefault()))
 			level = ""
 		}
+		care := sc.Care
+		w = append(w, care.settle(sc.Name)...)
 		if err := c.AddConn(Connection{Name: sc.Name, Driver: sc.Driver, DSN: dsn,
-			TLSOpts: tlsOpts, AIRows: sc.AIRows, Introspect: level, Web: true}); err != nil {
+			TLSOpts: tlsOpts, AIRows: sc.AIRows, Introspect: level, Care: care, Web: true}); err != nil {
 			warns = append(warns, fmt.Sprintf(
 				"saved connection %q skipped: a connection by that name is already defined "+
 					"(rename one of them, in the config file or in dbc web)", sc.Name))

@@ -274,3 +274,32 @@ func TestIntrospectRidesTheForm(t *testing.T) {
 		t.Fatalf("a level that is none = %v", err)
 	}
 }
+
+// A label and a color ride the form as ai_rows does: they change on a
+// connection in use, keep its pool, and a hand-made value is refused.
+func TestCareRidesTheForm(t *testing.T) {
+	e, dir := newEditor(t)
+	path := filepath.Join(dir, "a.db")
+	if _, err := e.Add(Form{Name: "a", Driver: "sqlite", DSN: path}); err != nil {
+		t.Fatal(err)
+	}
+	busy := func(string) error { return errors.New("in use") }
+	want := config.Care{Label: "prod", Color: "red"}
+	res, err := e.Edit("a", Form{Name: "a", Driver: "sqlite", Care: config.Care{Label: " prod ", Color: "RED"}}, busy)
+	if err != nil || res.Reconnects {
+		t.Fatalf("marking a connection in use: %+v, %v", res, err)
+	}
+	if got := e.Cfg.CareFor("a"); got != want {
+		t.Errorf("the running config has %+v, want %+v", got, want)
+	}
+	if sc, ok, err := e.Saved.Get("a"); err != nil || !ok || sc.Care != want {
+		t.Errorf("the saved file has %+v (%v, %v), want %+v", sc.Care, ok, err, want)
+	}
+	if _, err = e.Edit("a", Form{Name: "a", Driver: "sqlite", Care: config.Care{Color: "crimson"}}, nil); err == nil ||
+		!strings.Contains(err.Error(), `not "crimson"`) {
+		t.Errorf("a color dbc has not: %v", err)
+	}
+	if _, err = e.Edit("a", Form{Name: "a", Driver: "sqlite", Care: config.Care{Label: strings.Repeat("x", 17)}}, nil); err == nil {
+		t.Error("a 17-letter label was taken")
+	}
+}

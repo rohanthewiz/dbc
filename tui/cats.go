@@ -171,6 +171,7 @@ func (m *Model) catsFrame(ev cats.Event) tea.Cmd {
 		if p, ok := theme.FromHost(t.Colors); ok && p != m.st.pal {
 			m.st = newStyles(p)
 			m.st.lowColor = m.lowColor
+			m.refreshConns() // its rows hold their colours (care.go)
 			name := t.Name
 			if name == "" {
 				name = "host"

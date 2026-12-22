@@ -47,6 +47,10 @@ func (m *Model) refreshConns() {
 			sub += " · tls"
 		}
 		it := listItem{label: c.Name, sub: sub, data: c.Name}
+		if col, ok := m.careColor(c.Care); ok {
+			it.labelSt = &Style{Fg: col}
+		}
+		it.tag, it.tagSt = m.careChip(c.Care)
 		switch {
 		case on != "" && c.Name == on:
 			it.mark = "●"

@@ -40,10 +40,11 @@ import (
 // "In use" is the TUI's one connection: the active one (or one of its other
 // databases), or the one still dialing. An edit that would change what it
 // dials, or a removal, is refused while it is — disconnecting first is one
-// key (x) — as dbc web refuses while a query tab is on it. ai_rows and the
-// level of introspection may change at any time: the assistant reads the
-// one afresh for each question, the workspace the other for each catalog
-// read, so a new level shows at the connection's next refresh.
+// key (x) — as dbc web refuses while a query tab is on it. ai_rows, the
+// level of introspection, the label and the color may change at any time:
+// the assistant reads the first afresh for each question, the workspace the
+// second for each catalog read (a new level shows at the connection's next
+// refresh), and every frame the last two.
 //
 // A Save runs in Update rather than as a command: it is a few milliseconds
 // of file write under a lock, and doing it inline lets the form stay open
@@ -71,6 +72,8 @@ const (
 	cfTLSCert
 	cfTLSKey
 	cfTLSKeyPass
+	cfLabel // the label's field and the colour's swatches share a row
+	cfColor
 	cfIntrospect
 	cfAIRows
 	cfTest
@@ -101,6 +104,13 @@ var cfIntrospectHints = map[string]string{
 	config.IntrospectNames: "names: schema names only — no counts, no \"all schemas\"; completion reads the open schema and search_path.",
 	config.IntrospectOff:   "off: read nothing on connect; a refresh (r) lists the tables, as names does.",
 }
+
+// cfColors are the Color swatches: "" is none.
+var cfColors = append([]string{""}, config.ConnColors...)
+
+// cfCareHint is the form's message line while the Label or the Color has
+// the focus: what the two do is not to be guessed from a word and six dots.
+const cfCareHint = "Label and color mark the connection's row, its tabs and a line over the editor. \"prod\" in red, say."
 
 // cfDSNExamples is what the DSN field shows while empty, per driver — the
 // same examples dbc web's form gives.
@@ -135,6 +145,7 @@ type connFormModal struct {
 	// introspect is a cfIntrospectLevels entry: the connection's level of
 	// introspection, "" for the global default
 	introspect string
+	color      string // a cfColors entry; the label is a field
 
 	fields map[cfCtl]*editor // every text control, made once
 
@@ -161,7 +172,8 @@ type connFormModal struct {
 	modeR   [2]Rect
 	tlsR    []Rect
 	introR  []Rect
-	content int // rows the last layout needed, for size
+	colorR  []Rect
+	content int // lines the last layout needed
 }
 
 // connTestMsg is a test's answer, for the form that asked (seq).
@@ -174,7 +186,7 @@ type connTestMsg struct {
 func newConnForm() *connFormModal {
 	cf := &connFormModal{driver: "postgres", fields: map[cfCtl]*editor{}, hovered: cfNone, rects: map[cfCtl]Rect{}}
 	for _, c := range []cfCtl{cfName, cfHost, cfPort, cfUser, cfPassword, cfDatabase, cfFile, cfOptions,
-		cfDSN, cfTLSCA, cfTLSCert, cfTLSKey, cfTLSKeyPass} {
+		cfDSN, cfTLSCA, cfTLSCert, cfTLSKey, cfTLSKeyPass, cfLabel} {
 		cf.fields[c] = newEditor(true)
 	}
 	cf.fields[cfName].placeholder = "prod-reports"
@@ -235,6 +247,10 @@ func (cf *connFormModal) fill(sc config.SavedConn) {
 	if lvl, ok := config.ParseIntrospect(sc.Introspect); ok {
 		cf.introspect = lvl
 	}
+	if col, ok := config.ParseColor(sc.Color); ok { // likewise
+		cf.color = col
+	}
+	cf.set(cfLabel, sc.Label)
 	cf.set(cfName, sc.Name)
 	// the TLS settings as saved — ${VAR}s and relative paths as typed — so
 	// saving does not pin them to today's expansion
@@ -320,7 +336,7 @@ func (cf *connFormModal) rows() []cfCtl {
 			out = append(out, cfTLSCA, cfTLSCert, cfTLSKey, cfTLSKeyPass, cfTLSHint)
 		}
 	}
-	return append(out, cfIntrospect, cfAIRows)
+	return append(out, cfLabel, cfIntrospect, cfAIRows)
 }
 
 // order is the focus order: the rows' controls, then the buttons.
@@ -331,6 +347,8 @@ func (cf *connFormModal) order() []cfCtl {
 		case cfDSNHint, cfTLSHint:
 		case cfHost:
 			out = append(out, cfHost, cfPort)
+		case cfLabel:
+			out = append(out, cfLabel, cfColor)
 		default:
 			out = append(out, r)
 		}
@@ -388,7 +406,8 @@ func (cf *connFormModal) dirty() bool {
 // fields as parts (or nothing, on an untouched edit, to keep the DSN), the
 // DSN text otherwise, and TLS only for a server engine.
 func (cf *connFormModal) form() connedit.Form {
-	f := connedit.Form{Name: cf.fields[cfName].Text(), Driver: cf.driver, AIRows: cf.aiRows, Introspect: cf.introspect}
+	f := connedit.Form{Name: cf.fields[cfName].Text(), Driver: cf.driver, AIRows: cf.aiRows, Introspect: cf.introspect,
+		Care: config.Care{Label: cf.fields[cfLabel].Text(), Color: cf.color}}
 	if cf.asDSN {
 		f.DSN = cf.fields[cfDSN].Text()
 	} else if cf.dirty() {
@@ -473,14 +492,58 @@ func chipRows(labels []string, x0, inner int) (pos [][2]int, lines int) {
 	return pos, line + 1
 }
 
-func (cf *connFormModal) draw(m *Model, s Surface) *caret {
+// rowAt is the line, from the first row's, that the focused control's row
+// starts on, and how many lines all the rows take; tlsLines is how many the
+// TLS chips wrap onto.
+func (cf *connFormModal) rowAt(tlsLines int) (at, lines int) {
+	row := cf.focus
+	switch row {
+	case cfPort:
+		row = cfHost
+	case cfColor:
+		row = cfLabel
+	}
+	at = -1
+	for _, r := range cf.rows() {
+		if r == row {
+			at = lines
+		}
+		lines += pick(r == cfTLS, tlsLines, 1)
+	}
+	if at < 0 {
+		at = lines - 1 // a button: they come after the last row
+	}
+	return at, lines
+}
+
+// draw draws the rows, the message over the buttons, and the buttons:
+//
+//	rows            the form's, scrolled to the focus when a short terminal
+//	 …              has not room for them all (▴ ▾ at the right edge)
+//	(blank)
+//	message ×3
+//	[Test] [Save] [Cancel]
+func (cf *connFormModal) draw(m *Model, full Surface) *caret {
 	bg := m.st.panel
+	// s is the rows' part. They are drawn at y - top; what falls outside
+	// is clipped, and shown keeps it from being clicked
+	s := full.Sub(Rect{0, 0, full.W(), max(1, full.H()-5)})
+	_, tlsLines := chipRows(cfTLSLabels(), cfLabelW, s.W())
+	at, lines := cf.rowAt(tlsLines)
+	top := 0
+	if lines > s.H() {
+		top = max(0, min(at-s.H()/2, lines-s.H()))
+	}
+	shown := func(r Rect) Rect { return intersect(r, s.Rect()) }
 	label := onBg(m.st.muted, bg)
 	var car *caret
 	clear(cf.rects)
 
 	field := func(c cfCtl, x, y, w int) {
 		sub := s.Sub(Rect{x, y, w, 1})
+		if sub.H() == 0 {
+			return // scrolled out of sight
+		}
 		cf.rects[c] = sub.Rect()
 		focused := cf.focus == c
 		cx, cy, ok := cf.fields[c].Draw(sub, m.st, m.st.raised, [2]int{}, focused)
@@ -503,14 +566,14 @@ func (cf *connFormModal) draw(m *Model, s Surface) *caret {
 			if n == cur {
 				st = pick(on, m.st.sel, m.st.buttonHover)
 			}
-			out = append(out, chip(s, pos[i][0], y+pos[i][1], labels[i], st))
+			out = append(out, shown(chip(s, pos[i][0], y+pos[i][1], labels[i], st)))
 		}
 		return out, lines
 	}
 	same := func(n string) string { return n }
 	fw := s.W() - cfLabelW - 1 // a text field's width
 
-	y := 0
+	y := -top
 	for _, r := range cf.rows() {
 		switch r {
 		case cfName:
@@ -576,21 +639,37 @@ func (cf *connFormModal) draw(m *Model, s Surface) *caret {
 			cf.introR, _ = chips(y, cfIntrospectLevels, cf.introspect, cf.focus == cfIntrospect, func(n string) string {
 				return orDefault(n, "default")
 			}) // 30 cells: never wraps
+		case cfLabel:
+			s.Put(1, y, "Label", label)
+			field(cfLabel, cfLabelW, y, 14)
+			cf.colorR = cf.drawSwatches(m, s, cfLabelW+16, y, label)
 		case cfAIRows:
 			box := pick(cf.aiRows, "[✓]", "[ ]")
 			st := pick(cf.focus == cfAIRows, m.st.sel, onBg(m.st.base, bg))
-			cf.rects[cfAIRows] = chip(s, cfLabelW, y, box+" Let the assistant see result rows (ai_rows)", st)
+			cf.rects[cfAIRows] = shown(chip(s, cfLabelW, y, box+" Let the assistant see result rows (ai_rows)", st))
 		}
 		y++
 	}
-	cf.content = y
+	cf.content = lines
+	if top > 0 {
+		s.PutRight(s.W(), 0, "▴", label)
+	}
+	if top+s.H() < lines {
+		s.PutRight(s.W(), s.H()-1, "▾", label)
+	}
+	s = full
 
 	// the message: a test's verdict or a refusal, wrapped onto up to three
-	// lines above the buttons. With nothing to say, the Introspect row's
-	// focus borrows the line for what its level reads (cfIntrospectHints).
+	// lines above the buttons. With nothing to say, a row whose choices need
+	// a word borrows the line while it has the focus.
 	msg, msgKind := cf.msg, cf.msgKind
-	if msg == "" && cf.focus == cfIntrospect {
-		msg, msgKind = cfIntrospectHints[cf.introspect], logInfo
+	if msg == "" {
+		switch cf.focus {
+		case cfIntrospect:
+			msg, msgKind = cfIntrospectHints[cf.introspect], logInfo
+		case cfLabel, cfColor:
+			msg, msgKind = cfCareHint, logInfo
+		}
 	}
 	if msg != "" {
 		st := m.st.muted
@@ -632,6 +711,40 @@ func (cf *connFormModal) draw(m *Model, s Surface) *caret {
 		s.PutRight(s.W()-1, by, hint, label)
 	}
 	return car
+}
+
+// drawSwatches draws the Color choices from column x: none, then a dot in
+// each colour, the picked one with its name, so that it is told by a word
+// and not only by its hue. It returns their rects, for clicks.
+//
+//	Label         prod            Color  none  ● red  ●  ●  ●  ●  ●
+func (cf *connFormModal) drawSwatches(m *Model, s Surface, x, y int, label Style) (rects []Rect) {
+	x = s.Put(x, y, "Color ", label)
+	for _, n := range cfColors {
+		text, st := " ● ", m.st.button
+		if n == "" {
+			text = " none "
+		}
+		col, isCol := m.careColor(config.Care{Color: n})
+		if isCol {
+			st = st.WithFg(col)
+		}
+		if n == cf.color {
+			if isCol {
+				text += n + " "
+				st = Style{Fg: m.st.base.Bg, Bg: col}.Bold()
+			} else {
+				st = m.st.buttonHover
+			}
+			if cf.focus == cfColor {
+				st = m.st.sel
+			}
+		}
+		r := chip(s, x, y, text, st)
+		x += r.W
+		rects = append(rects, intersect(r, s.Rect()))
+	}
+	return rects
 }
 
 func (cf *connFormModal) key(m *Model, k tea.KeyPressMsg) (tea.Cmd, bool) {
@@ -678,6 +791,11 @@ func (cf *connFormModal) key(m *Model, k tea.KeyPressMsg) (tea.Cmd, bool) {
 		if s == "left" || s == "right" || s == "space" {
 			i := slices.Index(cfIntrospectLevels, cf.introspect)
 			cf.introspect = cfIntrospectLevels[(i+pick(s == "left", len(cfIntrospectLevels)-1, 1))%len(cfIntrospectLevels)]
+		}
+	case cfColor:
+		if s == "left" || s == "right" || s == "space" {
+			i := slices.Index(cfColors, cf.color)
+			cf.color = cfColors[(i+pick(s == "left", len(cfColors)-1, 1))%len(cfColors)]
 		}
 	case cfAIRows:
 		if s == "space" {
@@ -730,6 +848,12 @@ func (cf *connFormModal) click(m *Model, x, y, clicks int, shift bool) (tea.Cmd,
 	for i, r := range cf.introR {
 		if r.Contains(x, y) {
 			cf.focus, cf.introspect = cfIntrospect, cfIntrospectLevels[i]
+			return nil, false
+		}
+	}
+	for i, r := range cf.colorR {
+		if r.Contains(x, y) {
+			cf.focus, cf.color = cfColor, cfColors[i]
 			return nil, false
 		}
 	}
@@ -878,8 +1002,8 @@ func (cf *connFormModal) save(m *Model) (tea.Cmd, bool) {
 // connInUse is the TUI's in-use rule for connedit, dbc web's "a query tab
 // is on it": a tab on the connection — or on one of its other databases,
 // whose pool shares its host and credentials — or still dialing it.
-// forEdit adds what may still change: ai_rows and the level of
-// introspection.
+// forEdit adds what may still change: ai_rows, the level of introspection,
+// the label and the color.
 func (m *Model) connInUse(forEdit bool) func(string) error {
 	return func(name string) error {
 		on := func(c string) bool { return c != "" && (c == name || m.baseOf(c) == name) }
@@ -906,7 +1030,7 @@ func (m *Model) connInUse(forEdit bool) func(string) error {
 			msg = fmt.Sprintf("tab %s is on %q — disconnect it (x in Connections) or switch it to another connection first", user.title, name)
 		}
 		if forEdit {
-			msg += " (the assistant's row access and the level of introspection can change while it is in use)"
+			msg += " (the assistant's row access, the level of introspection, the label and the color can change while it is in use)"
 		}
 		return &connedit.Error{Kind: connedit.Conflict, Msg: msg}
 	}

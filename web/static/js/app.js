@@ -188,6 +188,34 @@
     return best;
   }
 
+  // careOf is the label and colour that mark connection name (config.Care),
+  // read from its row, so another database of a server has its server's:
+  // {label, color}, each "" when unset.
+  function careOf(name) {
+    const b = name ? connItem(name) : null;
+    return { label: (b && b.dataset.label) || "", color: (b && b.dataset.color) || "" };
+  }
+
+  // drawCare marks the page for name, the connection the tab on screen is
+  // on ("" for none, as in a script, pipeline or job tab): its name in the
+  // header in its colour, its label written out beside it, and a line over
+  // the editor.
+  //
+  //   dbc  ProdDr prod        ▶ Run  …
+  //   ─────────────────────────────────
+  //    Query 1 prod   Query 2
+  //   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ .editor-wrap[data-color]
+  function drawCare(name) {
+    const c = careOf(name), chip = $("conn-label");
+    for (const e of [els.active, chip, $("editor-wrap")]) {
+      if (c.color) e.dataset.color = c.color; else delete e.dataset.color;
+    }
+    chip.textContent = c.label;
+    chip.hidden = !c.label;
+  }
+  // onNoConn: a tab whose code names its own connections, so it is on none
+  const onNoConn = (t) => !!(t && (t.script || t.pipeline || t.job));
+
   // markActive marks the active connection's row, and the row of the one
   // being connected to. A connection onto another of a server's databases
   // ("ProdDr/analytics", see config.DatabaseSep) has no row of its own:
@@ -208,6 +236,7 @@
       // muted, rather than leaving the header blank
       els.active.textContent = name || "not connected";
       els.active.classList.toggle("none", !name);
+      drawCare(name);
     }
     els.stop.disabled = !state.busy && !connecting;
     markInUse();
@@ -1423,7 +1452,8 @@
       if (ev.type === "conns") {
         dbc.conns.draw(d.conns);
         if (d.renamed) connRenamed(d.renamed.from, d.renamed.to);
-        markInUse(); // the rows are new: their marks and tooltips with them
+        drawCare(onNoConn(state.tab) ? "" : state.active); // its label or colour may have changed
+        renderTabs(); // on the tabs too; and the rows are new: their marks and tooltips (markInUse) with them
         syncResultTabs(); // an edit may have turned ai_rows on or off: canShare
         dbc.chat.refresh();
       } else if (ev.type === "inuse") {
@@ -4777,6 +4807,8 @@
     active: () => state.tab,
     under: connUnder,
     base: connBase,
+    care: careOf,
+    careColors: () => [...els.conns.querySelectorAll(".conn-item[data-color]")].map((b) => b.dataset.color),
     activate: (t) => activate(t),
     newTab: (g) => newTab(g),
     close: (t) => reallyClose(t),
@@ -4843,11 +4875,16 @@
             ((c && c.unsaved ? c.retry : t.retry) ? "; dbc web tries again" : "; the next edit tries again") }, "⚠"));
         }
       }
+      // the connection's mark: its colour along the tab's top edge (the
+      // bottom one is its group's), and its label, which a connection
+      // group's chip says for all its tabs
+      const care = careOf(onNoConn(t) ? "" : t.conn);
       const b = el("div", { class: "qtab" + (t === state.tab ? " on" : "") + (t.lost ? " lost" : "") +
           (t.script ? " script" : "") + (t.pipeline ? " pipeline" : "") + (t.job ? " job" : "") + (t.design ? " design" : "") + (g ? " grp g" + groups.color(g) : ""), role: "tab", tabindex: "-1",
-        "aria-selected": t === state.tab ? "true" : "false", "data-key": t.key,
+        "aria-selected": t === state.tab ? "true" : "false", "data-key": t.key, "data-color": care.color || null,
         title: (t.script ? (scriptKit.isPlugin(t.script) ? "plugin file " : "script ") : t.pipeline ? "pipeline " : t.job ? "job " : t.design ? "query design " : "") + t.title + (i < 9 ? " (Alt+" + (i + 1) + ")" : "") +
           (t.console ? " — console " + t.cdb.label + " · " + t.console : "") + (g ? " — group " + g.name : "") +
+          (care.label || care.color ? " — on " + t.conn + (care.label ? " (" + care.label + ")" : "") : "") +
           (t.script ? " — double-click renames the script" : t.pipeline ? " — double-click renames the pipeline" :
             t.job ? " — double-click renames the job" : " — double-click renames") },
       t.script ? el("span", "qgo", scriptKit.isPlugin(t.script) ? "◈" : "▷") : t.pipeline ? el("span", "qgo", "⛓") : t.job ? el("span", "qgo", "⧉") :
@@ -4855,7 +4892,7 @@
       // the console's name stays off the tab — it crowds the strip and
       // reads as noise beside the title; the tooltip above still names it,
       // and Alt+C's menu lists a database's consoles by name
-      el("span", "qt", t.title), marks,
+      el("span", "qt", t.title), care.label && !(g && g.conn) ? el("span", "clabel", care.label) : null, marks,
       tabs.length > 1 ? el("button", { type: "button", class: "qx", title: "Close (Alt+W)", "data-close": t.key }, "×") : null);
       els.qtabs.append(b);
     });
@@ -4865,7 +4902,7 @@
     for (const g of groups.idle()) {
       els.qtabs.append(el("button", { type: "button", class: "qchip idle g" + groups.color(g), "data-group": g.name,
         title: g.name + " — " + groups.describe(g) + " · click opens a tab on " + g.conn +
-          ", right-click for the group's menu" }, g.name));
+          ", right-click for the group's menu" }, groups.title(g)));
     }
     markNew($("qnew"));
     els.qtabs.scrollLeft = at;

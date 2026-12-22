@@ -89,12 +89,17 @@
   // COLORS is how many hues the groups cycle through: app.css's --g0 … --g5,
   // one set per theme, each readable under var(--bg) as the chip's text.
   const COLORS = 6;
+  // CARE_HUES is which of them each of a connection's colours is
+  // (config/care.go ConnColors); app.css's [data-color] rules say the same.
+  const CARE_HUES = { blue: 0, green: 1, yellow: 2, red: 3, purple: 4, teal: 5 };
 
   // create builds the groups of one window's strip. host:
   //   tabs()            the query tabs, in strip order
   //   active()          the tab on screen
   //   under(conn, base) conn is base, or one of base's other databases
   //   base(conn)        the configured connection conn is, or is a database of
+  //   care(conn)        {label, color}: what marks conn (config.Care)
+  //   careColors()      every colour a connection is marked with
   //   activate(t)       show t
 //   newTab(g)         open a query tab in group g (connFor's connection)
   //   close(t)          close t at once (no stateful-session question)
@@ -256,7 +261,30 @@
       const g = groupOf(tabs[i]);
       if (!g || (i > 0 && groupOf(tabs[i - 1]) === g)) return null;
       const n = g.collapsed ? hiddenCount(g) : 0;
-      return { g, text: n > 0 ? g.name + " +" + n : g.name };
+      return { g, text: n > 0 ? titleOf(g) + " +" + n : titleOf(g) };
+    }
+
+    // titleOf is g's name with its connection's label, when it is a
+    // connection group and the connection has one: "ProdDr (prod)". The
+    // tabs in it then need not repeat it (app.js renderTabs).
+    function titleOf(g) {
+      const l = isConn(g) ? host.care(g.conn).label : "";
+      return l ? g.name + " (" + l + ")" : g.name;
+    }
+
+    // hueOf is the hue g is drawn in, 0…5. A connection group whose
+    // connection has a colour of its own takes that. Any other keeps the
+    // one it was given, unless a connection has claimed it: a scratch
+    // group in the red that marks production would say the wrong thing, so
+    // it moves on to the next hue no connection uses. The TUI does the
+    // same (tui/tabgroups.go groupHue).
+    function hueOf(g) {
+      const own = ((g.color % COLORS) + COLORS) % COLORS;
+      const c = isConn(g) ? host.care(g.conn).color : "";
+      if (c in CARE_HUES) return CARE_HUES[c];
+      const claimed = new Set(host.careColors().map((x) => CARE_HUES[x]));
+      for (let d = 0; d < COLORS; d++) if (!claimed.has((own + d) % COLORS)) return (own + d) % COLORS;
+      return own;
     }
 
     // idle is the connection groups no tab here belongs to, in the order
@@ -351,7 +379,7 @@
     // nextColor is the first hue no live group uses, so the first six
     // groups are all distinct; after that the cycle repeats.
     function nextColor() {
-      const used = new Set(groups.map((g) => g.color));
+      const used = new Set(groups.flatMap((g) => [g.color, hueOf(g)]));
       for (let c = 0; c < COLORS; c++) if (!used.has(c)) return c;
       return groups.length % COLORS;
     }
@@ -656,7 +684,8 @@
         return !!g && !isConn(g);
       },
       byName: (name) => byName(name),
-      color: (g) => ((g.color % COLORS) + COLORS) % COLORS,
+      color: hueOf,
+      title: titleOf,
       count: () => groups.length,
     };
   }

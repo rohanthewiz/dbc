@@ -75,6 +75,10 @@
     ["off", "off — nothing until a refresh"],
   ];
 
+  // The colours a connection can be marked with (config/care.go ConnColors),
+  // drawn as swatches; app.css's [data-color] rules give each its hue.
+  const CONN_COLORS = ["", "red", "yellow", "green", "teal", "blue", "purple"];
+
   // ── the list ───────────────────────────────────────────────────────────
   // draw replaces the list with list (from GET /api/v1/conns or a "conns"
   // event). The active, connecting and in-use marks are app.js's; they are
@@ -89,18 +93,19 @@
         "data-conn": c.name, "data-driver": c.driver,
         "data-saved": c.saved ? "1" : null, "data-airows": c.ai_rows ? "1" : null,
         "data-introspect": c.introspect || null,
+        "data-label": c.label || null, "data-color": c.color || null,
         "data-tls": c.tls || null, "data-tls-ca": c.tls_ca || null,
         "data-tls-cert": c.tls_cert || null, "data-tls-key": c.tls_key || null,
         "data-tls-key-password": c.tls_key_password || null,
         title: c.saved ? c.name + " — added here; right-click to edit or remove" : null },
-        el("span", "name", c.name), el("span", "driver", c.driver));
+        el("span", "name", c.name), c.label ? el("span", "clabel", c.label) : null, el("span", "driver", c.driver));
       conns.append(el("li", null, b));
     }
   }
 
   // ── adding and editing ─────────────────────────────────────────────────
   // openForm shows the form: empty to add a connection, or filled from cur
-  // ({name, driver, aiRows, introspect} — what the sidebar knows) to edit one added
+  // ({name, driver, aiRows, introspect, label, color} — what the sidebar knows) to edit one added
   // here. Test runs the DSN through POST /conns/test and says what happened
   // in the result box; Save adds it (whether or not it was tested — a
   // database that is down right now may still be worth adding) and switches
@@ -162,6 +167,26 @@
     // refresh.
     const introspect = el("select", { id: "cf-introspect" });
     for (const [v, label] of INTROSPECT_LEVELS) introspect.append(el("option", { value: v }, label));
+
+    // The label and the colour that mark the connection (config/care.go):
+    // its row, its tabs, the header, a line over the editor. The swatches
+    // are radio buttons, so the arrow keys move through them and a screen
+    // reader has each colour's name; the picked one's is written out.
+    const mark = input("cf-label", { maxlength: "16", placeholder: "prod", class: "short" });
+    const colorName = el("span", "hint");
+    const swatches = el("span", { class: "swatches", role: "radiogroup", "aria-label": "Color" });
+    for (const c of CONN_COLORS) {
+      const r = el("input", { type: "radio", name: "cf-color", value: c, "aria-label": c || "none", title: c || "none",
+        class: "swatch", "data-color": c || null });
+      r.addEventListener("change", () => { colorName.textContent = c || "none"; });
+      swatches.append(r);
+    }
+    const setColor = (c) => {
+      const r = [...swatches.children].find((x) => x.value === c) || swatches.children[0];
+      r.checked = true;
+      colorName.textContent = r.value || "none";
+    };
+    setColor("");
     const result = el("div", { class: "connresult", "aria-live": "polite", hidden: "hidden" });
 
     // Each row is its label and its control, kept together so a group can
@@ -198,6 +223,8 @@
       driver.value = cur.driver;
       aiRows.checked = cur.aiRows;
       introspect.value = cur.introspect || "";
+      mark.value = cur.label || "";
+      setColor(cur.color || "");
       tls.value = cur.tls || "";
       tlsCA.value = cur.tlsCA || "";
       tlsCert.value = cur.tlsCert || "";
@@ -271,6 +298,9 @@
       ...rows.mode, ...rows.host, ...rows.user, ...rows.password, ...rows.database,
       ...rows.file, ...rows.options, ...rows.dsn, ...rows.dsnHint,
       ...rows.tls, ...rows.tlsCA, ...rows.tlsCert, ...rows.tlsKey, ...rows.tlsKeyPass, ...rows.tlsHint,
+      el("label", { for: "cf-label", title: "Marks the connection's row, its tabs, its name in the header and a line " +
+        "over the editor, so production does not look like scratch. The label is written out beside the colour." }, "Label"),
+      el("span", "carerow", mark, el("span", "clab", "Color"), swatches, colorName),
       el("label", { for: "cf-introspect", title: "How much of the database dbc reads without being asked: " +
         "on a connect, a refresh, and for completion. Row counts and routines are their own switches." }, "Introspect"),
       introspect,
@@ -290,6 +320,7 @@
     function body() {
       const b = { name: name.value, driver: driver.value, dsn: dsn.value, ai_rows: aiRows.checked,
         introspect: introspect.value,
+        label: mark.value, color: (swatches.querySelector(":checked") || {}).value || "",
         from: cur ? cur.name : undefined };
       if (fieldMode()) {
         b.dsn = "";
@@ -391,7 +422,7 @@
 
   // openEdit edits the sidebar entry b — a connection added here.
   const openEdit = (b) => openForm({ name: b.dataset.conn, driver: b.dataset.driver, aiRows: !!b.dataset.airows,
-    introspect: b.dataset.introspect,
+    introspect: b.dataset.introspect, label: b.dataset.label, color: b.dataset.color,
     tls: b.dataset.tls, tlsCA: b.dataset.tlsCa, tlsCert: b.dataset.tlsCert, tlsKey: b.dataset.tlsKey,
     tlsKeyPassword: b.dataset.tlsKeyPassword });
 

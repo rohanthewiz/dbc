@@ -358,7 +358,8 @@ func (m *Model) render() (*Canvas, *caret) {
 		})
 	}
 
-	m.drawPane(c, l.editor, m.editorTitle(), focusEditor, m.st.base, func(s Surface) {
+	_, _, careW := m.careEnd()
+	m.drawPane(c, l.editor, m.paneTitle(careW), focusEditor, m.st.base, func(s Surface) {
 		// the find line (find.go), when open, takes the body's last row
 		p := m.withFind(m.efind, s, m.focus == focusEditor, func(s Surface) {
 			// colored as the connection's engine reads strings, as the
@@ -408,6 +409,7 @@ func (m *Model) render() (*Canvas, *caret) {
 		}
 	})
 	m.warnCut(c, l.results, resTitle)
+	m.drawCareLine(c)
 	m.drawTabs(c)
 	m.drawResultsTabs(c, l.results, partsWidth(sets))
 	m.drawResultSets(c, l.results, sets)
@@ -625,8 +627,16 @@ func (m *Model) drawStatus(s Surface) {
 	s.Fill(bar)
 	var x int
 	if a := m.ws.Active(); a != "" {
-		x = s.Put(0, 0, " ● ", bar.WithFg(m.st.accent.Fg))
-		x = s.Put(x, 0, a, bar.WithFg(m.st.accent.Fg).Bold())
+		care := m.tabCare(m.curTab)
+		name := bar.WithFg(m.st.accent.Fg)
+		if col, ok := m.careColor(care); ok {
+			name = bar.WithFg(col)
+		}
+		x = s.Put(0, 0, " ● ", name)
+		x = s.Put(x, 0, a, name.Bold())
+		if label, st := m.careChip(care); label != "" {
+			x = s.Put(x+1, 0, label, st)
+		}
 	} else {
 		x = s.Put(0, 0, " ○ not connected", bar)
 	}

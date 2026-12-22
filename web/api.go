@@ -48,6 +48,9 @@ type connInfo struct {
 	// (config.Connection.Introspect), "" when it follows the global
 	// default: the edit form's select starts from it.
 	Introspect string `json:"introspect,omitempty"`
+	// Care is the connection's label and color, for the list, the tabs and
+	// the edit form.
+	config.Care
 	// TLS settings fill the edit form, and mark the sidebar entry. They are
 	// the resolved ones (absolute paths), which is what the form shows.
 	config.TLSOpts

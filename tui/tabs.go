@@ -719,22 +719,28 @@ type tabChip struct {
 	g    *tabGroup // stripGroup, stripIdle
 }
 
-// tabLabel is a tab's chip text in w cells: its title, the console for the
-// active tab, and its marks — ● running, • finished in the background, ◆
-// its session may hold a transaction. In less room than that takes, the
-// console goes first (the editor's title has it), then the middle of the
-// title; the marks stay, being what a tab out of sight has to say.
+// tabLabel is a tab's chip text in w cells: its title, its connection's
+// label, the console for the active tab, and its marks — ● running, •
+// finished in the background, ◆ its session may hold a transaction. In
+// less room than that takes, the console goes first (the editor's title has
+// it), then the label (the tab keeps its colour, and the one on screen has
+// the label at the strip's end), then the middle of the title; the marks
+// stay, being what a tab out of sight has to say.
 func (m *Model) tabLabel(i, w int) string {
-	title, console, marks := m.tabParts(i)
-	if full := title + console + marks; width(full) <= w {
-		return full
+	title, care, console, marks := m.tabParts(i)
+	for _, more := range []string{care + console, care} {
+		if full := title + more + marks; width(full) <= w {
+			return full
+		}
 	}
 	return shortTitle(title, w-width(marks)) + marks
 }
 
-// tabParts is what tabLabel is made of: the title, " · console" (the
-// active tab's, or ""), and the marks, each with a space before it.
-func (m *Model) tabParts(i int) (title, console, marks string) {
+// tabParts is what tabLabel is made of: the title, " (label)" of its
+// connection (config.Care; "" with none, and in a connection's group, whose
+// chip says it for all its tabs), " · console" (the active tab's, or ""),
+// and the marks, each with a space before it.
+func (m *Model) tabParts(i int) (title, care, console, marks string) {
 	t := m.tabs[i]
 	ws := t.ws
 	if i == m.curTab {
@@ -753,7 +759,12 @@ func (m *Model) tabParts(i int) (title, console, marks string) {
 			marks += " ◆"
 		}
 	}
-	return t.title, console, marks
+	if g := m.groupOf(t); g == nil || !g.isConn() {
+		if l := m.tabCare(i).Label; l != "" {
+			care = " (" + l + ")"
+		}
+	}
+	return t.title, care, console, marks
 }
 
 // titleNumber is the number a title ends in ("9" of "Query 9"), or "". Up to
@@ -813,8 +824,8 @@ func (m *Model) tabWidths(idx []int, room int) (w []int, ok bool) {
 	w = make([]int, len(idx))
 	whole := make([]int, len(idx))
 	for k, i := range idx {
-		title, console, marks := m.tabParts(i)
-		whole[k] = width(title + console + marks)
+		title, care, console, marks := m.tabParts(i)
+		whole[k] = width(title + care + console + marks)
 		least := 4
 		if n := titleNumber(title); n != "" {
 			least = width(n)
@@ -871,12 +882,11 @@ func (m *Model) drawTabs(c *Canvas) {
 	if (len(m.tabs) < 2 && len(m.groups) == 0) || r.W < 20 {
 		return
 	}
-	s := c.Sub(Rect{r.X + 1, r.Y, r.W - 2, 1})
-	border := onBg(m.st.border, m.st.base)
-	if m.focus == focusEditor {
-		border = onBg(m.st.borderFocus, m.st.base)
-	}
-	s.Put(0, 0, strings.Repeat("─", s.W()), border)
+	// the connection's label keeps the row's end (drawCareLine)
+	_, _, careW := m.careEnd()
+	s := c.Sub(Rect{r.X + 1, r.Y, r.W - 2 - careW, 1})
+	line, border := m.careBorder()
+	s.Put(0, 0, strings.Repeat(line, s.W()), border)
 
 	var body, tail []stripEntry
 	var shown []int // the tabs in body, for tabWidths
@@ -891,7 +901,7 @@ func (m *Model) drawTabs(c *Canvas) {
 		shown = append(shown, i)
 	}
 	for _, g := range m.idleGroups() {
-		tail = append(tail, stripEntry{kind: stripIdle, g: g, text: "[" + g.name + "]"})
+		tail = append(tail, stripEntry{kind: stripIdle, g: g, text: "[" + m.groupTitle(g) + "]"})
 	}
 	land := m.landing()
 	if len(m.tabs) < maxTabs {
@@ -973,11 +983,23 @@ func (m *Model) drawTabs(c *Canvas) {
 			if e.g != nil {
 				st = Style{Fg: m.groupColor(e.g), Bg: base.Bg}
 			}
+			// its connection's colour, in any group: which database a tab
+			// is on matters more than how the user filed it
+			col, marked := m.careColor(m.tabCare(e.idx))
+			if marked {
+				st = Style{Fg: col, Bg: base.Bg}
+			}
 			switch {
 			case e.idx == m.curTab && m.focus == focusEditor:
 				st = m.st.sel
+				if marked {
+					st = st.WithFg(col)
+				}
 			case e.idx == m.curTab:
 				st = m.st.buttonHover
+				if marked {
+					st = st.WithBg(col)
+				}
 			case m.tabs[e.idx].failed:
 				st = onBg(m.st.err, base)
 			}

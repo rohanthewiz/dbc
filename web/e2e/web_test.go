@@ -64,6 +64,7 @@ func TestWeb(t *testing.T) {
 		{"sidebar sections: tables, views, routines", sidebarSections},
 		{"connection form fields and DSN", connForm},
 		{"introspect off: an unread sidebar", introspectOff},
+		{"a connection's label and colour", connCare},
 		{"postgres in docker dialog", pgDockerDialog},
 		{"dump database dialog", dumpDialog},
 		{"postgres schema picker", pgSchemaPicker},

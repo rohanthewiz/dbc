@@ -28,8 +28,14 @@ type listItem struct {
 	// markSt colors the mark when set (the Runs list's ✓ ✗ ● by state);
 	// nil draws it in the accent, as the active connection's ●
 	markSt *Style
-	desc   string // muted text after the label (at list.descCol), cut before sub
-	muted  bool   // drawn dim — e.g. a view among tables
+	// labelSt colors the label when set, and tag is a chip drawn right
+	// after it in tagSt: a connection's colour and label (care.go). Where
+	// the row has not room for both the tag and sub, sub goes.
+	labelSt *Style
+	tag     string
+	tagSt   Style
+	desc    string // muted text after the label (at list.descCol), cut before sub
+	muted   bool   // drawn dim — e.g. a view among tables
 	// head is a row that cannot be picked: a section heading or a note
 	// between the rows (the scripts browser's "Examples", "Trash (2) ▸").
 	// The cursor steps over it, and it never lights up under the mouse.
@@ -201,12 +207,22 @@ func (l *list) draw(s Surface, st styles, bg Style, focused bool, empty string) 
 			x = row.Put(0, 0, it.mark, rs.WithFg(fg))
 			x++
 		}
+		if it.labelSt != nil {
+			ls = rs.WithFg(it.labelSt.Fg)
+		}
+		tagW := 0
+		if it.tag != "" {
+			tagW = width(it.tag) + 1
+		}
 		subW := 0
-		if it.sub != "" {
+		if it.sub != "" && (tagW == 0 || x+width(it.label)+tagW+width(it.sub)+2 <= row.W()) {
 			subW = width(it.sub) + 1
 			row.PutRight(row.W()-1, 0, it.sub, rs.WithFg(st.muted.Fg))
 		}
-		end := row.Put(x, 0, truncate(it.label, row.W()-x-subW-1), ls)
+		end := row.Put(x, 0, truncate(it.label, row.W()-x-subW-tagW-1), ls)
+		if tagW > 0 {
+			end = row.Put(end+1, 0, it.tag, it.tagSt)
+		}
 		if it.desc != "" {
 			dx := max(end+2, x+l.descCol)
 			if room := row.W() - subW - 1 - dx; room > 3 {

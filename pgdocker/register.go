@@ -81,6 +81,7 @@ func update(ed *connedit.Editor, name string, res Result, inUse func(string) err
 	if found {
 		f.AIRows = sc.AIRows
 		f.Introspect = sc.Introspect // the user's, like ai_rows: a new DSN is no reason to change it
+		f.Care = sc.Care
 	}
 	er, err := ed.Edit(name, f, inUse)
 	if err != nil {

@@ -168,6 +168,11 @@ migrations = "db/migrate"
 # above: "names" for a production catalog too big to count on every connect,
 # "off" for one you only run statements on.
 # introspect = "names"
+# What marks it wherever it shows — its row, its tabs, a line over the
+# editor — so production does not look like scratch: a word or two, and one
+# of red, yellow, green, teal, blue or purple.
+# label = "prod"
+# color = "red"
 
 [[connection]]
 name   = "reporting-mysql"

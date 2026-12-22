@@ -93,7 +93,7 @@ func TestUnknownConn(t *testing.T) {
 // dbc conns marks it the default (N-287).
 func TestDBCConnEnv(t *testing.T) {
 	cfg := &config.Config{DefaultConnection: "lite",
-		Connections: []config.Connection{{Name: "lite", Driver: "sqlite"}, {Name: "other", Driver: "sqlite", Web: true}}}
+		Connections: []config.Connection{{Name: "lite", Driver: "sqlite"}, {Name: "other", Driver: "sqlite", Web: true, Care: config.Care{Label: "prod"}}}}
 	t.Setenv(connEnv, "other")
 	flagConn = ""
 	if got := pickConn(cfg); got != "other" {
@@ -105,7 +105,8 @@ func TestDBCConnEnv(t *testing.T) {
 	}
 	flagConn = ""
 	r := connsResult(cfg)
-	if len(r.Rows) != 2 || r.Rows[1][2] != "yes" || r.Rows[0][2] != "" || r.Rows[1][3] != "added in dbc web/TUI" {
+	if len(r.Rows) != 2 || r.Rows[1][2] != "yes" || r.Rows[0][2] != "" || r.Rows[1][3] != "added in dbc web/TUI" ||
+		r.Rows[0][4] != "" || r.Rows[1][4] != "prod" {
 		t.Errorf("conns = %v", r.Rows)
 	}
 }

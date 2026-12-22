@@ -228,6 +228,8 @@ func (p Workbench) topbar(b *element.Builder) any {
 		// build, and app.css hides it then so the topbar's gap doesn't double.
 		b.Span("class", "topbar-build", "data-build-badge", "").R(),
 		b.SpanClass("active-conn", "id", "active-conn").T(p.Active),
+		// its label, in its colour (app.js drawCare)
+		b.SpanClass("clabel", "id", "conn-label", "hidden", "hidden").R(),
 		b.SpanClass("badge", "id", "stateful", "hidden", "hidden",
 			"title", "This tab's session may hold a transaction, SET values or temp tables. "+
 				"Switching connections closes it, rolling back whatever is open.").
@@ -405,6 +407,15 @@ func (p Workbench) connsList(b *element.Builder) any {
 					// the edit form's Introspect select starts from this
 					attrs = append(attrs, "data-introspect", c.Introspect)
 				}
+				// what marks the connection (config.Care): the row's own
+				// colour, and where app.js careOf reads both for the tabs
+				// and the header
+				if c.Label != "" {
+					attrs = append(attrs, "data-label", c.Label)
+				}
+				if c.Color != "" {
+					attrs = append(attrs, "data-color", c.Color)
+				}
 				// the edit form's TLS fields start from these, and data-tls
 				// marks the entry in the list (css: .conn-item[data-tls])
 				for _, kv := range [][2]string{{"data-tls", c.TLS}, {"data-tls-ca", c.TLSCA},
@@ -418,6 +429,11 @@ func (p Workbench) connsList(b *element.Builder) any {
 				b.Li().R(
 					b.ButtonClass(cls, attrs...).R(
 						b.SpanClass("name").T(c.Name),
+						b.Wrap(func() {
+							if c.Label != "" {
+								b.SpanClass("clabel").T(c.Label)
+							}
+						}),
 						b.SpanClass("driver").T(c.Driver),
 					),
 				)

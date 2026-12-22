@@ -415,6 +415,7 @@ func Run(cfg *config.Config, mgr *db.Manager) error {
 	if p, ok := catsStartupPalette(); ok {
 		m.st = newStyles(p)
 		m.st.lowColor = m.lowColor
+		m.refreshConns() // its rows hold their colours (care.go)
 	}
 	p := tea.NewProgram(m)
 	m.send = p.Send

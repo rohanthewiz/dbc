@@ -18,10 +18,10 @@ import (
 // saved ones not even there.
 //
 //	$ dbc conns
-//	name      driver    default  from
-//	--------  --------  -------  --------------------
+//	name      driver    default  from                  label
+//	--------  --------  -------  --------------------  -----
 //	local-pg  postgres  yes      config
-//	lite      sqlite             added in dbc web/TUI
+//	ProdDr    postgres           added in dbc web/TUI  prod
 //
 // No DSN is shown: a DSN may hold a password (or decrypt to one), and the
 // list is the kind of thing pasted into a chat. --format applies, so a
@@ -50,13 +50,13 @@ func connsAction(ctx context.Context, cmd *cli.Command) error {
 // connsResult is the list as a result, for any --format.
 func connsResult(cfg *config.Config) *model.Result {
 	def := defaultConnName(cfg)
-	r := &model.Result{Conn: "config", Query: "dbc conns", Columns: []string{"name", "driver", "default", "from"}}
+	r := &model.Result{Conn: "config", Query: "dbc conns", Columns: []string{"name", "driver", "default", "from", "label"}}
 	for _, cn := range cfg.Conns() {
 		isDef := ""
 		if cn.Name == def {
 			isDef = "yes"
 		}
-		row := []string{cn.Name, cn.Driver, isDef, connSource(cn)}
+		row := []string{cn.Name, cn.Driver, isDef, connSource(cn), cn.Label}
 		raw := make([]any, len(row))
 		for i, v := range row {
 			raw[i] = v

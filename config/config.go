@@ -163,6 +163,10 @@ type Connection struct {
 	// through Config.IntrospectFor, which settles the default.
 	Introspect string `toml:"introspect"`
 
+	// Care holds the keys that say how careful to be with this connection:
+	// label and color (care.go). Embedded untagged, as TLSOpts is.
+	Care
+
 	// Demo marks a built-in demo connection, the only kind db.Manager seeds
 	// with the demo cats table when it opens it. Set by demoFallback alone,
 	// never read from a file: seeding runs CREATE TABLE and DELETE FROM cats,
@@ -470,6 +474,7 @@ func LoadDemo(explicit string, demo DemoEngine) (*Config, error) {
 	cfg.checkPlanTheme()
 	cfg.checkFormatKeywords()
 	cfg.checkIntrospect()
+	cfg.checkCare()
 	if len(cfg.Connections) == 0 {
 		return nil, serr.New("config has no [[connection]] entries", "config_path", path)
 	}

@@ -122,6 +122,8 @@ type Form struct {
 	// (config.IntrospectLevels), "" for the global default. Check
 	// normalizes it and refuses anything else.
 	Introspect string `json:"introspect"`
+	// Care is the connection's label and color. Check normalizes them.
+	config.Care
 	// TLS as typed: ${VAR}s unexpanded and a relative path relative, as the
 	// saved file keeps them (config.SavedConn); TLSFor resolves them.
 	config.TLSOpts
@@ -246,6 +248,9 @@ func (f *Form) Check(needName bool) error {
 			strings.Join(config.IntrospectLevels, ", "), lvl)
 	}
 	f.Introspect = lvl
+	if err := f.Care.Check(); err != nil {
+		return refuse(Invalid, "%s", err)
+	}
 	// Both forms hide the TLS fields for the embedded engines, so this is a
 	// stale form or a hand-made request; refused here rather than saved and
 	// then failing every connect (db.tlsOpen refuses it too).
@@ -327,7 +332,7 @@ func (e *Editor) Add(f Form) (warns []string, err error) {
 	tlsOpts, tw := f.TLSFor(f.Name)
 	warns = append(warns, tw...)
 	cn := config.Connection{Name: f.Name, Driver: f.Driver, DSN: dsn, TLSOpts: tlsOpts,
-		AIRows: f.AIRows, Introspect: f.Introspect, Web: true}
+		AIRows: f.AIRows, Introspect: f.Introspect, Care: f.Care, Web: true}
 	if err = e.Cfg.AddConn(cn); err != nil {
 		if errors.Is(err, config.ErrConnExists) {
 			return nil, refuse(Conflict, "a connection named %q already exists", f.Name)
@@ -336,7 +341,7 @@ func (e *Editor) Add(f Form) (warns []string, err error) {
 	}
 	// the DSN as typed, ${VAR}s and all: see config.SavedConn
 	if err = e.Saved.Add(config.SavedConn{Name: f.Name, Driver: f.Driver, DSN: f.DSN,
-		TLSOpts: f.TLSOpts, AIRows: f.AIRows, Introspect: f.Introspect}); err != nil {
+		TLSOpts: f.TLSOpts, AIRows: f.AIRows, Introspect: f.Introspect, Care: f.Care}); err != nil {
 		e.Cfg.RemoveConn(f.Name)
 		if errors.Is(err, config.ErrConnExists) {
 			return nil, refuse(Conflict, "a connection named %q was added by another %s — "+
@@ -360,14 +365,14 @@ type EditResult struct {
 }
 
 // Edit changes a connection added from inside dbc — its name, driver, DSN,
-// TLS, ai_rows or introspect — in place. An empty DSN keeps the stored one
-// (FormDSN).
+// TLS, ai_rows, introspect, label or color — in place. An empty DSN keeps
+// the stored one (FormDSN).
 //
-// Anything but ai_rows and introspect changes what the connection connects
-// to, or what it is called, and whatever is on it holds a session opened
-// under the old name and DSN; inUse (nil: nothing ever is) is asked then,
-// and its error refuses the edit. A change to those two alone goes through
-// regardless: both are read from the config afresh each time they matter.
+// The name, driver, DSN and TLS are what the connection connects to and
+// what it is called, and whatever is on it holds a session opened under the
+// old ones; inUse (nil: nothing ever is) is asked before a change to those,
+// and its error refuses the edit. A change to the others alone goes through
+// regardless: they are read from the config afresh each time they matter.
 func (e *Editor) Edit(name string, f Form, inUse func(name string) error) (EditResult, error) {
 	cur, known := e.Cfg.ConnByName(name)
 	if !known {
@@ -386,7 +391,7 @@ func (e *Editor) Edit(name string, f Form, inUse func(name string) error) (EditR
 	tlsOpts, tw := f.TLSFor(f.Name)
 	warns = append(warns, tw...)
 	next := config.Connection{Name: f.Name, Driver: f.Driver, DSN: dsn, TLSOpts: tlsOpts,
-		AIRows: f.AIRows, Introspect: f.Introspect, Web: true}
+		AIRows: f.AIRows, Introspect: f.Introspect, Care: f.Care, Web: true}
 
 	// Compared expanded, as the pool would see it: a DSN retyped to the same
 	// text, or kept, is no change; a ${VAR} whose value moved since startup
@@ -411,7 +416,7 @@ func (e *Editor) Edit(name string, f Form, inUse func(name string) error) (EditR
 	}
 	// the DSN as typed (or as stored, when kept): see config.SavedConn
 	if err := e.Saved.Update(name, config.SavedConn{Name: f.Name, Driver: f.Driver, DSN: f.DSN,
-		TLSOpts: f.TLSOpts, AIRows: f.AIRows, Introspect: f.Introspect}); err != nil {
+		TLSOpts: f.TLSOpts, AIRows: f.AIRows, Introspect: f.Introspect, Care: f.Care}); err != nil {
 		// Put the config back as it was. That fails only if another window
 		// added a connection under the old name in the moment since it was
 		// given up; the edit then stands for this run and the file keeps

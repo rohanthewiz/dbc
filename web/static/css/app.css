@@ -208,6 +208,29 @@ body.row-dragging { cursor: row-resize; user-select: none; }
 /* the last try to open it failed (app.js connTried): until the next one */
 .conn-item.failed:not(.connecting) .name::after { content: " ✖"; color: var(--err); }
 .conn-item .driver { color: var(--muted); font-size: 11px; }
+/* What marks a connection (config.Care; app.js careOf, drawCare): its colour
+   as --mc, one of the tab groups' six hues, on whatever carries data-color,
+   and its label as a chip, filled with the colour, or outlined when it has
+   none. The label is always there in words; the colour is the quicker cue. */
+[data-color="red"] { --mc: var(--g3); } [data-color="yellow"] { --mc: var(--g2); }
+[data-color="green"] { --mc: var(--g1); } [data-color="teal"] { --mc: var(--g5); }
+[data-color="blue"] { --mc: var(--g0); } [data-color="purple"] { --mc: var(--g4); }
+.clabel {
+  flex: none;
+  align-self: center;
+  padding: 0 6px;
+  border-radius: 3px;
+  border: 1px solid var(--mc, var(--line));
+  background: var(--mc, none);
+  color: var(--fg);
+  font: 600 10.5px/15px system-ui, sans-serif;
+}
+[data-color] > .clabel, .clabel[data-color] { color: var(--bg); }
+.conn-item[data-color] .name, .active-conn[data-color] { color: var(--mc); }
+.conn-item .clabel { margin: 0 auto 0 7px; } /* beside the name; the driver keeps the right edge */
+.active-conn[data-color] { font-weight: 700; }
+#conn-label { margin-left: -5px; }
+#conn-label[hidden] { display: none; }
 /* a connection with TLS set (other than disable) says so beside its driver */
 .conn-item[data-tls]:not([data-tls="disable"]) .driver::after { content: " · tls"; }
 /* added in the browser (kept in connections.toml, editable and removable from
@@ -408,6 +431,8 @@ body.side-dragging { cursor: col-resize; user-select: none; }
    the DOM (hidden) as the source of truth — see editor.js */
 .monaco { position: absolute; inset: 0; display: none; }
 .editor-wrap.monaco-on .monaco { display: block; }
+/* the line over the editor while the tab is on a connection with a colour */
+.editor-wrap[data-color] { border-top: 3px solid var(--mc); }
 .editor-wrap.monaco-on #editor { visibility: hidden; }
 /* the statement under the caret: a bar in the gutter, as the TUI marks it */
 .stmt-mark { background: var(--accent); width: 3px !important; margin-left: 3px; }
@@ -1232,6 +1257,12 @@ a.btnlink:hover { border-color: var(--accent); }
 :root[data-theme="light"] .qtab.grp.on {
   background: color-mix(in srgb, color-mix(in srgb, var(--gc) 85%, #808080) 26%, var(--bg));
 }
+/* A tab on a connection with a colour wears it along its top edge. The
+   bottom edge is its group's, so a tab filed in a group of the user's own
+   says both: which database, and where it was put. */
+.qtab[data-color] { box-shadow: inset 0 3px 0 var(--mc); }
+.qtab.grp[data-color] { box-shadow: inset 0 3px 0 var(--mc), inset 0 -2px 0 var(--gc); }
+.qtab .clabel { margin-left: 5px; }
 /* the + in the colour of the group a new tab joins (app.js markNew) */
 .qnew.grp, .qnew.grp:hover { color: var(--gc); box-shadow: inset 0 -2px 0 var(--gc); }
 .qnew.grp:hover { filter: brightness(1.2); }
@@ -1292,6 +1323,24 @@ a.btnlink:hover { border-color: var(--accent); }
 .connform .hostport { display: flex; gap: 8px; align-items: center; min-width: 0; }
 .connform .hostport input:first-child { flex: 1; min-width: 0; }
 .connform .hostport input.port { width: 7ch; }
+/* the label and, beside it, the colour: a dot each, ringed when picked */
+.connform .carerow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.connform .carerow input.short { width: 16ch; }
+.connform .carerow .clab { color: var(--muted); margin-left: 6px; }
+.connform .swatches { display: flex; gap: 6px; align-items: center; }
+.connform .swatch {
+  appearance: none;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  border-radius: 50%;
+  border: 1px solid var(--mc, var(--muted));
+  background: var(--mc, none);
+  cursor: pointer;
+}
+.connform .swatch:checked { outline: 2px solid var(--fg); outline-offset: 1px; }
+.connform .swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .connresult { margin: 0 14px 10px; padding: 6px 10px; border-radius: 4px; border: 1px solid var(--line); white-space: pre-wrap; word-break: break-word; }
 .connresult.ok { border-color: var(--accent); color: var(--accent); }
 .connresult.err { border-color: var(--err); color: var(--err); }

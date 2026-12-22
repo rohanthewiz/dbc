@@ -38,15 +38,6 @@ ten session docs in `ai_docs/claude_sessions/`
 
 ## Open
 
-- **N-354** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
-  A connection has a colour and a role. Nothing marks which connection is
-  production (`config.Connection` has no such field). Two optional keys,
-  `label = "prod"` and `color = "red"`, in the config and both connection
-  forms. The colour marks the connection's row, its tabs, the topbar name
-  and a thin line over the editor. The label is always written out, so
-  nothing rests on colour alone. First of the write-safety three: then
-  N-355, then N-356. (UI/UX plan U-10, phase 2)
-
 - **N-355** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   Read-only connections: `read_only = true`. Where the engine can enforce
   it, it does (Postgres `default_transaction_read_only`, SQLite
@@ -917,6 +908,16 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-354** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  A connection has a colour and a role. Nothing marks which connection is
+  production (`config.Connection` has no such field). Two optional keys,
+  `label = "prod"` and `color = "red"`, in the config and both connection
+  forms. The colour marks the connection's row, its tabs, the topbar name
+  and a thin line over the editor. The label is always written out, so
+  nothing rests on colour alone. First of the write-safety three: then
+  N-355, then N-356. (UI/UX plan U-10, phase 2)
+  closed 2026-12-22, `SESSION`: `label` and `color` on a connection (`config/care.go`), in the config file, the saved file and both forms. One struct, `config.Care`, is embedded in the five types a connection's settings pass through, so the next keys (N-355, N-356) reach them all. Six named colours, the tab groups' hues, since a free hex value would read on one theme only. The colour is on the row, the tabs, the name (web header, TUI status bar) and a line over the editor; the label is in words beside it, and in `dbc conns`. A connection's tab group takes its colour, and no other group is drawn in a colour a connection uses. A value that cannot stand warns and falls back in the files and is refused in the forms. On a short terminal the TUI's form now scrolls to the focus. Tests: `config/care_test.go`, `tui/care_test.go`, `TestCareRidesTheForm`, and the web e2e step "a connection's label and colour" at 1400 and 420 px.
 
 - **N-377** · raised `2026-1222-1244-n346-cut-result-says-so` · value medium
   The web results bar's info line gives way to the result tabs. With two tabs

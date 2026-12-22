@@ -221,7 +221,10 @@ type resultSet struct {
 	// script (LastScript). Set and cleared with lastScript.
 	lastScriptPath string
 	lastErr        string
-	plan           *explain.Plan // the last plan: an explain's, or one detected in a result
+	// failure is what the results pane says above the grid when the last
+	// run did not replace it (outcome.go); nil when there is nothing to say
+	failure *Failure
+	plan    *explain.Plan // the last plan: an explain's, or one detected in a result
 	// planStmt is the statement plan is of, as it was run: the explained
 	// one, or the EXPLAIN the user typed for a plan detected in a result
 	// (whose Plan.Statement is "") — what a shared plan is framed with.
@@ -480,6 +483,7 @@ func (w *Workspace) showLocked(conn string, target *resultTab, title string, r *
 // outside work, so the two never join each other's tab.
 func (w *Workspace) showIntoLocked(conn string, target *resultTab, title string, r *model.Result, into **resultTab) {
 	s := w.setLocked(conn)
+	s.failure = nil // what lands now is newer than the run that failed
 	t := *into
 	i := slices.Index(s.tabs, t)
 	if t == nil || i < 0 {
@@ -615,6 +619,8 @@ func (w *Workspace) ShowResultTab(id int) error {
 		return err
 	}
 	s.cur = i
+	// asked for by hand, so nobody takes it for the last run's (outcome.go)
+	s.failure, w.runLooked = nil, true
 	return nil
 }
 
@@ -695,6 +701,9 @@ func (w *Workspace) CloseResultTab(id int) error {
 	if err != nil {
 		return err
 	}
+	if i == s.cur {
+		s.failure = nil // the result it was about has gone (outcome.go)
+	}
 	s.tabs = slices.Delete(s.tabs, i, i+1)
 	switch {
 	case len(s.tabs) == 0:
@@ -771,6 +780,7 @@ func (w *Workspace) CloseUnpinnedResultTabs() int {
 	s.cur = slices.Index(s.tabs, cur)
 	if s.cur < 0 {
 		s.cur = len(s.tabs) - 1
+		s.failure = nil // as CloseResultTab
 	}
 	return n - len(s.tabs)
 }

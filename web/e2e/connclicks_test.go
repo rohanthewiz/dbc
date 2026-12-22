@@ -47,15 +47,6 @@ func connClicks(t *testing.T, e *env, p *rod.Page) {
 		t.Helper()
 		return evalStr(t, p, `() => dbc.editor.text()`)
 	}
-	// onConsole waits for the tab on screen's console to be the editor's
-	// document (followConsole runs after the connect lands)
-	onConsole := func() {
-		t.Helper()
-		waitFor(t, p, "the tab's console in the editor", `() => {
-		  const t = dbc.state.tab, k = dbc.editor.docKey();
-		  return !!t.console && k.startsWith("c:") && k.endsWith("/" + t.console);
-		}`)
-	}
 
 	// closeOnScreen brings tab k on screen and closes it from its ✕, then
 	// checks it is gone for good. Closing the tab on screen brings its
@@ -92,19 +83,19 @@ func connClicks(t *testing.T, e *env, p *rod.Page) {
 	key := evalStr(t, p, `() => { dbc.cmd.newTab(); return dbc.state.tab.key; }`)
 	at(row("lite"))
 	waitConnected(t, p, "lite")
-	onConsole()
+	waitConsole(t, p, "lite")
 	const mine = "SELECT 'typed on lite'"
 	eval(t, p, `(s) => dbc.editor.setText(s)`, mine)
 	at(row("lite2"))
 	waitConnected(t, p, "lite2")
-	onConsole()
+	waitConsole(t, p, "lite2")
 	other := text()
 	if strings.Contains(other, `"lite`) {
 		t.Fatalf("lite2's console holds a typed connection name: %q", other)
 	}
 	at(row("lite"))
 	waitConnected(t, p, "lite")
-	onConsole()
+	waitConsole(t, p, "lite")
 	if got := text(); got != mine {
 		t.Fatalf("back on lite the console reads %q, want %q", got, mine)
 	}
@@ -152,7 +143,7 @@ func connClicks(t *testing.T, e *env, p *rod.Page) {
 	  ![...document.querySelectorAll("#qtabs .qtab .qt")].some((x) => x.textContent === name)`, script)
 	at(`#qtabs .qtab[data-key="` + key + `"]`)
 	waitConnected(t, p, "lite")
-	onConsole()
+	waitConsole(t, p, "lite")
 	if got := text(); got != mine {
 		t.Fatalf("lite's console after the script tab: %q, want %q", got, mine)
 	}
@@ -199,15 +190,18 @@ func connClicks(t *testing.T, e *env, p *rod.Page) {
 	  return chip >= 0 && !s[chip].classList.contains("idle") && tab === chip + 1 && s[tab].classList.contains("grp");
 	}`
 	// nowhere: the tab on screen is on nothing, headed for conn, and the
-	// page says so. The status is the page's word for exactly this (app.js
-	// onNowhere), so the wait cannot end before the failure has landed.
+	// page says so: why, in the status bar, and a ✖ on conn's row (N-347).
+	// The status is the workspace's word for exactly this, so the wait cannot
+	// end before the failure has landed.
 	nowhere := func(conn string) string {
 		return `() => {
 		  const t = dbc.state.tab;
 		  return !!t && t.conn === "` + conn + `" && dbc.state.active === "" &&
 		    !document.querySelector("#conns .conn-item.active") && !document.querySelector("#conns .conn-item.connecting") &&
 		    document.getElementById("active-conn").textContent === "not connected" &&
-		    document.getElementById("status").textContent.includes("the connect to ` + conn + ` failed");
+		    document.getElementById("status").textContent.startsWith("error: connect to ` + conn + ` failed: ") &&
+		    document.getElementById("status").className === "err" &&
+		    document.querySelector('#conns .conn-item[data-conn="` + conn + `"]').classList.contains("failed");
 		}`
 	}
 
@@ -229,6 +223,9 @@ func connClicks(t *testing.T, e *env, p *rod.Page) {
 		t.Fatalf("back mid-dial, the tab reads as on %q, want slow", got)
 	}
 	// the server lets go: the dial fails, and the tab stays in slow's group
+	if evalStr(t, p, `() => document.querySelector('#conns .conn-item[data-conn="slow"]').className`) != "conn-item connecting" {
+		t.Error("slow's row is marked before the try has failed")
+	}
 	hole.release()
 	waitFor(t, p, "the dial failed, the tab on nothing headed for slow", nowhere("slow"))
 	waitFor(t, p, "the failed tab still behind slow's chip", inGroup, dialing, "slow")

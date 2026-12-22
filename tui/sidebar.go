@@ -19,7 +19,8 @@ import (
 // refreshConns rebuilds the connections list, marking the active one — or,
 // while the sidebar is on another of its server's databases
 // ("<conn>/<database>"), the configured connection it is derived from —
-// with ●, and those other query tabs are on with ○.
+// with ●, those other query tabs are on with ○, and one that would not
+// open with ✖.
 func (m *Model) refreshConns() {
 	items := make([]listItem, 0, len(m.cfg.Conns()))
 	on := m.baseOf(m.ws.Active())
@@ -50,6 +51,10 @@ func (m *Model) refreshConns() {
 		case on != "" && c.Name == on:
 			it.mark = "●"
 			m.conns.cur = i
+		case m.connFailed[c.Name]:
+			// the last try to open it failed, until the next (runnote.go).
+			// Before ○: that another tab is on it is the lesser news
+			it.mark, it.markSt = "✖", &m.st.err
 		case others[c.Name]:
 			// another query tab is on it: dbc web's dimmer bar, as a
 			// hollow mark (tabs.go)

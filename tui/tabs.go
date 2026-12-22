@@ -207,6 +207,10 @@ func (m *Model) routeTab(tm tabMsg) tea.Cmd {
 	var cmd tea.Cmd
 	switch ev := tm.msg.(type) {
 	case *workspace.Connected:
+		m.markConnect(t.ws, ev)
+		if !ev.Stale && ev.Err != nil {
+			m.refreshConns() // the list is on screen, whichever tab is
+		}
 		// the session left behind is released now, not when the user
 		// comes back: it may hold a transaction, and rolling that back
 		// should not wait on a tab switch. The replay then has no
@@ -327,9 +331,11 @@ func (m *Model) arrive() tea.Cmd {
 	var cmds []tea.Cmd
 	pending := t.pending
 	t.pending = nil
+	m.replaying = true // what these say of connections is old news (connected)
 	for _, msg := range pending {
 		cmds = append(cmds, m.route(msg))
 	}
+	m.replaying = false
 	m.syncResults() // its results pane, as its connection now has it
 	if t.lazy != "" {
 		// a restored tab's first look: connect it now (see restoreTabs)

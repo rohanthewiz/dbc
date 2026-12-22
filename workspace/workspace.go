@@ -193,6 +193,10 @@ type Workspace struct {
 	// are cleared by beginRunLocked, so they never outlive their run.
 	runAgain *resultTab
 	runTitle string
+	// runLands: the run in flight will put a result in the grid (statements
+	// or a script, not an explain); runLooked: the user has picked a result
+	// tab since it started. Both are for Pending (outcome.go).
+	runLands, runLooked bool
 
 	// planChat caches plan as the assistant is shown it — ChatContext is
 	// built every frame by the TUI's context chip, and the plan does not

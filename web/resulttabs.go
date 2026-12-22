@@ -22,7 +22,8 @@ import (
 //	"run" / "result" / "conn" ─┼─► resultTabsState {resultTabs, resultTab, resultTabMax}
 //	POST …/ws/:id/result-tab  ─┘
 //	       {id, op: show | pin | unpin | close | close-unpinned | share | unshare
-//	            | rename (+ name: "" takes the name away)}
+//	            | rename (+ name: "" takes the name away)
+//	            | dismiss (no id: takes down the note over the grid)}
 //
 //	POST …/ws/:id/rerun {id}  ─► a run of the tab's own statement, back into
 //	                            that tab (pinned or not); its outcome is a
@@ -82,6 +83,16 @@ type resultTabsState struct {
 	// CanShare: the connection has ai_rows = true, so a tab may be shared
 	// with the assistant. Read live — the connection form can change it.
 	CanShare bool `json:"canShare"`
+	// Failure: the last run on the connection did not replace the result on
+	// screen (workspace/outcome.go) — what the note over the grid says.
+	Failure *runFailure `json:"failure,omitempty"`
+}
+
+// runFailure is workspace.Failure as the page draws it.
+type runFailure struct {
+	Text    string `json:"text"`
+	Stopped bool   `json:"stopped,omitempty"`
+	Behind  bool   `json:"behind,omitempty"` // the grid's rows are an earlier run's
 }
 
 // resultTabsOf describes ws's active connection's result set.
@@ -101,13 +112,16 @@ func resultTabsOf(ws *workspace.Workspace) resultTabsState {
 			out.ResultTab = t.ID
 		}
 	}
+	if f := ws.Failure(); f != nil {
+		out.Failure = &runFailure{Text: f.Line(), Stopped: f.Stopped, Behind: f.Behind}
+	}
 	return out
 }
 
 // resultTabReq is a click on the strip (or its menu, or a key).
 type resultTabReq struct {
 	ID   int    `json:"id"`
-	Op   string `json:"op"`             // show, pin, unpin, close, close-unpinned, share, unshare, rename
+	Op   string `json:"op"`             // show, pin, unpin, close, close-unpinned, share, unshare, rename, dismiss
 	Name string `json:"name,omitempty"` // rename's: the new name, "" for the generated title again
 }
 
@@ -147,6 +161,8 @@ func (s *Server) handleResultTab(ctx rweb.Context) error {
 		err = t.ws.CloseResultTab(req.ID)
 	case "close-unpinned":
 		t.ws.CloseUnpinnedResultTabs()
+	case "dismiss": // no tab's: the note over the grid, read and done with
+		t.ws.DismissFailure()
 	case "rename":
 		err = t.ws.RenameResultTab(req.ID, req.Name)
 	case "share", "unshare":
@@ -154,7 +170,7 @@ func (s *Server) handleResultTab(ctx rweb.Context) error {
 			t.shareNote(req.ID, req.Op == "share")
 		}
 	default:
-		err = badRequest("no result tab op %q (show, pin, unpin, close, close-unpinned, share, unshare, rename)", req.Op)
+		err = badRequest("no result tab op %q (show, pin, unpin, close, close-unpinned, share, unshare, rename, dismiss)", req.Op)
 	}
 	if err != nil {
 		if r, isRefusal := asRefusal(err); isRefusal {

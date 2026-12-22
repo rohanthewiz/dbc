@@ -694,7 +694,8 @@ func (s *Server) launch(t *tab, st workspace.Start) {
 				if !running {
 					return
 				}
-				t.send("tick", busyEvent{Busy: true, Tag: st.Tag, Status: status})
+				_, _, behind, _ := t.ws.Pending()
+				t.send("tick", busyEvent{Busy: true, Tag: st.Tag, Status: status, Behind: behind})
 			}
 		})
 	}
@@ -718,6 +719,10 @@ type busyEvent struct {
 	Busy   bool   `json:"busy"`
 	Tag    string `json:"tag"`
 	Status string `json:"status"`
+	// Behind: the result on screen is an earlier run's, and this one will
+	// replace it (workspace.Pending) — the page dims it. On ticks only: a
+	// run over before the first says nothing.
+	Behind bool `json:"behind,omitempty"`
 }
 
 // connEvent reports the tab's connection after a connect lands.
@@ -736,6 +741,12 @@ type connEvent struct {
 	Changed   bool   `json:"changed"`
 	Failed    bool   `json:"failed"`
 	Status    string `json:"status,omitempty"`
+	// Level is Status's: "err" for a connect that failed, "warn" for one
+	// the user stopped, "" otherwise.
+	Level string `json:"level,omitempty"`
+	// Tried is the connection a connect was for, which Active is not when
+	// it failed: the page marks its row until the next try.
+	Tried string `json:"tried,omitempty"`
 	// Relisted: the sidebar was listed again after a run's DDL
 	// (workspace.Connected.Relisted), so the page keeps the run's status.
 	Relisted bool `json:"relisted,omitempty"`
@@ -1016,7 +1027,13 @@ func (s *Server) deliver(t *tab, ev workspace.Event) {
 		}
 		t.notesOn(conn, ev.Notes)
 		ce := s.connEventOf(t, ev.Changed, ev.Err != nil, ev.Status)
-		ce.Relisted = ev.Relisted
+		ce.Relisted, ce.Tried = ev.Relisted, ev.Name
+		switch {
+		case errors.Is(ev.Err, db.ErrCanceled):
+			ce.Level = "warn"
+		case ev.Err != nil:
+			ce.Level = "err"
+		}
 		t.send("conn", ce)
 		// landed or failed, the tab is on another connection (or none) than
 		// the "connecting" announcement said

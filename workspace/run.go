@@ -189,7 +189,7 @@ func (w *Workspace) runLocked(stmts []string, tag string, again *resultTab) (Sta
 	if err != nil {
 		return Start{}, err
 	}
-	w.runTarget = target
+	w.runTarget, w.runLands = target, true
 	// the title is read now, under mu, for the job to use without it: the
 	// tab's title is the workspace's to change, and the job runs unlocked
 	keepTitle := ""
@@ -415,7 +415,7 @@ func (w *Workspace) RunScript(path string) (Start, error) {
 		return Start{}, err
 	}
 	gen, conn := w.runGen, w.active
-	w.runTarget = target
+	w.runTarget, w.runLands = target, true
 	// abandoned: the run was written off (scriptStopped); what the script
 	// still sends afterwards — it runs on — is dropped, not shown
 	var abandoned atomic.Bool
@@ -530,6 +530,8 @@ func (w *Workspace) beginRunLocked(tag string) (context.Context, error) {
 	// result, so it keeps none, and no run's shows carry over
 	w.runTarget, w.showTab = nil, nil
 	w.runAgain, w.runTitle = nil, ""
+	// Run and RunScript set runLands after this too (outcome.go)
+	w.runLands, w.runLooked = false, false
 	w.runGen++
 	return ctx, nil
 }
@@ -548,6 +550,7 @@ func (w *Workspace) AbandonRun(gen int, tag string, err error) *RunDone {
 	}
 	ev := &RunDone{Tag: tag, Conn: w.active, Err: err}
 	ev.Elapsed = w.endRunLocked()
+	w.failLocked(w.setLocked(ev.Conn), err, tag, ev.Elapsed, w.showTab != nil)
 	return ev
 }
 
@@ -660,9 +663,10 @@ func (w *Workspace) landRun(ev *RunDone, gen int, eff runEffects, rows []landing
 			ev.Notes = append(ev.Notes, notef(Info, "%s from the statements before it landed in the result tabs",
 				plural(len(rows), "result", "results")))
 		}
+		w.failLocked(set, ev.Err, ev.Tag, ev.Elapsed, len(rows) > 0 || w.showTab != nil)
 		return
 	}
-	set.lastErr = ""
+	set.lastErr, set.failure = "", nil
 	if ev.Script {
 		ev.Notes = append(ev.Notes, notef(Ok, "%s completed in %s", ev.Tag, ev.Elapsed.Round(time.Millisecond)))
 		return

@@ -513,6 +513,19 @@ func waitConnected(t *testing.T, p *rod.Page, conn string) {
 	}`, conn)
 }
 
+// waitConsole waits until the console of conn's database (lite or lite2) is
+// the editor's document. It comes on screen a moment after the connect lands
+// (followConsole), and text put in the editor before then goes away with the
+// console being left. The database is checked, not only that a console is on
+// screen: until the swap, one is — the connection before's.
+func waitConsole(t *testing.T, p *rod.Page, conn string) {
+	t.Helper()
+	waitFor(t, p, conn+"'s console in the editor", `(file) => {
+	  const t = dbc.state.tab, k = dbc.editor.docKey();
+	  return !!t.console && t.cdb.label.endsWith(file) && k.startsWith("c:") && k.endsWith("/" + t.console);
+	}`, "/"+conn+".db")
+}
+
 // gridSeq is the result on show in the grid (0: none). A result keeps its
 // seq for as long as it is the same result — going back to an earlier
 // result tab, or to an earlier s.Show, lands on its old, lower seq — so

@@ -690,9 +690,15 @@ func (w *Workspace) landConnect(ev *Connected, gen int, kind connectKind, pick S
 	if ev.Err != nil {
 		if reread {
 			ev.Notes = append(ev.Notes, notef(Err, "%s of %s failed: %s", noun, ev.Name, serr.StringFromErr(ev.Err)))
+			status("error: " + noun + " of " + ev.Name + " failed: " + statusErr(ev.Err))
 			return
 		}
 		ev.Notes = append(ev.Notes, notef(Err, "connect failed: %s", serr.StringFromErr(ev.Err)))
+		// the status bar too (N-347): it kept saying "ready on" the
+		// connection before, or the last result's summary, with the
+		// reason in the log alone. It opens with "error", as a failed
+		// run's does (failedLocked), which is what the TUI colours by.
+		status("error: connect to " + ev.Name + " failed: " + statusErr(ev.Err))
 		return
 	}
 	if reread && ev.Catalog == nil && w.catalog != nil {

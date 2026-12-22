@@ -208,6 +208,11 @@ type Model struct {
 	// ones included): a switch back to a database, or the next start of
 	// dbc, reopens the schema the user was in. See navigator.go.
 	schemaPicks map[string]workspace.SchemaPick
+	// connFailed is the connections whose last try failed, by the name of
+	// their row in the list, which wears a ✖ for it (runnote.go).
+	// replaying: a tab's queued events are being drawn on its return.
+	connFailed map[string]bool
+	replaying  bool
 	// picksFile is where schemaPicks persist ("" under Options.NoPersist:
 	// they then last only for the run).
 	picksFile string
@@ -976,7 +981,10 @@ func (m *Model) gridKey(k tea.KeyPressMsg) tea.Cmd {
 		m.resTab = tabPlan
 		return nil
 	}
-	m.grid.HandleKey(k)
+	if !m.grid.HandleKey(k) && k.String() == "esc" {
+		// Esc lets go of a selection first, then of the note over the grid
+		m.dismissFailure()
+	}
 	return nil
 }
 

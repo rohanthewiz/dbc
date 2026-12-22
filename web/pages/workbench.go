@@ -134,6 +134,11 @@ func (p Workbench) Render() string {
 								),
 							),
 						),
+						// the note over the grid: a run going, or one that
+						// failed and left the rows below it behind (app.js
+						// drawNote). Not a live region: the status bar's
+						// announcer has said it already
+						b.DivClass("rnote", "id", "rnote", "hidden", "hidden").R(),
 						b.DivClass("rpane", "id", "rpane-results").R(
 							// tabindex -1: a click on the message (an exec's "n
 							// rows affected", a released result's note) puts the

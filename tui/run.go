@@ -147,6 +147,10 @@ func (m *Model) aimAt(name string) {
 	if len(m.tabs) > 0 && name != "" {
 		m.active().aim = name
 	}
+	if base := m.baseOf(name); m.connFailed[base] {
+		delete(m.connFailed, base) // a new try: its ✖ was the last one's
+		m.refreshConns()
+	}
 }
 
 // cancelConnect abandons the connect in flight. It reports false when there
@@ -237,7 +241,11 @@ func (m *Model) connected(ev *workspace.Connected) tea.Cmd {
 	if ev.Status != "" {
 		m.setStatus(ev.Status)
 	}
+	if !m.replaying {
+		m.markConnect(m.ws, ev) // a background tab's was marked as it landed (routeTab)
+	}
 	if ev.Err != nil {
+		m.refreshConns()
 		return nil
 	}
 	m.active().unconnected, m.active().aim = false, ""

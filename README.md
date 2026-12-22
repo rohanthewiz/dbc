@@ -1728,6 +1728,16 @@ cancels it: the statement is aborted on the server (Postgres, MySQL) or
 interrupted in process (SQLite, bytdb), and the run is reported as stopped
 rather than failed.
 
+The results pane keeps the last result while the next one runs, drawn dim,
+under a line with the time so far and a **■ Stop** of its own. After a run
+that failed or was stopped, that line says what happened, and the rows below
+it stay dim: they are the *previous* result. They still sort, copy and export
+as ever. `Esc` in the grid, or the line's `✕`, takes the line down. So does
+the next run that works, or picking a result tab.
+
+A connection that could not be opened says so in the status bar, and wears a
+red `✖` in the connections list until the next try.
+
 What a stop costs the editor's session depends on the engine:
 
 - **Postgres** keeps the session, as psql's Ctrl-C does: dbc sends a cancel

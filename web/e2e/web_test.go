@@ -91,6 +91,7 @@ func TestWeb(t *testing.T) {
 		{"a stale completion request is aborted", staleCompletionAborted},
 		{"long values: heads in the grid, whole in Inspect", longValues},
 		{"a cut result says so", cutResult},
+		{"a run going or failed says so over the grid", runNote},
 		{"a11y: dialogs keep Tab, the grid's roles, the status spoken, contrast, topbar, retried pages", a11yBasics},
 		{"completion docs on demand", completionDocs},
 		{"learn sql: the course pane", learnSQL},
@@ -1048,6 +1049,7 @@ func sendPlanToChat(t *testing.T, _ *env, p *rod.Page) {
 func historyScope(t *testing.T, _ *env, p *rod.Page) {
 	clickAt(t, p, `#conns .conn-item[data-conn="lite2"]`, proto.InputMouseButtonLeft)
 	waitConnected(t, p, "lite2")
+	waitConsole(t, p, "lite2")
 	before := gridSeq(t, p)
 	eval(t, p, `() => dbc.editor.setText("SELECT 'only on lite2' AS here")`)
 	p.MustElement("#run").MustClick()

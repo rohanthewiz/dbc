@@ -1234,7 +1234,9 @@
       case "End": horiz(Infinity); break;
       case "g": moveTo(0, g.cur.col, false); break;
       case "G": moveTo(g.total - 1, g.cur.col, false); break;
-      case "Escape": if (g.sel) { g.sel = false; render(); } else done = false; break;
+      case "Escape": // a selection first, then the note over the grid (app.js)
+        if (g.sel) { g.sel = false; render(); } else done = !!(dbc.cmd.dismissNote && dbc.cmd.dismissNote());
+        break;
       case "Enter": inspect(); break;
       case "y": copy("plain", "sel"); break;
       case "Y": copy("plain", "row"); break;

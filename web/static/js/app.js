@@ -84,12 +84,90 @@
     sideConns: $("side-conns"), sideHsplit: $("side-hsplit"),
     // logBox is what the results | log bar sizes: the log's header and its lines
     logSplit: $("log-split"), log: $("log"), logBox: $("logbox"), results: $("results"),
+    note: $("rnote"),
   };
 
+  // setBusy: Run steps back while the tab's one run slot is taken, and Stop
+  // is lit (N-353). aria-disabled rather than disabled: a disabled button
+  // drops the keyboard's focus, and a run of a few milliseconds would throw
+  // it away under someone who pressed Enter on Run. Not on a pipeline or job
+  // tab, whose runs are the engine's, which can queue one behind another.
   function setBusy(busy) {
     state.busy = busy;
     els.busy.hidden = !busy;
     els.stop.disabled = !busy && !document.querySelector(".conn-item.connecting");
+    const t = state.tab, hold = busy && !(t && (t.pipeline || t.job));
+    for (const b of [els.run, els.runAll]) b.setAttribute("aria-disabled", hold ? "true" : "false");
+    if (!busy && noteRun) { noteRun = null; drawNote(); }
+  }
+
+  // ── the note over the grid ─────────────────────────────────────────────
+  // The grid keeps the last good result while a run is going and after one
+  // that failed, and on its own reads as the answer to what was just run
+  // (N-347, N-353). This line over it says otherwise, and the rows under it
+  // are dimmed while they are an earlier run's. The server decides which
+  // (workspace/outcome.go), so the TUI says the same.
+  //
+  //   ◌ query 3.2s                                        ■ Stop
+  //   ✖ query failed after 2ms: no such table: cat        ×
+  //     the previous result is below
+  //
+  // noteRun is the run going ({text, behind}, from its ticks — so one over
+  // within the first says nothing, and the grid does not jump for it);
+  // noteFail the last one's failure (the result set's, with its tabs).
+  let noteRun = null, noteFail = null;
+  function drawNote() {
+    const box = els.note, n = noteRun || noteFail;
+    els.results.classList.toggle("behind", !!(n && n.behind));
+    const kind = !n ? "" : n === noteRun ? "run" : n.stopped ? "stopped" : "failed";
+    box.hidden = !n;
+    // a tick changes the time only: the Stop under the pointer must be the
+    // same button when the press ends as when it began
+    if (kind === "run" && box.dataset.kind === "run") {
+      box.querySelector(".nt").textContent = n.text;
+      return;
+    }
+    box.dataset.kind = kind;
+    box.className = "rnote " + kind;
+    box.replaceChildren();
+    if (!n) return;
+    const text = el("div", "nbody", el("span", "nt", n.text));
+    if (kind === "run") {
+      const b = el("button", { type: "button", class: "nstop", title: "Stop the run (Ctrl+K)" }, "■ Stop");
+      b.addEventListener("click", stop);
+      box.append(el("span", { class: "ng", "aria-hidden": "true" }, "◌"), text, b);
+      return;
+    }
+    if (n.behind) text.append(el("span", "nprev", "the previous result is below"));
+    const x = el("button", { type: "button", class: "nx", "aria-label": "Dismiss", title: "Dismiss: back to the previous result (Esc)" }, "×");
+    x.addEventListener("click", dismissNote);
+    box.append(el("span", { class: "ng", "aria-hidden": "true" }, kind === "failed" ? "✖" : "■"), text, x);
+  }
+
+  // dismissNote takes a failure's note down, for good: the server forgets it
+  // too, or the next look at the tab would bring it back.
+  function dismissNote() {
+    if (!noteFail) return false;
+    resultTabOp("dismiss", 0);
+    dbc.grid.focus();
+    return true;
+  }
+
+  // connFail is the connections whose last try failed: row name → why. The
+  // row wears a ✖ until the next try, from any tab of this window.
+  const connFail = new Map();
+  function connTried(name, why) {
+    const b = connItem(name);
+    if (!b) return;
+    if (why) connFail.set(b.dataset.conn, why); else connFail.delete(b.dataset.conn);
+    markInUse();
+  }
+  // connLanded reads a "conn" event for it. A connect the user stopped is
+  // not a failure, and nor is a re-read's of the connection the tab is on.
+  function connLanded(d) {
+    if (!d.tried) return;
+    if (d.level === "err" && !(d.connected && d.active === d.tried)) connTried(d.tried, d.status);
+    else if (!d.failed) connTried(d.tried, "");
   }
 
   // ── the sidebar ────────────────────────────────────────────────────────
@@ -179,7 +257,9 @@
         line = "also open in " + listOf(parts) + " — its connection stays open while " +
           (n > 1 ? "they are" : "that tab is") + " on it";
       }
-      b.title = [line, b.dataset.baseTitle].filter(Boolean).join("\n");
+      const why = connFail.get(b.dataset.conn) || "";
+      b.classList.toggle("failed", !!why);
+      b.title = [why, line, b.dataset.baseTitle].filter(Boolean).join("\n");
     }
   }
 
@@ -1397,6 +1477,7 @@
         setBusy(true);
         // a tick is the same run's time so far: shown, not spoken (setStatus)
         setStatus(d.status || d.tag + "…", "warn", ev.type === "tick");
+        if (ev.type === "tick") { noteRun = { text: d.status, behind: !!d.behind }; drawNote(); }
         break;
       case "run": {
         setBusy(false);
@@ -1440,10 +1521,12 @@
         // a refresh (POST /refresh) is a connect back to the connection
         // the tab is on: the row dials the same way — which is what lets
         // Ctrl+K stop it — but the status says what is happening
+        connTried(d.name, "");
         markActive(state.active, d.name);
         setStatus((d.refresh ? "refreshing " : "connecting to ") + d.name + "…", "warn");
         break;
       case "conn":
+        connLanded(d);
         if (firstFailed(d)) { onNowhere(t, d); break; }
         state.active = d.active;
         t.conn = d.active;
@@ -1456,7 +1539,7 @@
         // So does the catalog of a connect that landed earlier (d.loaded):
         // the bar already said "connected", and a statement may have run
         // since — the connection is usable while its tables load
-        if (d.status) setStatus(d.status);
+        if (d.status) setStatus(d.status, d.level);
         else if (!state.busy && !d.relisted && !d.loaded) setStatus("ready on " + d.active);
         if (d.changed) {
           saveTab(t);
@@ -1515,7 +1598,7 @@
     t.stateful = false;
     showSide(d); // empty: the server sends none for a workspace on nothing
     setStatus(d.status || "not connected — the connect to " + (t.conn || "the connection") + " failed (see the log)",
-      d.status ? "warn" : "err");
+      d.status ? d.level || "warn" : "err");
     showLogOf(t);
     renderTabs(); // the + no longer lands where the default's tab would
     dbc.chat.refresh();
@@ -1573,6 +1656,9 @@
         savePlans();
         break;
       case "conn":
+        connLanded(d);
+        // what the bar says when the tab comes back: a switch that failed
+        if (d.failed && d.status) { t.status = d.status; t.level = d.level || ""; }
         // a first connect that failed leaves it headed where it was (see
         // onNowhere)
         if (firstFailed(d)) break;
@@ -2158,6 +2244,7 @@
   }
 
   Object.assign(dbc.cmd, {
+    dismissNote, // Esc in the grid; false with no note to take down
     run, stop, history, preview, editorState, scripts, help, newTab, pickTab, connect, disconnect, refresh, connRenamed,
     save: () => saveNow(state.tab), check: () => checkNow(state.tab), openScript,
     runs: (id) => runsKit.open(id),
@@ -2249,8 +2336,9 @@
   // not a request for help.
   const typing = (t) => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
-  els.run.addEventListener("click", () => run(false));
-  els.runAll.addEventListener("click", () => run(true));
+  const held = (b) => b.getAttribute("aria-disabled") === "true"; // see setBusy
+  els.run.addEventListener("click", () => { if (!held(els.run)) run(false); });
+  els.runAll.addEventListener("click", () => { if (!held(els.runAll)) run(true); });
   els.stop.addEventListener("click", stop);
   els.history.addEventListener("click", history);
   els.scripts.addEventListener("click", scripts);
@@ -3638,6 +3726,9 @@
   let rtabState = null; // the set last drawn, for the keys and the menus
   function drawResultTabs(d) {
     const box = $("rstrip");
+    noteRun = null; // its next tick, if it is still going, draws it again
+    noteFail = (d && d.failure) || null;
+    drawNote();
     if (rtEdit) rtEdit.moving = true; // the detach below is not the user leaving the box
     // the buttons are about to be replaced, and a removed one gets no
     // pointerout to take its card down. The next move over the strip

@@ -38,16 +38,6 @@ ten session docs in `ai_docs/claude_sessions/`
 
 ## Open
 
-- **N-347** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
-  Failures reach the eye. A failed connect leaves "ready on shop" (web) or
-  the last result's summary (TUI) in the status bar, with the reason in the
-  log only. After a failed run the grid still shows the previous result,
-  unmarked. Fix: a failed connect sets the status bar to the error and marks
-  the connection's row until the next try; a failed run puts the error above
-  the grid, with the old result dimmed under "previous result". This
-  revisits N-291, which chose the status bar alone: the bar stays, and the
-  grid stops looking current. Seen. (UI/UX plan U-2, phase 1)
-
 - **N-348** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   Plain errors in the UI. An error in the log ends in Go internals
   (`location[db/manager.go:1078], function[dbc/db.wrapRunErr]`), and at
@@ -100,13 +90,6 @@ ten session docs in `ai_docs/claude_sessions/`
   affected" at `web/static/js/grid.js:200`), and a new tab stops logging two
   lines about its console. The Learn button's toggle, the other part of U-8,
   is done. (UI/UX plan U-8, phase 1)
-
-- **N-353** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
-  Run and Stop tell the truth. Run stays enabled during a run, and the
-  results pane keeps showing the old result with no sign of the new one.
-  Fix: while a run is going, Run is disabled and Stop is lit, and the
-  results pane shows `running… 3.2s · Stop` over the dimmed old result (the
-  same dimming as N-347). Seen. (UI/UX plan U-9, phase 1)
 
 - **N-354** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   A connection has a colour and a role. Nothing marks which connection is
@@ -998,6 +981,25 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-353** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  Run and Stop tell the truth. Run stays enabled during a run, and the
+  results pane keeps showing the old result with no sign of the new one.
+  Fix: while a run is going, Run is disabled and Stop is lit, and the
+  results pane shows `running… 3.2s · Stop` over the dimmed old result (the
+  same dimming as N-347). Seen. (UI/UX plan U-9, phase 1)
+  closed 2026-12-22, `2026-1222-1304-n347-n353-failures-and-runs-over-the-grid`, with N-347: the same line shows a run's time so far with a Stop of its own, over the dimmed rows, once the run has lasted 300 ms (250 ms on the web), so a quick run does not make the grid jump. Run and Run all step back while a run is going (`aria-disabled` on the web, so the keyboard focus stays put) and Stop is lit. Tests: `TestPendingAndStopped`, `TestRunningOverTheGrid`, and the web e2e step above.
+
+- **N-347** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  Failures reach the eye. A failed connect leaves "ready on shop" (web) or
+  the last result's summary (TUI) in the status bar, with the reason in the
+  log only. After a failed run the grid still shows the previous result,
+  unmarked. Fix: a failed connect sets the status bar to the error and marks
+  the connection's row until the next try; a failed run puts the error above
+  the grid, with the old result dimmed under "previous result". This
+  revisits N-291, which chose the status bar alone: the bar stays, and the
+  grid stops looking current. Seen. (UI/UX plan U-2, phase 1)
+  closed 2026-12-22, `2026-1222-1304-n347-n353-failures-and-runs-over-the-grid`: the workspace keeps one record of how the last run went (`workspace/outcome.go`: `Failure`, `Pending`), and both UIs draw it as a line over the grid (`tui/runnote.go`; `drawNote` in `app.js`): the error in plain words, "the previous result is below", and the rows dimmed. A stopped run gets the line too. It is not shown for an EXPLAIN, and the rows are not called previous when the failed run landed some of its own. Esc in the grid, the line's ✕, a run that works or picking a result tab takes it down. A failed connect says `error: connect to X failed: …` in the status bar, and its row wears a red ✖ until the next try, from a background tab too. Tests: `workspace/outcome_test.go`, `TestFailedRunOverTheGrid` (140×45, 100×30, 80×24), `TestFailedConnectMarked`, `TestFailureTravelsWithTheTabs`, `TestFailedConnectEvent`, and the web e2e steps "a run going or failed says so over the grid" (1400, 900 and 420 px) and "connection clicks and failed connects".
 
 - **N-346** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   A cut result says so everywhere. dbc web's results bar shows "1000 rows"

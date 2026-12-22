@@ -65,6 +65,10 @@ type layout struct {
 	rtabRerun         Rect
 	logCopy, logClear Rect
 
+	// noteAct is the control of the note over the results grid: ■ Stop
+	// while a run is going, ✕ on a failure (runnote.go). Zero without one.
+	noteAct Rect
+
 	splitSide, splitChat, splitEd, splitLog Rect
 
 	// foldTab is the sidebar's fold control: ‹ on the Connections box's top
@@ -387,6 +391,7 @@ func (m *Model) render() (*Canvas, *caret) {
 		resTitle = truncate(resTitle, l.results.W-6-partsWidth(sets))
 	}
 	m.drawPane(c, l.results, resTitle, focusGrid, m.st.base, func(s Surface) {
+		s, behind := m.drawRunNote(s)
 		if m.resTab == tabPlan && m.planv.plan != nil {
 			m.planv.shared = m.ws.PlanShared() // lights the ✦ Chat chip
 			m.planv.draw(s, m.st, m.focus == focusGrid)
@@ -394,6 +399,9 @@ func (m *Model) render() (*Canvas, *caret) {
 		}
 		p := m.withFind(m.gfind, s, m.focus == focusGrid, func(s Surface) {
 			m.grid.Draw(s, m.st, m.focus == focusGrid, "run a query with Ctrl+R or ▶ Run — results appear here")
+			if behind {
+				m.dimBehind(s)
+			}
 		})
 		if p != nil {
 			cur = p

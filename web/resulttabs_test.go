@@ -409,3 +409,46 @@ func TestRerunOnTheWire(t *testing.T) {
 
 	e.api("POST", "/api/v1/ws/"+id+"/rerun", `{"id":9999}`, 400)
 }
+
+// A run that failed is described with the result tabs it left behind, for
+// the note over the grid, until it is dismissed (N-347).
+func TestFailureTravelsWithTheTabs(t *testing.T) {
+	e := newTestEnv(t)
+	id, s := e.connected()
+	runIt := func(sql string) runEvent {
+		t.Helper()
+		e.api("POST", "/api/v1/ws/"+id+"/run", runBody(sql, 0, false), 200)
+		ev, _ := s.await(t, "run")
+		return decodeData[runEvent](t, testEnvelope{Data: ev.Data})
+	}
+	if r := runIt("SELECT 1 AS one"); r.Failure != nil {
+		t.Fatalf("a good run carries a failure: %+v", r.Failure)
+	}
+	r := runIt("SELECT nope")
+	if r.Failure == nil || !r.Failure.Behind || r.Failure.Stopped || !strings.Contains(r.Failure.Text, "no such column: nope") {
+		t.Fatalf("failure = %+v", r.Failure)
+	}
+	// a page coming back to the tab is told too
+	if st := decodeData[wsState](t, e.api("GET", "/api/v1/ws/"+id, "", 200)); st.Failure == nil {
+		t.Error("the state does not carry the failure")
+	}
+	out := decodeData[resultTabOut](t, e.api("POST", "/api/v1/ws/"+id+"/result-tab", `{"op":"dismiss"}`, 200))
+	if out.Failure != nil || !out.HasResult {
+		t.Errorf("after the dismiss: %+v", out)
+	}
+}
+
+// A connect that failed says which one, in the status bar's words and level,
+// so the page can mark its row (N-347).
+func TestFailedConnectEvent(t *testing.T) {
+	e := newTestEnv(t, func(cfg *config.Config, _ *Options) {
+		cfg.Connections = append(cfg.Connections, config.Connection{Name: "down", Driver: "sqlite", DSN: "file:/no/such/dir/x.db?mode=ro"})
+	})
+	id, s := e.connected()
+	e.api("POST", "/api/v1/ws/"+id+"/connect", `{"name":"down"}`, 200)
+	ev, _ := s.await(t, "conn")
+	c := decodeData[connEvent](t, testEnvelope{Data: ev.Data})
+	if !c.Failed || c.Tried != "down" || c.Level != "err" || !strings.HasPrefix(c.Status, "error: connect to down failed: ") {
+		t.Errorf("event = %+v", c)
+	}
+}

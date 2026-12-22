@@ -756,7 +756,7 @@ func doneNote(ev *RunDone, shown int) Note {
 	}
 	summary := ""
 	if r := ev.Result; r != nil {
-		summary = fmt.Sprintf("%d rows", len(r.Rows))
+		summary = model.CountRows(len(r.Rows))
 		// A result cut at max_rows says so, as the status bar does
 		// (ResultStatus): "1000 rows" alone reads as the whole result.
 		if r.Truncated {

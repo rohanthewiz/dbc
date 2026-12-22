@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/rohanthewiz/serr"
+
+	"github.com/rohanthewiz/dbc/model"
 )
 
 // The row and column plugins, and the preview sink.
@@ -287,5 +289,5 @@ func (s *previewSink) Commit(e *Env) (Stats, error) {
 		r.Truncated = true
 	}
 	e.S.Show(r)
-	return Stats{Rows: s.seen, Shown: true, Note: fmt.Sprintf("showed %d of %d rows", len(s.rows), s.seen)}, nil
+	return Stats{Rows: s.seen, Shown: true, Note: fmt.Sprintf("showed %d of %s", len(s.rows), model.CountRows(s.seen))}, nil
 }

@@ -512,12 +512,12 @@ dragging.
 | `{` / `}` | *(results, plan)* The previous / next result tab of the connection (see [Result tabs](#result-tabs-and-the-log-per-connection)) |
 | `P` · `x` | *(results, plan)* Pin the result tab (a run then opens a new one) or unpin it · close it |
 | `r` | *(results, plan)* Rerun the result tab's query into that same tab, pinned or not (a statement that writes asks first); or click its ↻ |
-| `S` | *(results, plan)* Share the result tab with the assistant, or stop sharing it (`s` too; needs `ai_rows` — see [Sharing a result](#ai-assistant)) |
+| `S` | *(results, plan)* Share the result tab with the assistant, or stop sharing it (needs `ai_rows` — see [Sharing a result](#ai-assistant)) |
 | `A` | *(plan)* Send the plan to the chat: it goes with every question until stopped from the plan menu, and a question about it is drafted (see [Sending a plan](#ai-assistant)) |
 | `[` / `]` | *(results)* After a script that showed several results (`s.Show`): the previous / next one within its result tab — also a click on its number in "Result 1 · 2 · 3" on the results title |
 | `z` | *(results)* Give the results pane the whole column / give it back |
 | `/` · `n` / `N` | *(results, log)* Find (as `Ctrl+F`) · the next / previous match of the last find. In the results, a cell's text, any case, row by row over the shown columns; in the log, a line's message, lit where it is |
-| `o` | *(results)* Sort by the cursor's column: ascending, descending, the result's order — a header click from the keyboard |
+| `o` / `s` | *(results)* Sort by the cursor's column: ascending, descending, the result's order — a header click from the keyboard |
 | `y` · `x` | *(log)* Copy the connection's log · clear it |
 | `Tab` / `Shift+Tab` | Cycle focus through the panes |
 | `Esc` | Close a dialog or menu |
@@ -1997,7 +1997,7 @@ file's connections are changed in the file. The TUI has the same form —
 | `Alt+D` · `Alt+Shift+D` | a new design tab: [the query designer](#the-query-designer) · the saved designs, to reopen one |
 | `{` · `}` · `P` · `r` · `S` · `x` | in the results: previous · next result tab · pin · rerun its query into it · share with the assistant · close |
 | `F2` · double-click a result tab | rename it (↻ keeps the name, another query run into the tab clears it; an empty name gives back its query's) |
-| `F1` or `?` | every key |
+| `F1` or `?` | every key, with a box to filter them: what a key does (`copy`), the key itself (`ctrl+e`) or a heading (`plan`) |
 
 On a Mac, `⌘` works wherever `Ctrl` is listed.
 
@@ -3084,7 +3084,7 @@ resumes (`resumes`, and `by`: `cli (resumes 20261125-020000-7f3a)`).
 job nightly: resuming run 20261125-020000-7f3a: reusing copy, breeds; running clean, report, from clean (2 at a time, cli)
 [copy] ↻ copy: reused from run 20261125-020000-7f3a
 …
-job nightly succeeded in 1.02s: copy ↻ reused, clean ✓ 7 rows, breeds ↻ reused, report ✓ 1 rows
+job nightly succeeded in 1.02s: copy ↻ reused, clean ✓ 7 rows, breeds ↻ reused, report ✓ 1 row
 ```
 
 - **Only what has not changed is reused.** A step is reused when the
@@ -3809,7 +3809,7 @@ They run in order on one connection, and every result is rendered:
 ```
 
 ```
--- 1/2 │ demo-bytdb │ 1 rows affected in 3.73ms
+-- 1/2 │ demo-bytdb │ 1 row affected in 3.73ms
 -- INSERT INTO cats (id, name, breed, age) VALUES (9, 'Zed', 'Tabby', 4)
 rows_affected
 -------------

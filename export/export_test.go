@@ -68,7 +68,7 @@ func TestRenderAllTextBanners(t *testing.T) {
 		t.Fatalf("RenderAll: %v", err)
 	}
 	for _, want := range []string{
-		"-- 1/2 │ demo │ 1 rows in 2ms",
+		"-- 1/2 │ demo │ 1 row in 2ms",
 		"-- SELECT id FROM cats",
 		"-- 2/2 │ demo │ 3 rows affected in 1ms",
 	} {

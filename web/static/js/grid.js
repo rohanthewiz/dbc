@@ -198,7 +198,7 @@
     if (d.exec) {
       // affected is omitempty on the wire (web/grid.go): a DDL, or a write
       // that matched nothing, arrives without it, which is 0 rows
-      showMsg((d.affected || 0) + " rows affected", "exec");
+      showMsg(dbc.rows(d.affected || 0) + " affected", "exec");
       setInfo("", "");
       return;
     }

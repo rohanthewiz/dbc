@@ -38,15 +38,6 @@ ten session docs in `ai_docs/claude_sessions/`
 
 ## Open
 
-- **N-349** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
-  The web keys dialog reads top to bottom. F1's content is 7,722 px wide in
-  an 858 px box, 115 rows, no filter: `max-height` on a multi-column box
-  (`.keyhelp`, `web/static/css/app.css:1177`) forces sideways columns. Fix:
-  scroll an outer box and put the columns on an inner one, and add the
-  filter box the TUI's keys dialog has. N-358 later turns the dialog into
-  the palette, so keep the filter easy to reuse. Seen. (UI/UX plan U-4,
-  phase 1)
-
 - **N-350** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   Tabs stay findable. Web: with 15 tabs the active tab and the **+** are
   both outside the strip, and nothing scrolls them into view (`renderTabs`,
@@ -58,29 +49,6 @@ ten session docs in `ai_docs/claude_sessions/`
   first item about layout, so it also gives the e2e suites their narrow
   sizes: 100×30 and 80×24 in `tui/e2e` (140×45 only today), 900 and 420 px
   in `web/e2e`. Seen. (UI/UX plan U-5, phase 1)
-
-- **N-351** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
-  SQL colours are dbc's. In dbc web's editor, strings are pure red,
-  functions magenta, and `JOIN`, `LIKE` and `AND` grey, in both themes:
-  Monaco's own `string.sql` rules win over dbc's `string` (`defineTheme`,
-  `web/static/js/editor.js:1076`). Fix: add `string.sql`, `operator.sql` and
-  `predefined.sql` rules. `JOIN`, `AND` and `LIKE` should look like `FROM`,
-  as they do in the plan view. Seen. (UI/UX plan U-7, phase 1)
-
-- **N-352** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
-  Small inconsistencies. **Decided 2026-12-22: `s` sorts and only `S`
-  shares.** In the TUI's grid both share the result tab with the assistant
-  (`resultTabKey`, `tui/resulttabs.go:436`), while in dbc web `s` sorts, so
-  a missed Shift can send rows out. Make `s` the same as `o` in the TUI's
-  grid (`sortByCursor`, `tui/app.go:952`). The plan view goes through
-  `resultTabKey` too (`tui/explain.go:146`) and has nothing to sort, so
-  there `s` does nothing. Update the README's key table ("`s` too") and both
-  keys lists. Also: "1 row", not "1 rows", wherever a count is still glued
-  to "rows" (`workspace/run.go:754`, `workspace/events.go:366`,
-  `web/grid.go:363`, `tui/grid.go:591`, `export/export.go:403,405`, "rows
-  affected" at `web/static/js/grid.js:200`), and a new tab stops logging two
-  lines about its console. The Learn button's toggle, the other part of U-8,
-  is done. (UI/UX plan U-8, phase 1)
 
 - **N-354** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   A connection has a colour and a role. Nothing marks which connection is
@@ -973,6 +941,41 @@ call.
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
 
+- **N-352** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  Small inconsistencies. **Decided 2026-12-22: `s` sorts and only `S`
+  shares.** In the TUI's grid both share the result tab with the assistant
+  (`resultTabKey`, `tui/resulttabs.go:436`), while in dbc web `s` sorts, so
+  a missed Shift can send rows out. Make `s` the same as `o` in the TUI's
+  grid (`sortByCursor`, `tui/app.go:952`). The plan view goes through
+  `resultTabKey` too (`tui/explain.go:146`) and has nothing to sort, so
+  there `s` does nothing. Update the README's key table ("`s` too") and both
+  keys lists. Also: "1 row", not "1 rows", wherever a count is still glued
+  to "rows" (`workspace/run.go:754`, `workspace/events.go:366`,
+  `web/grid.go:363`, `tui/grid.go:591`, `export/export.go:403,405`, "rows
+  affected" at `web/static/js/grid.js:200`), and a new tab stops logging two
+  lines about its console. The Learn button's toggle, the other part of U-8,
+  is done. (UI/UX plan U-8, phase 1)
+  closed 2026-12-22, `2026-1222-1315-n347-n349-n351-n353-uiux-phase-1`: `s` sorts in the TUI's grid, as `o` does, and only `S` shares; in the plan view `s` does nothing. Every row count goes through `model.CountRows` (`dbc.rows` in the page), including pipelines', jobs' and copies' lines, which had the same "1 rows". A new tab in dbc web no longer logs its console (the tab's tooltip has it); a connection switch that swaps the console on screen still does. The TUI's new tab logged no such line. Tests: `TestShareResultTab`, `TestShareRefusedWithoutAIRows`, `TestCountRows`, and the web e2e step above.
+
+- **N-351** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  SQL colours are dbc's. In dbc web's editor, strings are pure red,
+  functions magenta, and `JOIN`, `LIKE` and `AND` grey, in both themes:
+  Monaco's own `string.sql` rules win over dbc's `string` (`defineTheme`,
+  `web/static/js/editor.js:1076`). Fix: add `string.sql`, `operator.sql` and
+  `predefined.sql` rules. `JOIN`, `AND` and `LIKE` should look like `FROM`,
+  as they do in the plan view. Seen. (UI/UX plan U-7, phase 1)
+  closed 2026-12-22, `2026-1222-1315-n347-n349-n351-n353-uiux-phase-1`: rules for `string.sql`, `operator.sql` and `predefined.sql` in `defineTheme`. A rule alone could not make `JOIN` look like `FROM`: Monaco's SQL grammars give `JOIN`, `AND` and `LIKE` the same token as `=`, so `wordOperators` (`editor.js`) changes that one case in the three vendored grammars. Test: the web e2e step "SQL colours are dbc's, and one row is a row", in SQLite, Postgres and MySQL, light and dark.
+
+- **N-349** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  The web keys dialog reads top to bottom. F1's content is 7,722 px wide in
+  an 858 px box, 115 rows, no filter: `max-height` on a multi-column box
+  (`.keyhelp`, `web/static/css/app.css:1177`) forces sideways columns. Fix:
+  scroll an outer box and put the columns on an inner one, and add the
+  filter box the TUI's keys dialog has. N-358 later turns the dialog into
+  the palette, so keep the filter easy to reuse. Seen. (UI/UX plan U-4,
+  phase 1)
+  closed 2026-12-22, `2026-1222-1315-n347-n349-n351-n353-uiux-phase-1`: the list scrolls down in a box of its own (`.keyhelp`), with the columns on a box inside it (`.keycols`), and a filter line above it has the TUI's rule: a row stays when its key, its words or its group's heading hold the text. Esc clears the filter, then closes; ↑↓ and PgUp/PgDn scroll from the filter line. `keysMatching` (`app.js`) is the filter alone, for N-358 to reuse. Test: the web e2e step "keys dialog: scrolls down, filters", at 1400, 900 and 420 px.
+
 - **N-348** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   Plain errors in the UI. An error in the log ends in Go internals
   (`location[db/manager.go:1078], function[dbc/db.wrapRunErr]`), and at
@@ -981,7 +984,7 @@ written up in the session docs themselves.
   and use it for the log in `workspace`; print Postgres's repeated dial
   error once. `DBC_LOG_ERRORS=1` keeps the internals. Seen in both UIs.
   (UI/UX plan U-3, phase 1)
-  closed 2026-12-22, `2026-1222-1304-n347-n353-failures-and-runs-over-the-grid`: the headless wording moved to a package of its own, `errtext` (`Line`, `Cause`, `ForLog`); main's `errLine` only adds "dbc: ". Every log line in `workspace`, `tui` and `web` that printed serr's string now goes through `errtext.ForLog`, and the assistant is handed the plain line too. `errtext.Cause` puts a failed Postgres connect on one line with each address once, which also gives the status bar its reason (it showed the first line, "failed to connect to …: …", and stopped there). `DBC_LOG_ERRORS=1` brings the call locations back in the UIs' logs. Tests: `errtext/errtext_test.go` (pgx's own texts), `TestLoggedErrorsArePlain`, and the web e2e step "a run going or failed says so over the grid".
+  closed 2026-12-22, `2026-1222-1315-n347-n349-n351-n353-uiux-phase-1`: the headless wording moved to a package of its own, `errtext` (`Line`, `Cause`, `ForLog`); main's `errLine` only adds "dbc: ". Every log line in `workspace`, `tui` and `web` that printed serr's string now goes through `errtext.ForLog`, and the assistant is handed the plain line too. `errtext.Cause` puts a failed Postgres connect on one line with each address once, which also gives the status bar its reason (it showed the first line, "failed to connect to …: …", and stopped there). `DBC_LOG_ERRORS=1` brings the call locations back in the UIs' logs. Tests: `errtext/errtext_test.go` (pgx's own texts), `TestLoggedErrorsArePlain`, and the web e2e step "a run going or failed says so over the grid".
 
 - **N-353** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   Run and Stop tell the truth. Run stays enabled during a run, and the
@@ -989,7 +992,7 @@ written up in the session docs themselves.
   Fix: while a run is going, Run is disabled and Stop is lit, and the
   results pane shows `running… 3.2s · Stop` over the dimmed old result (the
   same dimming as N-347). Seen. (UI/UX plan U-9, phase 1)
-  closed 2026-12-22, `2026-1222-1304-n347-n353-failures-and-runs-over-the-grid`, with N-347: the same line shows a run's time so far with a Stop of its own, over the dimmed rows, once the run has lasted 300 ms (250 ms on the web), so a quick run does not make the grid jump. Run and Run all step back while a run is going (`aria-disabled` on the web, so the keyboard focus stays put) and Stop is lit. Tests: `TestPendingAndStopped`, `TestRunningOverTheGrid`, and the web e2e step above.
+  closed 2026-12-22, `2026-1222-1315-n347-n349-n351-n353-uiux-phase-1`, with N-347: the same line shows a run's time so far with a Stop of its own, over the dimmed rows, once the run has lasted 300 ms (250 ms on the web), so a quick run does not make the grid jump. Run and Run all step back while a run is going (`aria-disabled` on the web, so the keyboard focus stays put) and Stop is lit. Tests: `TestPendingAndStopped`, `TestRunningOverTheGrid`, and the web e2e step above.
 
 - **N-347** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   Failures reach the eye. A failed connect leaves "ready on shop" (web) or
@@ -1000,7 +1003,7 @@ written up in the session docs themselves.
   the grid, with the old result dimmed under "previous result". This
   revisits N-291, which chose the status bar alone: the bar stays, and the
   grid stops looking current. Seen. (UI/UX plan U-2, phase 1)
-  closed 2026-12-22, `2026-1222-1304-n347-n353-failures-and-runs-over-the-grid`: the workspace keeps one record of how the last run went (`workspace/outcome.go`: `Failure`, `Pending`), and both UIs draw it as a line over the grid (`tui/runnote.go`; `drawNote` in `app.js`): the error in plain words, "the previous result is below", and the rows dimmed. A stopped run gets the line too. It is not shown for an EXPLAIN, and the rows are not called previous when the failed run landed some of its own. Esc in the grid, the line's ✕, a run that works or picking a result tab takes it down. A failed connect says `error: connect to X failed: …` in the status bar, and its row wears a red ✖ until the next try, from a background tab too. Tests: `workspace/outcome_test.go`, `TestFailedRunOverTheGrid` (140×45, 100×30, 80×24), `TestFailedConnectMarked`, `TestFailureTravelsWithTheTabs`, `TestFailedConnectEvent`, and the web e2e steps "a run going or failed says so over the grid" (1400, 900 and 420 px) and "connection clicks and failed connects".
+  closed 2026-12-22, `2026-1222-1315-n347-n349-n351-n353-uiux-phase-1`: the workspace keeps one record of how the last run went (`workspace/outcome.go`: `Failure`, `Pending`), and both UIs draw it as a line over the grid (`tui/runnote.go`; `drawNote` in `app.js`): the error in plain words, "the previous result is below", and the rows dimmed. A stopped run gets the line too. It is not shown for an EXPLAIN, and the rows are not called previous when the failed run landed some of its own. Esc in the grid, the line's ✕, a run that works or picking a result tab takes it down. A failed connect says `error: connect to X failed: …` in the status bar, and its row wears a red ✖ until the next try, from a background tab too. Tests: `workspace/outcome_test.go`, `TestFailedRunOverTheGrid` (140×45, 100×30, 80×24), `TestFailedConnectMarked`, `TestFailureTravelsWithTheTabs`, `TestFailedConnectEvent`, and the web e2e steps "a run going or failed says so over the grid" (1400, 900 and 420 px) and "connection clicks and failed connects".
 
 - **N-346** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   A cut result says so everywhere. dbc web's results bar shows "1000 rows"

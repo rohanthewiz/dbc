@@ -115,7 +115,7 @@ func TestResultTabsOnTheWire(t *testing.T) {
 	second := run.ResultTabs[1]
 
 	out, _ = e.tabOp(id, first.ID, "show", 200)
-	if out.ResultTab != first.ID || !strings.Contains(out.Status, "1 rows") || e.seqNow(id) != first.Seq {
+	if out.ResultTab != first.ID || !strings.Contains(out.Status, "1 row ") || e.seqNow(id) != first.Seq {
 		t.Errorf("show 1 = %+v, seq %d want %d", out, e.seqNow(id), first.Seq)
 	}
 	e.tabOp(id, second.ID, "show", 200)

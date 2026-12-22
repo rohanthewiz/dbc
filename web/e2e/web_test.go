@@ -92,6 +92,8 @@ func TestWeb(t *testing.T) {
 		{"long values: heads in the grid, whole in Inspect", longValues},
 		{"a cut result says so", cutResult},
 		{"a run going or failed says so over the grid", runNote},
+		{"keys dialog: scrolls down, filters", keysDialog},
+		{"SQL colours are dbc's, and one row is a row", sqlColours},
 		{"a11y: dialogs keep Tab, the grid's roles, the status spoken, contrast, topbar, retried pages", a11yBasics},
 		{"completion docs on demand", completionDocs},
 		{"learn sql: the course pane", learnSQL},

@@ -17,6 +17,7 @@ import (
 	"github.com/rohanthewiz/dbc/config"
 	"github.com/rohanthewiz/dbc/db"
 	"github.com/rohanthewiz/dbc/etl"
+	"github.com/rohanthewiz/dbc/model"
 	"github.com/rohanthewiz/dbc/sdb"
 )
 
@@ -515,9 +516,9 @@ func (m *copyMeter) line(n int64, took time.Duration) string {
 	msg := fmt.Sprintf("  %s: %d", m.label, n)
 	known := m.total > 0 && n <= m.total
 	if known {
-		msg += fmt.Sprintf(" of %d rows (%d%%)", m.total, n*100/m.total)
+		msg += fmt.Sprintf(" of %s (%d%%)", model.CountRows(m.total), n*100/m.total)
 	} else {
-		msg += " rows"
+		msg += " " + model.RowWord(n)
 	}
 	if r := etl.RateText(n, took); r != "" {
 		msg += ", " + r
@@ -608,7 +609,7 @@ func (r manyRun) String() string {
 	if r.dry {
 		msg = fmt.Sprintf("dry run of %d tables, nothing was written", r.tables)
 	} else {
-		msg = fmt.Sprintf("copied %d of %d tables, %d rows in %s", r.done, r.tables, r.rows, r.took.Round(time.Millisecond))
+		msg = fmt.Sprintf("copied %d of %d tables, %s in %s", r.done, r.tables, model.CountRows(r.rows), r.took.Round(time.Millisecond))
 		if rate := etl.RateText(r.rows, r.took); rate != "" {
 			msg += " at " + rate
 		}

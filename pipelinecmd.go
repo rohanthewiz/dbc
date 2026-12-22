@@ -412,7 +412,7 @@ func runText(st *pipeline.RunStats) string {
 		if fr.Status != pipeline.Skipped {
 			took = fr.Elapsed().Round(time.Millisecond).String()
 		}
-		line := fmt.Sprintf("  %-12s %-9s %8d rows %8s", fr.Name, fr.Status, fr.Rows, took)
+		line := fmt.Sprintf("  %-12s %-9s %8d %-4s %8s", fr.Name, fr.Status, fr.Rows, model.RowWord(fr.Rows), took)
 		if fr.Direct {
 			line += "  direct COPY"
 		}

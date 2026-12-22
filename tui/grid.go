@@ -593,7 +593,7 @@ func (g *grid) selectedPiece(whole bool) *piece {
 		return nil
 	}
 	if whole || g.Rows() == 0 {
-		size := fmt.Sprintf("%d rows", len(g.order))
+		size := model.CountRows(len(g.order))
 		if g.res.Truncated {
 			size = export.CutNote(len(g.order))
 		}

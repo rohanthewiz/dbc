@@ -13,6 +13,8 @@ import (
 	"unicode"
 
 	"github.com/rohanthewiz/serr"
+
+	"github.com/rohanthewiz/dbc/model"
 )
 
 // The column and row plugins added with the plugin SDK: typing text
@@ -657,7 +659,7 @@ func (t *rowsDedupe) Apply(_ *Env, b *Batch) (*Batch, error) {
 
 func (t *rowsDedupe) Close() error {
 	if t.dropped > 0 && t.env != nil && t.env.Logf != nil {
-		t.env.Logf("dropped %d duplicate rows", t.dropped)
+		t.env.Logf("dropped %d duplicate %s", t.dropped, model.RowWord(t.dropped))
 	}
 	t.seen = nil // the keys can be many: let them go with the run
 	return nil
@@ -683,5 +685,5 @@ func (s *discardSink) Write(_ *Env, b *Batch) error {
 // and a discard alone — measuring a source — still says how many rows
 // went by.
 func (s *discardSink) Commit(*Env) (Stats, error) {
-	return Stats{Rows: s.n, Shown: true, Note: fmt.Sprintf("discarded %d rows", s.n)}, nil
+	return Stats{Rows: s.n, Shown: true, Note: "discarded " + model.CountRows(s.n)}, nil
 }

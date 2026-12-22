@@ -363,7 +363,7 @@ func (*SessionReleased) event() {}
 // ResultStatus is the status-bar summary of a result. shown is how many
 // rows the UI displays (max_display_rows can cap it below len(r.Rows)).
 func ResultStatus(r *model.Result, maxRows, shown int) string {
-	verb := fmt.Sprintf("%d rows", len(r.Rows))
+	verb := model.CountRows(len(r.Rows))
 	if r.IsExec {
 		verb = fmt.Sprintf("%d affected", r.Affected)
 	}

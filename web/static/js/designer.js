@@ -90,6 +90,8 @@
     if (n < 1e9) return (n < 1e7 ? (n / 1e6).toFixed(1) : Math.round(n / 1e6)) + "M";
     return (n / 1e9).toFixed(1) + "B";
   }
+  // roughRows is an estimate in words: "1 row", "12K rows"
+  const roughRows = (n) => dbc.rows(Math.round(n), rough(Math.round(n)));
 
   // words draws a story or finding line: `code` spans as <code>, the rest
   // as text — never as markup
@@ -483,7 +485,7 @@
       const p = el("span", "qdplan");
       if (s.plan) {
         const parts = [];
-        if (s.plan.hasEst) parts.push("≈ " + rough(Math.round(s.plan.estRows)) + " rows");
+        if (s.plan.hasEst) parts.push("≈ " + roughRows(s.plan.estRows));
         if (s.plan.hasCost) parts.push("cost " + rough(Math.round(s.plan.cost)));
         const reads = Object.values(s.plan.tables || {});
         const full = reads.filter((x) => x.full).length;
@@ -562,7 +564,7 @@
         if (++shown > 400) { list.append(el("div", "pnote", "…type to narrow the list")); break; }
         const meta = [tb.view ? "view" : tb.known ? "~" + rough(tb.rows) : "", tb.keys ? "↔" + tb.keys : ""].filter(Boolean).join(" · ");
         list.append(item(tb.label, meta, tb.label + " — " + tb.cols + " columns" +
-          (tb.known ? ", about " + rough(tb.rows) + " rows" : "") + (tb.keys ? ", " + tb.keys + " foreign keys in or out" : ""),
+          (tb.known ? ", about " + roughRows(tb.rows) : "") + (tb.keys ? ", " + tb.keys + " foreign keys in or out" : ""),
         (e) => {
           const at = e.detail && e.detail.at;
           addTable(cur, tb.schema, tb.name, at && at.x, at && at.y);
@@ -654,7 +656,7 @@
         const big = (v.rowsKnown && v.rows >= 10000) || (tp.hasEst && tp.estRows * (tp.loops || 1) >= 10000);
         c.append(el("div", { class: "qdpb" + (tp.full ? " full" + (big ? " big" : "") : " idx"),
           title: "The plan reads it with: " + tp.op + (tp.index ? " using " + tp.index : "") +
-            (tp.hasEst ? " — about " + Math.round(tp.estRows) + " rows" + (tp.loops > 1 ? " per loop, " + tp.loops + " loops" : "") : "") },
+            (tp.hasEst ? " — about " + dbc.rows(Math.round(tp.estRows)) + (tp.loops > 1 ? " per loop, " + tp.loops + " loops" : "") : "") },
         tp.full ? "full scan" + (tp.hasEst ? " · ~" + rough(Math.round(tp.estRows)) : "") : "index " + (tp.index || tp.op)));
       }
 
@@ -1215,7 +1217,7 @@
         box.append(el("div", "qdrow", m));
       }
       const facts = [];
-      if (v.rowsKnown) facts.push("about " + rough(v.rows) + " rows");
+      if (v.rowsKnown) facts.push("about " + roughRows(v.rows));
       if (v.indexes && v.indexes.length) facts.push("indexes: " + v.indexes.map((x) => x.name + " (" + x.cols.join(", ") + ")").join("; "));
       if (facts.length) box.append(el("div", "qdfacts", facts.join(" · ")));
       return box;
@@ -1292,7 +1294,7 @@
           const tp = p.tables[tb.id];
           if (!tp) continue;
           lines.append(el("div", "qdrow", el("span", "qdref", tb.alias), el("span", tp.full ? "qdwarnt" : "qdgoodt",
-            tp.op + (tp.index ? " · " + tp.index : "") + (tp.hasEst ? " · ~" + rough(Math.round(tp.estRows)) + " rows" : ""))));
+            tp.op + (tp.index ? " · " + tp.index : "") + (tp.hasEst ? " · ~" + roughRows(tp.estRows) : ""))));
         }
         pane.append(lines);
         for (const pi of p.insights || []) {

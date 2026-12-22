@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/rohanthewiz/dbc/etl"
+	"github.com/rohanthewiz/dbc/model"
 	"github.com/rohanthewiz/serr"
 )
 
@@ -352,7 +353,7 @@ func (r *runner) runFragment(f *Fragment) (FragmentStats, error) {
 		fs.Rows = st.Rows
 		fr.publish(st)
 		fs.Vars["rows"] = strconv.FormatInt(fs.Rows, 10)
-		r.log(fmt.Sprintf("fragment %s done: %d rows in %s", f.Name, fs.Rows, fs.Elapsed().Round(time.Millisecond)))
+		r.log(fmt.Sprintf("fragment %s done: %s in %s", f.Name, model.CountRows(fs.Rows), fs.Elapsed().Round(time.Millisecond)))
 		return done(nil)
 	}
 
@@ -369,14 +370,14 @@ func (r *runner) runFragment(f *Fragment) (FragmentStats, error) {
 			if err != nil {
 				return done(err)
 			}
-			r.log(fmt.Sprintf("fragment %s done: %d rows in %s (direct COPY)", f.Name, fs.Rows, fs.Elapsed().Round(time.Millisecond)))
+			r.log(fmt.Sprintf("fragment %s done: %s in %s (direct COPY)", f.Name, model.CountRows(fs.Rows), fs.Elapsed().Round(time.Millisecond)))
 			return done(nil)
 		}
 	}
 
 	err := fr.stream(src)
 	if err == nil {
-		r.log(fmt.Sprintf("fragment %s done: %d rows in %s", f.Name, fs.Rows, fs.Elapsed().Round(time.Millisecond)))
+		r.log(fmt.Sprintf("fragment %s done: %s in %s", f.Name, model.CountRows(fs.Rows), fs.Elapsed().Round(time.Millisecond)))
 	}
 	if err != nil && fr.sharedQuery && etl.LockTimedOut(err) {
 		// a bare "canceling statement due to lock timeout" says nothing
@@ -699,8 +700,8 @@ func (fr *fragRun) feed(n *nodeInst, b *Batch) error {
 		// stop (rows.limit) is ending on purpose and stays quiet.
 		if out == nil && b.Len() > 0 && !n.dropNoted && !fr.stop {
 			n.dropNoted = true
-			fr.r.log(fmt.Sprintf("[%s/%s] Apply returned no batch for %d rows, so they were dropped "+
-				"(said once per node; returning nil is how a transform drops a batch)", fr.f.Name, n.id, b.Len()))
+			fr.r.log(fmt.Sprintf("[%s/%s] Apply returned no batch, which dropped %s "+
+				"(said once per node; returning nil is how a transform drops a batch)", fr.f.Name, n.id, model.CountRows(b.Len())))
 		}
 		if out == nil || out.Len() == 0 {
 			return nil

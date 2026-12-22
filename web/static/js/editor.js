@@ -1073,6 +1073,27 @@
     });
   }
 
+  // wordOperators colours JOIN, AND, LIKE, IN, IS, NULL as the keywords they
+  // are to a reader, like FROM and like the plan view's SQL (codehl). In
+  // Monaco's SQL grammars they are "operator", the same token as = and *,
+  // so no theme rule can tell them apart. The grammars are the vendored
+  // ones, with that one case changed: they are loaded here and handed back,
+  // which takes the place of Monaco's own lazy loading of them. Should a
+  // later Monaco lay a grammar out differently, it is left as it is.
+  function wordOperators() {
+    for (const id of ["sql", "pgsql", "mysql"]) {
+      const lang = monaco.languages.getLanguages().find((l) => l.id === id && l.loader);
+      if (!lang) continue;
+      lang.loader().then(({ language }) => {
+        for (const rule of (language.tokenizer && language.tokenizer.root) || []) {
+          const cases = Array.isArray(rule) && rule[1] && rule[1].cases;
+          if (cases && cases["@operators"]) cases["@operators"] = "keyword";
+        }
+        monaco.languages.setMonarchTokensProvider(id, language);
+      }, () => {}); // not loaded: the editor falls back on Monaco's own try
+    }
+  }
+
   function defineTheme() {
     // the base follows the page's light/dark, so Monaco's own widgets
     // (the find box, hovers) match the palette laid over them
@@ -1086,6 +1107,12 @@
         { token: "number", foreground: hex("warn") },
         { token: "comment", foreground: hex("muted"), fontStyle: "italic" },
         { token: "predefined", foreground: hex("fg") },
+        // Monaco's base themes have rules for SQL's own tokens (red strings,
+        // magenta functions, grey operators), and the longer name wins
+        // whoever wrote it, so ours are said again for them (N-351)
+        { token: "operator.sql", foreground: hex("accent") },
+        { token: "string.sql", foreground: hex("warn") },
+        { token: "predefined.sql", foreground: hex("fg") },
       ],
       colors: {
         "editor.background": cssVar("bg"),
@@ -1274,6 +1301,7 @@
   function start() {
     defineTheme();
     defineJSON();
+    wordOperators();
     registerCompletion();
     registerSymbols();
     registerFolding();

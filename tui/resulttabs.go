@@ -418,11 +418,10 @@ func (m *Model) sharedParkedGrid() *grid {
 }
 
 // resultTabKey handles the result-tab keys, shared by the grid and the plan
-// view: { } step, P pins, r reruns, S (or s) shares with the assistant, x
-// closes.
-// used is false for any other key. S is the documented key because it is
-// dbc web's too, where s is already the grid's sort; s is kept here, where
-// it is free, as the shorter way to the same toggle.
+// view: { } step, P pins, r reruns, S shares with the assistant, x closes.
+// used is false for any other key. Only the capital shares: s sorts the
+// grid, here as in dbc web, and does nothing in the plan view, so a missed
+// Shift never sends rows out (N-352).
 func (m *Model) resultTabKey(k tea.KeyPressMsg) (tea.Cmd, bool) {
 	switch k.String() {
 	case "{":
@@ -433,7 +432,7 @@ func (m *Model) resultTabKey(k tea.KeyPressMsg) (tea.Cmd, bool) {
 		return m.togglePin(), true
 	case "r":
 		return m.rerunCurResultTab(), true
-	case "S", "s":
+	case "S":
 		return m.toggleShare(), true
 	case "x":
 		return m.closeCurResultTab(), true

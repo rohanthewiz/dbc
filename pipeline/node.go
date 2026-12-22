@@ -298,8 +298,8 @@ func (r *RunStats) String() string {
 	if r.Preview {
 		what = "preview of"
 	}
-	return fmt.Sprintf("%s %s: %s, %d rows in %s (%s)", what, r.Pipeline,
-		plural(len(r.Fragments), "fragment"), r.Rows(), d.Round(time.Millisecond), r.Status)
+	return fmt.Sprintf("%s %s: %s, %s in %s (%s)", what, r.Pipeline,
+		plural(len(r.Fragments), "fragment"), model.CountRows(r.Rows()), d.Round(time.Millisecond), r.Status)
 }
 
 func plural(n int, word string) string {

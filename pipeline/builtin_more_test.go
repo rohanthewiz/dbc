@@ -547,7 +547,7 @@ func TestLookup(t *testing.T) {
 		t.Errorf("null: %d rows, %v %v %v", len(rows), rows[0], rows[1], rows[2])
 	}
 	log := strings.Join(h.lines, "\n")
-	if !strings.Contains(log, "1 side rows repeated a key") || !strings.Contains(log, "8 rows had no match and got NULLs") {
+	if !strings.Contains(log, "1 side row repeated a key") || !strings.Contains(log, "8 rows had no match and got NULLs") {
 		t.Errorf("log: %s", log)
 	}
 	rows, err = run(`{"conn": "b", "query": "SELECT cat_id, note FROM notes", "key": "id", "match": "cat_id", "missing": "drop", "prefix": "n_"}`)

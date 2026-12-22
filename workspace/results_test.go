@@ -563,7 +563,7 @@ func TestRunAllTabPerStatement(t *testing.T) {
 	if r := w.LastResult(); r != ev.Result || r.Columns[0] != "b" {
 		t.Errorf("on screen: %+v", r)
 	}
-	if n := ev.Notes[len(ev.Notes)-1]; !strings.HasSuffix(n.Text, " — 2 result tabs, showing statement 3's: 1 rows") {
+	if n := ev.Notes[len(ev.Notes)-1]; !strings.HasSuffix(n.Text, " — 2 result tabs, showing statement 3's: 1 row") {
 		t.Errorf("done note = %q", n.Text)
 	}
 	// the last statement is still the INSERT, so the assistant is not

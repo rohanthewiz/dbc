@@ -734,12 +734,12 @@ id   customer_id  total  status  email              region  run_id              
 fragment big_orders done: 3 rows in 4ms
 fragment log: sql.exec
 DDL warehouse: CREATE TABLE IF NOT EXISTS load_log (...)
-fragment log done: 1 rows in 7ms
+fragment log done: 1 row in 7ms
 pipeline shop-sync: 4 fragments, 8 rows in 23ms (succeeded)
   customers    succeeded        4 rows     11ms  src 0→4, tidy 4→4, fill 4→4, dst 4→4
   gate         succeeded        0 rows       0s  check 0→0
   big_orders   succeeded        3 rows      4ms  src 0→4, paid 4→3, who 3→3, stamp 3→3, csv 3→3, peek 3→3
-  log          succeeded        1 rows      7ms  log 0→1
+  log          succeeded        1 row       7ms  log 0→1
 ```
 
 The table at the end shows rows in → out for every node. Here `paid 4→3`
@@ -1008,7 +1008,7 @@ run 20261011-002445-aa85 · job nightly-shop · cli · ✓ succeeded · 24ms
       ✓ gate           0 rows       0s   check 0→0
       ✓ big_orders     2 rows      4ms   src 0→2 · paid 2→2 · who 2→2 · stamp 2→2 · csv 2→2 · peek 2→2
           ◎ preview big_orders/peek: 2 rows kept of 2
-      ✓ log            1 rows      3ms   log 0→1
+      ✓ log            1 row       3ms   log 0→1
   ✓ revenue revenue-report      2 rows      3ms   after facts
       ✓ revenue        2 rows      3ms   src 0→2 · csv 2→2 · peek 2→2
           ◎ preview Revenue by region: 2 rows kept of 2

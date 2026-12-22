@@ -954,9 +954,11 @@ func (m *Model) gridKey(k tea.KeyPressMsg) tea.Cmd {
 		return m.copyRow(copyText)
 	case "t":
 		return m.transposeGrid()
-	case "o":
+	case "o", "s":
 		// sort by the cursor's column: ascending, descending, off — a
-		// header click from the keyboard (N-292)
+		// header click from the keyboard (N-292). s is dbc web's key for it;
+		// here it used to share the result, as S does, so a missed Shift
+		// could send rows to the assistant (N-352)
 		m.sortByCursor()
 		return nil
 	case "c", "menu":
@@ -970,7 +972,7 @@ func (m *Model) gridKey(k tea.KeyPressMsg) tea.Cmd {
 		return m.stepScriptResult(-1)
 	case "]":
 		return m.stepScriptResult(1)
-	case "{", "}", "P", "r", "S", "s", "x":
+	case "{", "}", "P", "r", "S", "x":
 		cmd, _ := m.resultTabKey(k)
 		return cmd
 	case "p":

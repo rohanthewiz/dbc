@@ -1231,12 +1231,22 @@ a.btnlink:hover { border-color: var(--accent); }
 .statusbar .help-btn:hover { color: var(--accent); }
 
 /* the key list (F1) */
-.keyhelp { padding: 8px 14px 12px; overflow: auto; max-height: 70vh; columns: 2 300px; column-gap: 28px; }
+/* the filter, and under it the list's window, which scrolls up and down; the
+   columns are on the box inside it, whose height is its own (app.js help).
+   One height whatever the filter leaves, so the dialog does not jump as you
+   type */
+.keysbox { display: flex; flex-direction: column; gap: 6px; min-height: 0; height: 70vh; padding: 10px 14px 0; }
+.keysbox .hfilter, .keysbox > .hint { flex: none; margin: 0; }
+.keysbox > .hint:empty { display: none; }
+.keyhelp { flex: 1; min-height: 0; overflow: hidden auto; padding-bottom: 12px; }
+.keyhelp:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+.keycols { columns: 2 300px; column-gap: 28px; }
 .keyhelp section { break-inside: avoid; margin-bottom: 10px; }
 .keyhelp h3 { margin: 6px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--accent); }
-.keyhelp dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; }
-.keyhelp dt { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--fg); white-space: nowrap; }
-.keyhelp dd { margin: 0; color: var(--muted); }
+/* the key column takes what it needs up to half; a longer gesture wraps */
+.keyhelp dl { display: grid; grid-template-columns: fit-content(50%) 1fr; gap: 2px 12px; margin: 0; }
+.keyhelp dt { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--fg); }
+.keyhelp dd { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
 .confirm { padding: 10px 14px; max-width: 460px; }
 
 /* the add-connection form: labels in one column, fields in the other */

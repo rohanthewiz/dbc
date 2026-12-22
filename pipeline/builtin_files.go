@@ -20,6 +20,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/rohanthewiz/serr"
+
+	"github.com/rohanthewiz/dbc/model"
 )
 
 // The file plugins: CSV and JSON Lines as sources and as sinks.
@@ -621,8 +623,8 @@ func (s *jsonlRead) Close(ok bool) error {
 		if len(keys) > 10 {
 			keys = append(keys[:10], "…")
 		}
-		s.env.Logf("%d rows had keys outside the columns (%s): name them in columns to keep them",
-			s.extraRows, strings.Join(keys, ", "))
+		s.env.Logf("%s had keys outside the columns (%s): name them in columns to keep them",
+			model.CountRows(s.extraRows), strings.Join(keys, ", "))
 	}
 	err := s.f.Close()
 	s.f = nil
@@ -826,7 +828,7 @@ func (w *fileWrite) Commit(*Env) (Stats, error) {
 	w.committed = true
 	n := strconv.FormatInt(w.n, 10)
 	return Stats{Rows: w.n, Vars: map[string]string{"rows": n, "path": w.abs},
-		Note: "wrote " + n + " rows to " + w.abs}, nil
+		Note: "wrote " + model.CountRows(w.n) + " to " + w.abs}, nil
 }
 
 // Abort drops the temporary file; the destination was never touched.

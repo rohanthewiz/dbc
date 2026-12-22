@@ -423,13 +423,13 @@ func TestLogCopyAndClear(t *testing.T) {
 }
 
 // Sharing a result tab with the assistant needs the connection's ai_rows:
-// without it, s is refused in words naming the setting and the menu row is
+// without it, S is refused in words naming the setting and the menu row is
 // disabled with the reason.
 func TestShareRefusedWithoutAIRows(t *testing.T) {
 	m := newTestModel(t)
 	runSQL(t, m, "SELECT 1 AS a")
 	m.focus = focusGrid
-	key(t, m, "s")
+	key(t, m, "S")
 	if tabs, _ := m.ws.ResultTabs(); tabs[0].Shared {
 		t.Fatal("shared on a connection without ai_rows")
 	}
@@ -452,18 +452,24 @@ func TestShareRefusedWithoutAIRows(t *testing.T) {
 	m.menu = nil
 }
 
-// With ai_rows on: S shares (✦ on the strip; s too), the shared tab is kept like a
+// With ai_rows on: S shares (✦ on the strip; s only sorts), the shared tab is kept like a
 // pinned one, and while another tab is on screen the assistant's context
 // is the shared result — through its parked grid's view, so the column
-// hidden there stays out. s again stops sharing.
+// hidden there stays out. S again stops sharing.
 func TestShareResultTab(t *testing.T) {
 	m := newTestModel(t)
 	m.cfg.Connections[0].AIRows = true
 	runSQL(t, m, "SELECT id, name, breed FROM cats")
 	m.grid.Hide(1, 1) // name
 	m.focus = focusGrid
-	key(t, m, "S") // the documented key (dbc web's too); s is the TUI's alias, below
+	// s sorts, as in dbc web and as o does; a missed Shift shares nothing
+	key(t, m, "s")
 	tabs, _ := m.ws.ResultTabs()
+	if tabs[0].Shared || m.grid.sortCol != 0 {
+		t.Fatalf("s: shared %v, sorted by %d, want the cursor's first column", tabs[0].Shared, m.grid.sortCol)
+	}
+	key(t, m, "S")
+	tabs, _ = m.ws.ResultTabs()
 	if !tabs[0].Shared {
 		t.Fatalf("S did not share; log: %s", logText(m))
 	}
@@ -487,9 +493,9 @@ func TestShareResultTab(t *testing.T) {
 	}
 
 	key(t, m, "{")
-	key(t, m, "s")
+	key(t, m, "S")
 	if tabs, _ := m.ws.ResultTabs(); tabs[0].Shared {
-		t.Error("s did not stop sharing")
+		t.Error("S did not stop sharing")
 	}
 	if !strings.Contains(logText(m), "stopped sharing result 1") {
 		t.Errorf("log: %s", logText(m))

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/rohanthewiz/dbc/etl"
+	"github.com/rohanthewiz/dbc/model"
 	"github.com/rohanthewiz/serr"
 )
 
@@ -167,9 +168,9 @@ func (t *lookup) Open(e *Env) error {
 	if err = rd.Err(); err != nil {
 		return serr.F("the side query: %w", err)
 	}
-	e.Logf("side query: %d rows, %d keys", n, len(t.table))
+	e.Logf("side query: %s, %s", model.CountRows(n), plural(len(t.table), "key"))
 	if dups > 0 {
-		e.Logf("%d side rows repeated a key; the first of each was kept", dups)
+		e.Logf("%d side %s repeated a key; the first of each was kept", dups, model.RowWord(dups))
 	}
 	return nil
 }
@@ -234,9 +235,11 @@ func (t *lookup) Close() error {
 	if t.unmatch > 0 && t.env != nil && t.env.Logf != nil {
 		what := "got NULLs"
 		if t.missing == "drop" {
-			what = "were dropped"
+			if what = "were dropped"; t.unmatch == 1 {
+				what = "was dropped"
+			}
 		}
-		t.env.Logf("%d rows had no match and %s", t.unmatch, what)
+		t.env.Logf("%s had no match and %s", model.CountRows(t.unmatch), what)
 	}
 	t.table = nil
 	return nil

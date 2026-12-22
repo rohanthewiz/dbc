@@ -395,14 +395,14 @@ func durText(d time.Duration) string { return d.Round(10 * time.Microsecond).Str
 func summary(r *model.Result) string {
 	d := durText(r.Duration)
 	if r.IsExec {
-		return fmt.Sprintf("%d rows affected in %s", r.Affected, d)
+		return fmt.Sprintf("%s affected in %s", model.CountRows(r.Affected), d)
 	}
 	// a transposed result's rows are its source's columns: the rows the
 	// statement returned are its columns, less the one of names
 	if r.Transposed {
-		return fmt.Sprintf("%d rows in %s, transposed", max(len(r.Columns)-1, 0), d) + truncNote(r)
+		return fmt.Sprintf("%s in %s, transposed", model.CountRows(max(len(r.Columns)-1, 0)), d) + truncNote(r)
 	}
-	return fmt.Sprintf("%d rows in %s", len(r.Rows), d) + truncNote(r)
+	return fmt.Sprintf("%s in %s", model.CountRows(len(r.Rows)), d) + truncNote(r)
 }
 
 func truncNote(r *model.Result) string {

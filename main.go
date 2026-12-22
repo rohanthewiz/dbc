@@ -1231,10 +1231,10 @@ func (o *headlessOut) finish(note io.Writer, results, rows int) {
 // noteWrote is the line -o prints once the file is in place.
 func noteWrote(note io.Writer, results, rows int) {
 	if results > 1 {
-		fmt.Fprintf(note, "wrote %d results (%d rows) to %s\n", results, rows, flagOut)
+		fmt.Fprintf(note, "wrote %d results (%s) to %s\n", results, model.CountRows(rows), flagOut)
 		return
 	}
-	fmt.Fprintf(note, "wrote %d rows to %s\n", rows, flagOut)
+	fmt.Fprintf(note, "wrote %s to %s\n", model.CountRows(rows), flagOut)
 }
 
 // rowStreams decides whether a headless query streams its rows: written as

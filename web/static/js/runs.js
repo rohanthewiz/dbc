@@ -67,6 +67,7 @@
     if (n < 1e6) return (n / 1e3).toFixed(n < 1e5 ? 1 : 0) + "k";
     return (n / 1e6).toFixed(1) + "M";
   }
+  const nrows = (n) => dbc.rows(n || 0, fmtRows(n)); // "1 row", "12.3k rows"
   const fmtDur = (ms) => (ms < 0 ? "" : ms < 1000 ? Math.round(ms) + "ms" : ms < 60e3 ? (ms / 1000).toFixed(1) + "s" :
     Math.floor(ms / 60e3) + "m" + String(Math.round((ms % 60e3) / 1000)).padStart(2, "0") + "s");
   // a Go zero time ("0001-01-01T00:00:00Z") is "not yet"
@@ -401,7 +402,7 @@
           const took = tookOf(r);
           const what2 = LIVE(r.status) && (r.pipelines || []).length > 1
             ? el("span", "rvsteps", ...(r.pipelines || []).map((p) => el("span", "s-" + (p.status || "queued"), p.id + " " + (STATE[p.status] || "○") + " ")))
-            : el("span", r.error ? "rverr" : "rvrows", r.error ? r.error : fmtRows(r.pipelines ? runRows(r) : r.rows) + " rows");
+            : el("span", r.error ? "rverr" : "rvrows", r.error ? r.error : nrows(r.pipelines ? runRows(r) : r.rows));
           ul.append(el("div", { class: "rvrow" + (i === v.cur ? " cur" : ""), role: "option", "data-id": r.id, "data-i": String(i),
             title: "run " + r.id + (r.by ? " — " + r.by : "") + (r.error ? "\n" + r.error : "") },
           el("span", "rvst s-" + r.status, STATE[r.status] || "?"),
@@ -479,7 +480,7 @@
           el("span", "rvst s-" + r.status, (STATE[r.status] || "?") + " " + r.status),
           el("b", "rvname", r.name), el("span", "rvkind", r.kind),
           el("span", "rvmeta", [r.trigger + (r.by ? " (" + r.by + ")" : ""), when(r.started), took >= 0 ? fmtDur(took) : "",
-            fmtRows(runRows(r)) + " rows", r.fragment ? "fragment " + r.fragment + " only" : ""].filter(Boolean).join(" · ")));
+            nrows(runRows(r)), r.fragment ? "fragment " + r.fragment + " only" : ""].filter(Boolean).join(" · ")));
         // ↻ Resume on a job run that has ended (N-339): a new run of the job
         // as saved now, its steps this run finished reused, the rest run
         const canResume = r.kind === "job" && !LIVE(r.status) && !!host.resume;
@@ -548,7 +549,7 @@
             el("span", "ctime", took >= 0 && !NOTRUN(st) ? fmtDur(took) : "")),
           el("div", "cp", "⛓ " + (p.pipeline || "")),
           el("div", p.error ? "cerr" : "cnum", p.error ? p.error : NOTRUN(st) ? st :
-            fmtRows(rowsOf(p)) + " rows" + ((p.fragments || []).length ? " · " + dbc.plural(p.fragments.length, "fragment") : "")));
+            nrows(rowsOf(p)) + ((p.fragments || []).length ? " · " + dbc.plural(p.fragments.length, "fragment") : "")));
         }, { edgeClass: (a, b) => (crit.edges.has(a + ">" + b) ? "crit" : "") + " to-" + (((r.pipelines || []).find((x) => x.id === b) || {}).status || "") });
         return el("section", "rvdag", el("div", "rvsub", "the job · " + dbc.plural((r.pipelines || []).length, "pipeline") +
           " · the critical path is drawn bold — click a step to open it"), el("div", "dwrap", layer));
@@ -569,7 +570,7 @@
           el("span", "tname", el("span", "dst s-" + f.status, STATE[f.status] || "○"), " " + f.name),
           el("span", "ttrack", bar),
           el("span", f.error ? "terr" : "tmeta", f.error ? f.error : NOTRUN(f.status) ? f.status :
-            fmtRows(f.rows) + " rows · " + fmtDur(tookOf(f)) + (f.direct ? " · direct COPY" : "")));
+            nrows(f.rows) + " · " + fmtDur(tookOf(f)) + (f.direct ? " · direct COPY" : "")));
         });
         const took = tookOf(p);
         const title = r.kind === "job" ? "⛓ " + p.id + " · " + (p.pipeline || "") : "⛓ " + (p.pipeline || p.id);
@@ -598,7 +599,7 @@
         const preview = (f.nodes || []).some((n) => n.plugin === "preview") ? previewAct(r, p, f) : null;
         return el("section", "rvfrag",
           el("div", "rvsub", el("span", "dst s-" + f.status, STATE[f.status] || "○"), " ▤ " + f.name + " · " + f.status +
-            (f.direct ? " · ran as one direct Postgres COPY" : "") + " · " + fmtRows(f.rows) + " rows", preview),
+            (f.direct ? " · ran as one direct Postgres COPY" : "") + " · " + nrows(f.rows), preview),
           f.error ? el("div", "rverrline", "✗ " + f.error) : null,
           (f.nodes || []).length ? el("table", "ntable", el("thead", null, head), el("tbody", null, ...body)) :
             el("div", "pnote", "no node has reported yet"),
@@ -613,7 +614,7 @@
       // got — here for any run, a scheduled one that had no tab included.
       function shownTable(x) {
         const rows = x.rows || [], cols = x.columns || [];
-        const what = rows.length < x.total ? "the first " + rows.length + " of " + fmtRows(x.total) + " rows" : fmtRows(rows.length) + " rows";
+        const what = rows.length < x.total ? "the first " + rows.length + " of " + fmtRows(x.total) + " rows" : nrows(rows.length);
         return el("div", "rvshown",
           el("div", "rvsub", "◎ " + x.title + " · " + what + (x.truncated ? " (the source sent more)" : "")),
           el("div", "rvshownbox", el("table", "ntable stable",
@@ -787,5 +788,5 @@
     return { onEvent, sync, mount, open, load: fetchRun, record: (id) => records.get(id) || null };
   }
 
-  dbc.runs = { create, drawDag, critical, STATE, fmtRows, fmtDur, tOf, when };
+  dbc.runs = { create, drawDag, critical, STATE, fmtRows, nrows, fmtDur, tOf, when };
 })();

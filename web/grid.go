@@ -376,7 +376,7 @@ func (s *Server) slice(t *tab, req viewReq) (*model.Result, string, error) {
 		}
 	}
 	if req.Rows == nil {
-		size := fmt.Sprintf("%d rows", len(v.order))
+		size := model.CountRows(len(v.order))
 		if v.res.Truncated {
 			size = export.CutNote(len(v.order))
 		}

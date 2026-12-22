@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rohanthewiz/dbc/model"
 	"github.com/rohanthewiz/dbc/pipeline"
 )
 
@@ -20,7 +21,7 @@ import (
 //	  ✓ clean    clean-and-load     8 rows     5ms   after copy
 //	      ✓ clean     7 rows     3ms   src 8→8 · tidy 8→8 · keep 8→7 · dst 7→7 · peek 7→7
 //	          ◎ preview clean/peek: 7 rows kept of 7
-//	      ✓ stamp     1 rows     0s    log 0→1
+//	      ✓ stamp     1 row      0s    log 0→1
 //	  ↷ report   cats-report                         after clean, breeds
 //	  error: breeds: …
 //
@@ -39,7 +40,7 @@ func (r *Run) Tree() string {
 	}
 	head = append(head, trig, glyph(r.Status)+" "+string(r.Status), took(r.Started, r.Ended))
 	if r.Preview > 0 {
-		head = append(head, fmt.Sprintf("preview of %d rows", r.Preview))
+		head = append(head, "preview of "+model.CountRows(r.Preview))
 	}
 	sb.WriteString(strings.Join(head, " · ") + "\n")
 	if len(r.Params) > 0 {
@@ -61,7 +62,7 @@ func (r *Run) Tree() string {
 		if notRun(p.Status) {
 			line += fmt.Sprintf(" %10s %8s", "", "")
 		} else {
-			line += fmt.Sprintf(" %5d rows %8s", p.Rows(), took(p.Started, p.Ended))
+			line += fmt.Sprintf(" %5d %-4s %8s", p.Rows(), model.RowWord(p.Rows()), took(p.Started, p.Ended))
 		}
 		if p.ReusedFrom != "" {
 			line += "   reused from " + p.ReusedFrom
@@ -73,7 +74,7 @@ func (r *Run) Tree() string {
 		for _, f := range p.Fragments {
 			fl := fmt.Sprintf("      %s %-10s", glyph(f.Status), f.Name)
 			if !notRun(f.Status) {
-				fl += fmt.Sprintf(" %5d rows %8s", f.Rows, took(f.Started, f.Ended))
+				fl += fmt.Sprintf(" %5d %-4s %8s", f.Rows, model.RowWord(f.Rows), took(f.Started, f.Ended))
 				var nodes []string
 				for _, n := range f.Nodes {
 					nodes = append(nodes, fmt.Sprintf("%s %d→%d", n.ID, n.In, n.Out))
@@ -93,7 +94,7 @@ func (r *Run) Tree() string {
 			// here, its rows in the record (-t json) and on the run page
 			for _, sh := range p.Shown {
 				if sh.Fragment == f.Name {
-					fmt.Fprintf(&sb, "          ◎ %s: %d rows kept of %d\n", sh.Title, len(sh.Rows), sh.Total)
+					fmt.Fprintf(&sb, "          ◎ %s: %s kept of %d\n", sh.Title, model.CountRows(len(sh.Rows)), sh.Total)
 				}
 			}
 		}

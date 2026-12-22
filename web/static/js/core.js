@@ -276,5 +276,8 @@
   // export of one says of itself. export/cut.go's CutRows and CutNote.
   dbc.firstRows = (n) => n === 1 ? "first row" : "first " + n.toLocaleString("en-US") + " rows";
   dbc.cutNote = (n) => "incomplete: the " + dbc.firstRows(n);
+  // rows is a row count in words, "1 row" or "42 rows" (model.CountRows);
+  // text is the number as shown, when that is not n itself ("12.3k").
+  dbc.rows = (n, text) => (text === undefined ? n : text) + (Number(n) === 1 ? " row" : " rows");
   dbc.plural = (n, word) => n === 1 ? "1 " + word : n + " " + word + "s";
 })();

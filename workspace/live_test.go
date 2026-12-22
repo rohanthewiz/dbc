@@ -1535,7 +1535,7 @@ func TestLiveWorkspaceResultSets(t *testing.T) {
 	if r := w.LastResult(); r == nil || fmt.Sprint(r.Columns, r.Rows) != "[total] [[3]]" {
 		t.Errorf("on screen: %+v, want the second set", r)
 	}
-	if !hasNote(ev.Notes, Ok, "2 result sets, showing the last: 1 rows") {
+	if !hasNote(ev.Notes, Ok, "2 result sets, showing the last: 1 row") {
 		t.Errorf("notes = %+v, want the two result sets said", ev.Notes)
 	}
 	first, _ := tabIDs(w)

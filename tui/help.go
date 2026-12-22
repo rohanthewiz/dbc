@@ -116,7 +116,7 @@ var keyGroups = []keyGroup{
 		{"< · > · =", "narrow · widen · fit the column"},
 		{"- · +", "hide the column (or the range's) · show every hidden one"},
 		{"t", "transpose — each row a column; copies and exports follow"},
-		{"click a header · o", "sort (o: by the cursor's column): ascending, descending, off"},
+		{"o · s · click a header", "sort by the cursor's column, or the one clicked: ascending, descending, off"},
 		{"/ · ^F · n · N", "find a cell by its text (Enter / ⇧Enter step, Esc closes) · next · previous match"},
 		{"p", "the plan, when there is one"},
 		{"[ · ]", "a script's previous · next shown result (or click a number on the title)"},

@@ -4,6 +4,7 @@ import (
 	"sync"
 
 	"github.com/rohanthewiz/dbc/etl"
+	"github.com/rohanthewiz/dbc/model"
 	"github.com/rohanthewiz/serr"
 )
 
@@ -100,7 +101,7 @@ func (s *S) Copy(src, dst, table string, opt CopyOpts) (CopyStats, error) {
 	// script output, where Print lines go, rather than make every script
 	// write the same callback.
 	if opt.Progress == nil && opt.ProgressEvery > 0 {
-		opt.Progress = func(n int64) { s.Print("  %s → %s: %d rows", src, dst, n) }
+		opt.Progress = func(n int64) { s.Print("  %s → %s: %s", src, dst, model.CountRows(n)) }
 	}
 	return etl.Copy(s.Ctx(), from, table, to, opt)
 }

@@ -2908,8 +2908,12 @@
       delete t.fresh;
       let name = seed || fresh ? "" : ref.names.find((n) => !used.includes(n));
       if (!name) name = nextConsoleName(ref.names.concat(used));
+      // said when a connection switch swaps the text on screen for another
+      // database's. A tab's first console replaces nothing, and its line
+      // was the second a new tab logged (N-352): the tab's tooltip has it
+      const swaps = !!t.console;
       return showConsole(t, ref, name, seed).then((shown) => {
-        if (shown && t === state.tab) log("info", "console: " + ref.label + " · " + name);
+        if (shown && swaps && t === state.tab) log("info", "console: " + ref.label + " · " + name);
       });
     });
   }
@@ -3207,7 +3211,7 @@
       const t = tabOf(r.origin);
       if (!t || t !== state.tab || f.status === "queued") return;
       setStatus((r.preview ? "preview of " : "") + r.name + " · " + f.name + " " + f.status + " · " +
-        (f.rows || (f.nodes || []).reduce((n, x) => Math.max(n, x.out || 0), 0)) + " rows", f.status === "failed" ? "err" : "warn",
+        dbc.rows(f.rows || (f.nodes || []).reduce((n, x) => Math.max(n, x.out || 0), 0)), f.status === "failed" ? "err" : "warn",
         true); // progress mid-run: shown, not spoken (a failure still is)
     },
   });
@@ -5461,7 +5465,7 @@
     ["Results grid", [
       ["arrows · Shift+arrows", "move · extend the range"], ["g · G", "first · last row"],
       ["Enter · double-click", "inspect the value"], ["y · Y", "copy the value or range · the row"],
-      ["- · + · =", "hide the column · show all · fit it"], ["click a header", "sort: asc, desc, off"],
+      ["- · + · =", "hide the column · show all · fit it"], ["s · click a header", "sort by the column: asc, desc, off"],
       ["t · ⇄ Transpose", "turn the grid on its side — each row a column; copies and exports follow"],
       ["p", "the plan, when there is one"],
     ]],
@@ -5503,17 +5507,58 @@
       ["drag a bar", "resize the panes either side — the size is saved"],
       ["double-click a bar", "back to the default size"],
     ]],
-    ["Anywhere", [["F1 · ?", "this list"]]],
+    ["Anywhere", [["F1 · ?", "this list — type to filter it"]]],
   ];
 
+  // keysMatching is KEYS narrowed to the rows that hold q in their key or
+  // their description, or whose group's name does, any case; groups with no
+  // row left are dropped. The rule is the TUI's (tui/help.go helpMatch).
+  function keysMatching(q) {
+    q = q.trim().toLowerCase();
+    const has = (s) => s.toLowerCase().includes(q);
+    return KEYS.map(([group, rows]) => [group, rows.filter(([k, what]) => !q || has(k) || has(what) || has(group))])
+      .filter(([, rows]) => rows.length);
+  }
+
+  // help is the keys dialog: every key, filtered as you type (N-349).
+  //
+  //   .keysbox   the dialog's body: the filter line over the list
+  //     .keyhelp   the list's window — it alone scrolls, up and down
+  //       .keycols   the list, in two columns where there is room
+  //
+  // Two boxes for the list, because a height on a multi-column box makes
+  // the browser add columns to the side until they fit: with one box the
+  // list ran nine screens to the right. Here the columns are as tall as
+  // they need and the box around them scrolls.
   function help() {
-    const body = el("div", "keyhelp");
-    for (const [group, rows] of KEYS) {
-      const dl = el("dl");
-      for (const [k, what] of rows) dl.append(el("dt", null, k), el("dd", null, what));
-      body.append(el("section", null, el("h3", null, group), dl));
+    const input = el("input", { type: "search", class: "hfilter", placeholder: "type to filter the keys",
+      "aria-label": "Filter the keys", spellcheck: "false", autocomplete: "off" });
+    const cols = el("div", "keycols");
+    const list = el("div", { class: "keyhelp", tabindex: "0", role: "region", "aria-label": "The keys" }, cols);
+    const none = el("p", { class: "hint", role: "status" });
+    function draw() {
+      const found = keysMatching(input.value);
+      cols.replaceChildren(...found.map(([group, rows]) => {
+        const dl = el("dl");
+        for (const [k, what] of rows) dl.append(el("dt", null, k), el("dd", null, what));
+        return el("section", null, el("h3", null, group), dl);
+      }));
+      none.textContent = found.length ? "" : "no key matches — Esc clears the filter";
+      list.scrollTop = 0;
     }
-    dbc.modal.open({ title: "Keys", cls: "wide", body,
+    input.addEventListener("input", draw);
+    draw();
+    dbc.modal.open({ title: "Keys", cls: "wide keys", body: el("div", "keysbox", input, none, list), focus: input,
+      onKey: (e) => {
+        // Esc clears a filter first and closes second; F1 closes, as it
+        // opened. The scrolling keys move the list from the filter line,
+        // where they would do nothing (Home and End stay the line's own).
+        if (e.key === "Escape" && input.value) { input.value = ""; draw(); return true; }
+        if (e.key === "F1") { dbc.modal.close(); return true; }
+        const by = { ArrowDown: 40, ArrowUp: -40, PageDown: list.clientHeight - 40, PageUp: 40 - list.clientHeight }[e.key];
+        if (by) list.scrollBy({ top: by });
+        return !!by;
+      },
       foot: el("div", "mfoot", el("span", "hint", "On a Mac, ⌘ works wherever Ctrl is listed.")) });
   }
   els.help.addEventListener("click", help);

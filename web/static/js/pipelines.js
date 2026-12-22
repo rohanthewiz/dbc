@@ -179,6 +179,7 @@
     if (n < 1e6) return (n / 1e3).toFixed(n < 1e5 ? 1 : 0) + "k";
     return (n / 1e6).toFixed(1) + "M";
   }
+  const nrows = (n) => dbc.rows(n || 0, fmtRows(n)); // "1 row", "12.3k rows"
   const fmtDur = (ms) => (ms < 1000 ? Math.round(ms) + "ms" : ms < 60e3 ? (ms / 1000).toFixed(1) + "s" :
     Math.floor(ms / 60e3) + "m" + String(Math.round((ms % 60e3) / 1000)).padStart(2, "0") + "s");
 
@@ -883,7 +884,7 @@
             fr ? STATE[fr.status] || "○" : "○"),
           el("b", "lname", f.name),
           el("span", "lmeta", "batch " + (f.batch || 1000) + (f.on_error === "continue" ? " · on error: continue" : "") +
-            (fr && fr.status !== "queued" && fr.status !== "skipped" ? " · " + fmtRows(fr.rows) + " rows" + (fr.direct ? " · direct COPY" : "") : "")),
+            (fr && fr.status !== "queued" && fr.status !== "skipped" ? " · " + nrows(fr.rows) + (fr.direct ? " · direct COPY" : "") : "")),
           fd.length || nodesWithDiags ? el("span", { class: "ldiag", title: fd.map((d) => d.msg).join("\n") || "a node has problems" },
             "⚠ " + (fd.length + nodesWithDiags)) : null,
           el("span", "spacer"),
@@ -923,7 +924,7 @@
         diags && diags.length ? el("span", "cd", "⚠" + diags.length) : null),
       el("div", "cid", n.id),
       el("div", "csum", summary(n)),
-      el("div", "cnum", ns ? (kind === "source" ? fmtRows(ns.out) + " out" : kind === "action" ? fmtRows(ns.out) + " rows" :
+      el("div", "cnum", ns ? (kind === "source" ? fmtRows(ns.out) + " out" : kind === "action" ? nrows(ns.out) :
         fmtRows(ns.in) + " → " + fmtRows(ns.out)) + (ns.batches ? " · " + ns.batches + (ns.batches === 1 ? " batch" : " batches") : "") : ""));
       if (kind === "transform" || kind === "sink") c.append(el("span", { class: "pport in", title: "input: wire a source or transform here" }));
       if (kind === "source" || kind === "transform") c.append(el("span", { class: "pport out", title: "output: drag to a node's input" }));
@@ -1916,7 +1917,7 @@
       const rowsN = fr.reduce((n, f) => n + (f.rows || 0), 0);
       const took = Date.parse(h.ended) - Date.parse(h.started);
       return (r.preview ? "preview of " : "pipeline ") + r.name + ": " + dbc.plural(fr.length, "fragment") + ", " +
-        rowsN + " rows in " + fmtDur(took) + " (" + h.status + ")" + (h.error ? " — " + h.error : "");
+        dbc.rows(rowsN) + " in " + fmtDur(took) + " (" + h.status + ")" + (h.error ? " — " + h.error : "");
     }
 
     // JOB RUNS (a DAG of pipelines: web/jobs.go) come on the same job.*

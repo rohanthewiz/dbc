@@ -14,6 +14,7 @@ import (
 	pgxstdlib "github.com/jackc/pgx/v5/stdlib"
 	"github.com/rohanthewiz/serr"
 
+	"github.com/rohanthewiz/dbc/model"
 	"github.com/rohanthewiz/dbc/sqlsplit"
 )
 
@@ -96,7 +97,7 @@ func (s CopyStats) String() string {
 	if s.Direct {
 		mode = "direct COPY"
 	}
-	msg := fmt.Sprintf("copied %d rows %s → %s in %s", s.Rows, s.From, s.To, s.Duration.Round(time.Millisecond))
+	msg := fmt.Sprintf("copied %s %s → %s in %s", model.CountRows(s.Rows), s.From, s.To, s.Duration.Round(time.Millisecond))
 	if r := RateText(s.Rows, s.Duration); r != "" {
 		msg += " at " + r
 	}

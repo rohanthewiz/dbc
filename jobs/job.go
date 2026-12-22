@@ -496,7 +496,7 @@ func stepSummary(r Run) string {
 		s := p.ID + " " + glyph(p.Status)
 		switch p.Status {
 		case pipeline.Succeeded:
-			s += fmt.Sprintf(" %d rows", p.Rows())
+			s += " " + model.CountRows(p.Rows())
 		case pipeline.Reused:
 			s += " reused"
 		}

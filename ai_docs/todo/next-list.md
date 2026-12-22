@@ -128,13 +128,6 @@ ten session docs in `ai_docs/claude_sessions/`
   grid shows 6 rows of data. Its last message stays visible, and it opens by
   itself on an error. Seen. (UI/UX plan U-29, phase 6)
 
-- **N-374** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
-  Small windows get a layout, not a squeeze. Web below 700 px: the sidebar
-  becomes a drawer, and the toolbar is one row (three today). TUI below 100
-  columns: the sidebar starts folded unless the user chose otherwise, and
-  the assistant takes the work column instead of leaving a 22-column editor.
-  After N-359. Seen. (UI/UX plan U-30, phase 6)
-
 - **N-375** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   The plan starts at the plan. In dbc web the title, buttons, facts and
   statement take about 250 px before the graph, which had about 90 px at
@@ -852,6 +845,14 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-374** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  Small windows get a layout, not a squeeze. Web below 700 px: the sidebar
+  becomes a drawer, and the toolbar is one row (three today). TUI below 100
+  columns: the sidebar starts folded unless the user chose otherwise, and
+  the assistant takes the work column instead of leaving a 22-column editor.
+  After N-359. Seen. (UI/UX plan U-30, phase 6)
+  closed 2026-12-22, `SESSION`: small windows have layouts of their own. The TUI under 100 columns: the sidebar starts folded, and the choice made there is kept apart from the wide window's, both in the saved layout; the assistant and the work column take turns, the one with the keyboard on screen, and a run, an explain or a tab switch brings the work forward. The sidebar can now be asked for down to 52 columns (72 before), and under that `^L` says why not instead of putting the keyboard on a list that is not drawn. dbc web under 700 px: the sidebar is a drawer behind `☰` (`Ctrl+B`), closed by a run, `Esc`, a press beside it or the keyboard going to the work; the top bar is one row, words folding to glyphs under 560 px (their names kept for a screen reader), with a line of its own for an open transaction. The results bar wraps there rather than break its buttons' words. Checked: `tui/narrow_test.go`, the terminal suite at 100×30 and 80×24, the browser steps "a drawer for the sidebar in a phone's window" and "the top bar in groups, and its menus" (700, 561 and 420 px, a script tab's bar too), screenshots at 420 px in the dark theme, and all the suites but the live ones.
 
 - **N-359** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   A toolbar in groups. Web: eleven controls of equal weight become `Run ▾`

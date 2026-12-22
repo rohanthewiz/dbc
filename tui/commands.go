@@ -84,8 +84,7 @@ func (m *Model) give(id string) (cmd tea.Cmd, used bool) {
 	case "list-tables":
 		return m.listTables(), true
 	case "connections":
-		m.sideHidden = false // the list asked for must be on screen
-		m.focus = focusConns
+		m.focusSide(focusConns)
 	case "sidebar":
 		m.toggleSidebar()
 	case "keys":
@@ -156,9 +155,13 @@ func (m *Model) perform(c commands.Command) tea.Cmd {
 	case commands.Log:
 		m.focus = focusLog
 	case commands.Conns:
-		m.sideHidden, m.focus = false, focusConns
+		if !m.focusSide(focusConns) {
+			return nil
+		}
 	case commands.Tables:
-		m.sideHidden, m.focus = false, focusTables
+		if !m.focusSide(focusTables) {
+			return nil
+		}
 	}
 	return m.key(press(c.Chords(commands.TUI)[0]))
 }

@@ -82,6 +82,7 @@ func TestWeb(t *testing.T) {
 		{"many tabs stay findable", manyTabs},
 		{"F1 finds and runs, every command does something", palette},
 		{"the top bar in groups, and its menus", topBar},
+		{"a drawer for the sidebar in a phone's window", drawer},
 		{"fold the recent conversations", foldRecentChats},
 		{"script tabs", scriptTabs},
 		{"pipeline tabs", pipelineTabs},

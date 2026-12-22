@@ -23,7 +23,19 @@ func TestNarrow(t *testing.T) {
 func narrow(t *testing.T, cols, rows int) {
 	e := setup(t)
 	u := e.startAt(t, cols, rows)
-	u.waitFor("Run", "● lite", "Results", " cats ")
+	// the sidebar starts folded under 100 columns only (N-374)
+	if cols >= 100 {
+		u.waitFor("Run", "● lite", "Results", " cats ")
+	} else {
+		u.waitFor("Run", "● lite", "Results", "› ")
+		step(t, "Ctrl+B brings the folded sidebar back, and folds it", func() {
+			u.waitUntil("no sidebar", func(s string) bool { return !strings.Contains(s, "Connections") })
+			u.ctrl('b')
+			u.waitFor("Connections", " cats ")
+			u.ctrl('b')
+			u.waitUntil("no sidebar", func(s string) bool { return !strings.Contains(s, "Connections") })
+		})
+	}
 
 	step(t, "a query runs, and one that fails says so over its rows", func() {
 		u.typeText("SELECT name, breed FROM cats ORDER BY name;")

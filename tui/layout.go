@@ -161,13 +161,95 @@ func (s buttonSpec) withKey() string {
 
 // Size limits for the user-adjustable panes.
 const (
-	minSide      = 16
-	minChat      = 30
-	minCenter    = 36
-	minLog       = 3
-	minPaneH     = 4
-	sidebarWidth = 72 // below this terminal width the sidebar is hidden
+	minSide   = 16
+	minChat   = 30
+	minCenter = 36
+	minLog    = 3
+	minPaneH  = 4
+	// below roomyWidth there is no room for three columns: the sidebar
+	// starts folded, and the assistant and the work column take turns
+	roomyWidth = 100
+	// below sidebarWidth the sidebar is not drawn even when asked for: at
+	// its narrowest it would leave the work column under minCenter
+	sidebarWidth = minSide + minCenter
 )
+
+// sideFolded reports whether the sidebar is folded away at this width.
+func (m *Model) sideFolded() bool {
+	if m.w < sidebarWidth {
+		return true
+	}
+	if m.w < roomyWidth {
+		return !m.sideShown
+	}
+	return m.sideHidden
+}
+
+// foldSide folds the sidebar away or brings it back, for windows of this
+// one's size (roomy or narrow). It reports whether the sidebar is on screen.
+func (m *Model) foldSide(fold bool) bool {
+	if m.w < roomyWidth {
+		m.sideShown = !fold
+	} else {
+		m.sideHidden = fold
+	}
+	m.leaveFolded()
+	return !m.sideFolded()
+}
+
+// leaveFolded moves the keyboard to the editor when the sidebar that had it
+// is folded, so it never sits on a pane that is not drawn.
+func (m *Model) leaveFolded() {
+	if m.sideFolded() && (m.focus == focusConns || m.focus == focusTables) {
+		m.focus = focusEditor
+	}
+}
+
+// focusSide puts the keyboard on one of the sidebar's lists, bringing the
+// sidebar back for it.
+func (m *Model) focusSide(f focusID) bool {
+	if !m.foldSide(false) {
+		m.log(logWarn, "the window is too narrow for the sidebar — the connection's name at the top right switches it")
+		return false
+	}
+	m.focus = f
+	return true
+}
+
+// takeTurns reports whether the assistant and the work column share one
+// place, the window being too narrow for both side by side. The one with the
+// keyboard is on screen, so ^A, Tab, or a click on ✦ goes from one to the
+// other:
+//
+//	┌ editor ───────────┐        ┌ ✦ assistant ──────┐
+//	├ results ──────────┤  ◄ ^A ►│                   │
+//	├ log ──────────────┤        │                   │
+//	└───────────────────┘        └───────────────────┘
+//
+// Side by side, 80 columns left the editor 22 beside the sidebar.
+func (m *Model) takeTurns() bool { return m.chat.open && m.w < roomyWidth }
+
+// chatInFront reports whether the assistant covers the work column. The
+// sidebar's lists are beside either, so the keyboard on them changes
+// nothing: chat.front is who had it last.
+func (m *Model) chatInFront() bool {
+	switch m.focus {
+	case focusChat:
+		m.chat.front = true
+	case focusEditor, focusGrid, focusLog:
+		m.chat.front = false
+	}
+	return m.takeTurns() && m.chat.front
+}
+
+// showWork brings the work column forward from behind the assistant: for
+// what acts on the editor or shows in the results, so that nobody runs a
+// statement they cannot see.
+func (m *Model) showWork() {
+	if m.chatInFront() {
+		m.focus = focusEditor
+	}
+}
 
 // computeLayout lays the frame out for the current size and splitters.
 func (m *Model) computeLayout() layout {
@@ -179,7 +261,7 @@ func (m *Model) computeLayout() layout {
 
 	x0, x1 := 0, w
 	switch {
-	case w >= sidebarWidth && !m.sideHidden:
+	case !m.sideFolded():
 		m.sideW = max(minSide, min(m.sideW, w/3))
 		connH := max(3, min(len(m.conns.items)+2, mainH/2))
 		l.conns = Rect{0, mainY, m.sideW, connH}
@@ -196,7 +278,14 @@ func (m *Model) computeLayout() layout {
 		// its corner, where it reads as a tab pulled out of the edge
 		l.foldTab = Rect{0, mainY + 1, 1, 1}
 	}
-	if m.chat.open {
+	l.buttons = m.layoutButtons(w)
+	if m.chatInFront() {
+		// the work column's rectangles stay empty: nothing of it is drawn,
+		// and no click or drag finds it
+		l.chat = Rect{x0, mainY, w - x0, mainH}
+		return l
+	}
+	if m.chat.open && !m.takeTurns() {
 		if m.chatW == 0 {
 			m.chatW = max(minChat, w*36/100)
 		}
@@ -234,8 +323,6 @@ func (m *Model) computeLayout() layout {
 	l.editor = Rect{x0, mainY, cw, edH}
 	l.results = Rect{x0, mainY + edH, cw, above - edH}
 	l.splitEd = Rect{x0, mainY + edH - 1, cw, 1}
-
-	l.buttons = m.layoutButtons(w)
 	return l
 }
 
@@ -451,6 +538,41 @@ func (m *Model) render() (*Canvas, *caret) {
 		})
 	}
 
+	if !l.editor.Empty() { // else the assistant is in its place (chatInFront)
+		if p, at := m.drawWork(c); p != nil {
+			cur, complAt = p, at
+		}
+	}
+	if !l.chat.Empty() {
+		if p := m.drawChat(c, l.chat); p != nil && m.focus == focusChat && m.modal == nil && m.menu == nil {
+			cur = p
+		}
+	}
+	m.drawStatus(c.Sub(l.status))
+	m.drawFoldTab(c)
+	m.drawSplitterHover(c)
+
+	// the completion popup hangs off the caret, so it is drawn only while
+	// the caret is (a scrolled-away caret, a modal or a menu hides it)
+	if m.complLive() != nil && complAt != nil {
+		m.compl.draw(c, m.st, complAt.x, complAt.y)
+	}
+	if m.modal != nil {
+		if p := m.drawModal(c); p != nil && m.menu == nil {
+			cur = p
+		}
+	}
+	if m.menu != nil {
+		m.menu.draw(c, m.st)
+	}
+	return c, cur
+}
+
+// drawWork draws the work column: the editor, the results and the log, with
+// all that sits on their borders. cur is where the terminal's cursor goes
+// when one of them has it, and complAt where the completion popup hangs.
+func (m *Model) drawWork(c *Canvas) (cur, complAt *caret) {
+	l := m.lay
 	_, _, careW := m.careEnd()
 	m.drawPane(c, l.editor, m.paneTitle(careW), focusEditor, m.st.base, func(s Surface) {
 		// the find line (find.go), when open, takes the body's last row
@@ -519,29 +641,7 @@ func (m *Model) render() (*Canvas, *caret) {
 		})
 		m.drawLogControls(c, l.logR)
 	}
-	if !l.chat.Empty() {
-		if p := m.drawChat(c, l.chat); p != nil && m.focus == focusChat && m.modal == nil && m.menu == nil {
-			cur = p
-		}
-	}
-	m.drawStatus(c.Sub(l.status))
-	m.drawFoldTab(c)
-	m.drawSplitterHover(c)
-
-	// the completion popup hangs off the caret, so it is drawn only while
-	// the caret is (a scrolled-away caret, a modal or a menu hides it)
-	if m.complLive() != nil && complAt != nil {
-		m.compl.draw(c, m.st, complAt.x, complAt.y)
-	}
-	if m.modal != nil {
-		if p := m.drawModal(c); p != nil && m.menu == nil {
-			cur = p
-		}
-	}
-	if m.menu != nil {
-		m.menu.draw(c, m.st)
-	}
-	return c, cur
+	return cur, complAt
 }
 
 // drawPane draws a bordered pane with the focus cue, then its content.
@@ -845,7 +945,7 @@ func (m *Model) drawFoldTab(c *Canvas) {
 	if r.Empty() {
 		return
 	}
-	if m.sideHidden {
+	if m.sideFolded() {
 		c.Sub(r).Put(0, 0, "›", m.st.titleFocus.Bold())
 		return
 	}
@@ -853,12 +953,10 @@ func (m *Model) drawFoldTab(c *Canvas) {
 }
 
 // toggleSidebar folds the sidebar away or brings it back (^B, or a click on
-// ‹ / ›). The keyboard leaves a pane that is folding away for the editor,
-// so it never sits on a pane that is not drawn.
+// ‹ / ›).
 func (m *Model) toggleSidebar() {
-	m.sideHidden = !m.sideHidden
-	if m.sideHidden && (m.focus == focusConns || m.focus == focusTables) {
-		m.focus = focusEditor
+	if fold := !m.sideFolded(); !m.foldSide(fold) && !fold {
+		m.log(logWarn, "the window is too narrow for the sidebar")
 	}
 	m.menu = nil // a menu placed by the old geometry may now point at the wrong pane
 }
@@ -879,7 +977,7 @@ func (m *Model) restoreLayout(l userdata.Layout) {
 	if l.EdFrac > 0 && l.EdFrac < 1 {
 		m.edFrac = l.EdFrac
 	}
-	m.sideHidden = l.SideHidden
+	m.sideHidden, m.sideShown = l.SideHidden, l.SideShown
 	m.chat.recentFolded = l.ChatRecentFolded
 	m.savedLayoutTabs, m.savedActiveTab, m.savedLayoutGroups = l.Tabs, l.ActiveTab, l.Groups
 	for _, c := range l.NoAutoGroup {
@@ -893,7 +991,7 @@ func (m *Model) restoreLayout(l userdata.Layout) {
 // word on the way out — the next start just opens on the defaults.
 func (m *Model) saveLayout() {
 	_ = userdata.SaveLayout(m.layoutFile, userdata.Layout{
-		SideW: m.sideW, ChatW: m.chatW, LogH: m.logH, EdFrac: m.edFrac, SideHidden: m.sideHidden,
+		SideW: m.sideW, ChatW: m.chatW, LogH: m.logH, EdFrac: m.edFrac, SideHidden: m.sideHidden, SideShown: m.sideShown,
 		ChatRecentFolded: m.chat.recentFolded, Tabs: m.savedTabs(), ActiveTab: m.curTab,
 		Groups: m.savedGroups(), NoAutoGroup: m.savedNoAutoGroup(),
 	})

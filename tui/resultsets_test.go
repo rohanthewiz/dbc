@@ -98,7 +98,7 @@ func Run(s *sdb.S) error {
 	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	drive(t, m, tea.WindowSizeMsg{Width: 80, Height: 30})
+	drive(t, m, tea.WindowSizeMsg{Width: 54, Height: 30})
 	drive(t, m, nil, m.runScript(path))
 	if n, _, _ := m.ws.ScriptResults(); n != 12 {
 		t.Fatalf("n = %d, want 12; log: %s", n, logText(m))

@@ -49,6 +49,12 @@ func openTx(t *testing.T, e *env, p *rod.Page) {
 				return r.left >= 0 && r.right <= innerWidth ? "" : r.left + "…" + r.right + " of " + innerWidth; }`); got != "" {
 				t.Errorf("at %d px the transaction's buttons run off the page: %s", w, got)
 			}
+			// a message has no info line, whose bar was held to its shape
+			// apart: its buttons once broke onto two lines each
+			if got := evalStr(t, p, `() => [...document.querySelectorAll(".rtabs .rtab, .ractions button")].filter((b) => b.getClientRects().length)
+				.filter((b) => { const r = b.getBoundingClientRect(); return r.height > 28 || r.right > innerWidth; }).map((b) => b.textContent).join(", ")`); got != "" {
+				t.Errorf("at %d px these buttons of the results bar are squeezed: %s", w, got)
+			}
 			shot(t, p, "tx"+strings.TrimPrefix(end, "#tx")+map[int]string{1400: "-1400", 420: "-420"}[w])
 		}
 		p.MustSetViewport(1400, 900, 1, false)

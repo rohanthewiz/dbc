@@ -94,6 +94,7 @@
   // it away under someone who pressed Enter on Run. Not on a pipeline or job
   // tab, whose runs are the engine's, which can queue one behind another.
   function setBusy(busy) {
+    if (busy && !state.busy) setDrawer(false); // a run from the sidebar shows in the results, which it covers
     state.busy = busy;
     els.busy.hidden = !busy;
     els.stop.disabled = !busy && !document.querySelector(".conn-item.connecting");
@@ -2372,7 +2373,7 @@
     // what commands.js gives and asks beside the above
     endTx, focusTables,
     toggleTheme: () => toggleTheme(),
-    showSidebar: () => setSideHidden(false),
+    showSidebar: () => { if (narrow.matches) setDrawer(true); else setSideHidden(false); },
     resultTab: () => curResultTab(),
     tabCount: () => tabs.length,
   });
@@ -2631,13 +2632,48 @@
 
   // ‹ lives in the column, so it only ever folds; the › tab that takes its
   // place on the edge is what brings the column back
-  els.sideFold.addEventListener("click", () => setSideHidden(true));
+  els.sideFold.addEventListener("click", () => dbc.cmd.toggleSidebar());
+
+  // ── the sidebar as a drawer ────────────────────────────────────────────
+  // Below 700 px (app.css) the sidebar lies over the work column, and is
+  // closed until asked for: ☰, Ctrl+B, or a command that goes to one of its
+  // lists. It closes on what shows that the user is done with it: a run (a
+  // table's preview), the keyboard going to the work column, a press beside
+  // it, Esc. Picking a connection keeps it open, for its tables are next.
+  const narrow = matchMedia("(max-width: 700px)");
+  const drawerOpen = () => els.app.classList.contains("side-open");
+
+  function setDrawer(open) {
+    if (open === drawerOpen()) return;
+    const had = els.sidebar.contains(document.activeElement), btn = $("side-btn");
+    els.app.classList.toggle("side-open", open);
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) {
+      if (pendingConnsH) { setConnsHeight(pendingConnsH); pendingConnsH = 0; }
+      const at = els.conns.querySelector(".conn-item.active") || els.conns.querySelector(".conn-item") || $("conn-add");
+      at.focus();
+    } else if (had) {
+      btn.focus(); // not the editor: on a phone that brings up the keyboard
+    }
+  }
+
+  $("side-btn").addEventListener("click", () => setDrawer(!drawerOpen()));
+  // the dimmed part is .app's own (::before), so a press on it is on .app
+  els.app.addEventListener("pointerdown", (e) => { if (e.target === els.app) setDrawer(false); });
+  els.app.addEventListener("focusin", (e) => { if (e.target.closest(".work, .chat, .learn")) setDrawer(false); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !e.defaultPrevented && drawerOpen() && !dbc.modal.isOpen()) { e.preventDefault(); setDrawer(false); }
+  });
+  narrow.addEventListener("change", () => {
+    setDrawer(false);
+    if (pendingConnsH && els.sidebar.clientHeight) { setConnsHeight(pendingConnsH); pendingConnsH = 0; }
+  });
 
   // Ctrl+B / ⌘B from inside the editor, which Monaco must be given as a
   // command of its own (editor.js bindKeys): on a Mac it takes Ctrl+B for
   // its emacs-style cursor-left, so the key never reaches the document
   // listener above.
-  dbc.cmd.toggleSidebar = () => setSideHidden(!sideHidden());
+  dbc.cmd.toggleSidebar = () => { if (narrow.matches) setDrawer(!drawerOpen()); else setSideHidden(!sideHidden()); };
 
   // A press that only revealed the column must not have its second half
   // read as a double-click, which would also reset the width it revealed.
@@ -5541,11 +5577,11 @@
       if (Number(layout.logHeight) > 0) setLogHeight(Number(layout.logHeight));
       if (layout.editorHeight) setEditorHeight(Number(layout.editorHeight));
       if (Number(layout.sideWidth) > 0) setSideWidth(Number(layout.sideWidth));
-      // skipped while folded: the column has no height to measure against
+      // skipped while folded, or a closed drawer: the column has no height to measure against
       // (setConnsHeight clamps to it), and the stylesheet's cap serves until
       // the next drag
       if (Number(layout.connsHeight) > 0) {
-        if (sideHidden()) pendingConnsH = Number(layout.connsHeight);
+        if (!els.sidebar.clientHeight) pendingConnsH = Number(layout.connsHeight);
         else setConnsHeight(Number(layout.connsHeight));
       }
       dbc.chat.boot(layout);

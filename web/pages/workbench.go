@@ -224,7 +224,14 @@ func sideSplitTitle(hidden bool) string {
 }
 
 func (p Workbench) topbar(b *element.Builder) any {
+	// word is a button's word beside its glyph: at a phone's width it is
+	// hidden from the eye alone, so the button keeps its name
+	word := func(w string) any { b.SpanClass("w").T(w); return nil }
 	b.HeaderClass("topbar").R(
+		// below 700 px the sidebar is a drawer, and this is its handle
+		// (app.js setDrawer); the stylesheet hides it above that
+		b.ButtonClass("iconbtn", "id", "side-btn", "type", "button", "aria-expanded", "false", "aria-controls", "sidebar",
+			"title", tip("Connections and tables", "sidebar"), "aria-label", "Connections and tables").T("☰"),
 		b.SpanClass("brand").T("dbc"),
 		// Build badge placeholder: buildbadge's script appends the short
 		// commit hash here (hover for the subject and commit time). It is a
@@ -232,11 +239,15 @@ func (p Workbench) topbar(b *element.Builder) any {
 		// the brand's weight and letter-spacing. Left empty for an unknown
 		// build, and app.css hides it then so the topbar's gap doesn't double.
 		b.Span("class", "topbar-build", "data-build-badge", "").R(),
-		b.SpanClass("active-conn", "id", "active-conn").T(p.Active),
-		// its label, in its colour (app.js drawCare)
-		b.SpanClass("clabel", "id", "conn-label", "hidden", "hidden").R(),
-		b.SpanClass("clabel", "id", "conn-ro", "hidden", "hidden",
-			"title", "read_only = true: every write on this connection is refused").T("read-only"),
+		// where the tab is: one box in a narrow window, whose name is cut
+		// before its marks are; no box at all in a wide one
+		b.DivClass("where").R(
+			b.SpanClass("active-conn", "id", "active-conn").T(p.Active),
+			// its label, in its colour (app.js drawCare)
+			b.SpanClass("clabel", "id", "conn-label", "hidden", "hidden").R(),
+			b.SpanClass("clabel", "id", "conn-ro", "hidden", "hidden",
+				"title", "read_only = true: every write on this connection is refused").T("read-only"),
+		),
 		// "transaction open", while the tab's session has one, and what ends
 		// it (app.js drawTx)
 		b.SpanClass("tx", "id", "tx", "hidden", "hidden", "role", "group", "aria-label", "Open transaction").R(
@@ -259,13 +270,13 @@ func (p Workbench) topbar(b *element.Builder) any {
 				// a script, pipeline or job tab's two (app.js "script tabs"),
 				// in place of Run's menu; hidden in a query tab by the stylesheet
 				b.Button("id", "check-btn", "type", "button",
-					"title", "Compile the script without running it, and list what is wrong (errors are also marked as you type)").T("✓ Check"),
-				b.Button("id", "save-btn", "type", "button", "title", tip("Save the script", "save")+" — Run saves first too").T("⤓ Save"),
-				b.Button("id", "stop", "type", "button", "disabled", "disabled", "title", tip("Stop the run or connect", "stop")).T("■ Stop"),
+					"title", "Compile the script without running it, and list what is wrong (errors are also marked as you type)").R(b.T("✓"), word(" Check")),
+				b.Button("id", "save-btn", "type", "button", "title", tip("Save the script", "save")+" — Run saves first too").R(b.T("⤓"), word(" Save")),
+				b.Button("id", "stop", "type", "button", "disabled", "disabled", "title", tip("Stop the run or connect", "stop")).R(b.T("■"), word(" Stop")),
 			),
 			b.DivClass("agroup").R(
 				b.Button("id", "new-btn", "type", "button", "aria-haspopup", "menu",
-					"title", "A new query tab, design, Go script, pipeline or job — or open one ("+key("scripts")+")").T("+ New ▾"),
+					"title", "A new query tab, design, Go script, pipeline or job — or open one ("+key("scripts")+")").R(b.T("+"), word(" New"), b.T(" ▾")),
 			),
 			b.DivClass("agroup", "data-fold", "").R(
 				b.Button("id", "history-btn", "type", "button", "title", tip("Past statements, here and in the TUI", "history")).T("⟲ History"),
@@ -300,7 +311,7 @@ func (p Workbench) topbar(b *element.Builder) any {
 //	│ …                   │  #tables scrolls; the lines above stay put
 //	└─────────────────────┘
 func (p Workbench) sidebar(b *element.Builder) any {
-	b.AsideClass("sidebar").R(
+	b.AsideClass("sidebar", "id", "sidebar").R(
 		b.SectionClass("side-conns", "id", "side-conns").R(
 			p.connsList(b),
 		),

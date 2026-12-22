@@ -22,6 +22,8 @@ type Layout struct {
 	LogH       int     `json:"log_h,omitempty"`
 	EdFrac     float64 `json:"ed_frac,omitempty"`
 	SideHidden bool    `json:"side_hidden,omitempty"`
+	// SideShown: brought back in a narrow window, which starts without it
+	SideShown bool `json:"side_shown,omitempty"`
 
 	// ChatRecentFolded folds the assistant's empty-pane list of recent
 	// conversations down to its header.

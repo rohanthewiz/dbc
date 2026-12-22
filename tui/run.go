@@ -117,6 +117,7 @@ func (m *Model) startRun(st workspace.Start, err error) tea.Cmd {
 	if st.Job == nil {
 		return nil
 	}
+	m.showWork() // where its rows, its plan or its error will be
 	m.setStatus(m.ws.RunningStatus())
 	m.catsAfterTransition()
 	m.active().gen = st.Gen
@@ -361,6 +362,7 @@ func (m *Model) runEditor(all bool, ok string) tea.Cmd {
 	st, err := m.ws.RunAsked(m.editorState(), all, ok)
 	var r *workspace.Refusal
 	if errors.As(err, &r) && r.Ask != nil {
+		m.showWork() // the question is about a statement: have it in sight
 		m.askRun(r.Ask, all)
 		return nil
 	}

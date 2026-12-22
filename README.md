@@ -382,6 +382,12 @@ A toolbar, a connections and tables sidebar, the SQL editor, the results
 grid, a log, and — when you open it — the AI assistant. Everything has a
 mouse gesture and every gesture has a key.
 
+Under 100 columns there is no room for three side by side. The sidebar starts
+folded (`Ctrl+B`, or the `›` on the left edge, brings it back), and the
+assistant and the work column take turns: the one with the keyboard is on
+screen, so `Ctrl+A` goes from one to the other, and running a statement brings
+its results forward.
+
 Row counts in the tables list are off until you ask for them: tick the
 **rows** box in the Tables heading in `dbc web`, or press `#` in the
 terminal's tables list (also on its right-click menu; the pane's title then
@@ -569,7 +575,7 @@ dragging.
 | `Ctrl+K` | Stop the running query or script, a connect still dialing, the sidebar's catalog read — or the assistant's answer |
 | `Alt+Shift+F` | Format the selection, or the whole buffer — and unwrap a query pasted from a log line (see [Formatting a query](#formatting-a-query)) |
 | *name* `Tab` · `Alt+S` | *(editor)* Expand the snippet of that name · the snippets dialog: insert one (wrapping the selection), new, edit, delete (see [Live snippets](#live-snippets)) |
-| `Ctrl+A` | Open the assistant / move between it and the editor |
+| `Ctrl+A` | Open the assistant / move between it and the editor (under 100 columns, the one with the keyboard is the one on screen) |
 | `Ctrl+E` | Export the result (format picker; file, or clipboard) |
 | `Ctrl+O` | The scripts browser: `Enter` runs, `e` edits in `$VISUAL`/`$EDITOR` (checked when the editor exits), `n` new from a template, `d` duplicate, `r` rename, `Del` trash, `/` filter; the built-in examples and the trash are listed too (its title names the directory) |
 | `Ctrl+J` | The pipelines & jobs browser — the scripts browser's twin for pipelines and jobs: `Enter` runs (asking for a parameter with no default), `p` runs asking for every parameter, `e` edits the JSON in `$EDITOR`, `h` lists its runs (see [Pipelines and jobs in the TUI](#pipelines-and-jobs-in-the-tui)) |
@@ -584,7 +590,7 @@ dragging.
 | `Ctrl+Space` | *(editor)* Suggestions at the caret — they also open by themselves after `.`, `::` and two letters of a word (see below) |
 | `Ctrl+T` | List the tables and views on the active connection |
 | `Ctrl+L` | Jump to the connections list |
-| `Ctrl+B` | Fold the sidebar away / bring it back (also the `‹` on the Connections box and the `›` left on the edge) |
+| `Ctrl+B` | Fold the sidebar away / bring it back (also the `‹` on the Connections box and the `›` left on the edge). Under 100 columns it starts folded; each choice is kept for windows of that size |
 | `F1` · `?` | The palette (`?` outside the editor and the assistant's input): type what to do — `transp`, `commit`, `csv` — or the name of a table, a connection, a console or a script, and `Enter` does it. What cannot run now is dim and says why. With nothing typed it is the list of every key; typing also finds the keys whose description holds the text (`Esc` clears, then closes). The status bar's hints follow the focused pane |
 | `x` | *(connections)* Disconnect without picking another connection. If the session has a transaction open, or settings or temp tables of its own, dbc asks first, because disconnecting loses them |
 | `r` | *(connections)* Refresh the active connection: read its databases, schemas and tables again, on the schema the list shows now. The session, and any transaction open on it, stays; if the tables cannot be read, the old list stays up |
@@ -1916,7 +1922,9 @@ results, the results and the log, and the work column and the assistant.
 Double-click a bar to go back to the default size. `‹` beside Connections
 (or `Ctrl+B` / `⌘B`, or dragging the sidebar's edge shut) folds the sidebar
 away; the `›` tab left on the window's edge brings it back. Sizes and the
-fold are saved with the layout.
+fold are saved with the layout. In a window under 700 px the sidebar is a
+drawer instead: `☰` (or `Ctrl+B`) opens it over the editor, and a table's
+preview, `Esc` or a press beside it closes it.
 
 **Access.** It listens on loopback, and only a browser holding this launch's
 secret can use it: dbc opens `…/login?s=<secret>` (and prints it), which

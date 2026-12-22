@@ -362,6 +362,7 @@ func (m *Model) arrive() tea.Cmd {
 	if m.focus == focusChat && !m.chat.open {
 		m.focus = focusEditor
 	}
+	m.showWork() // the tab switched to, not the assistant over it
 	m.catsAfterTransition()
 	return tea.Batch(cmds...)
 }

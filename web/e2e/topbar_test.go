@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -39,16 +40,26 @@ func topBar(t *testing.T, _ *env, p *rod.Page) {
 		  const bs = [...document.querySelectorAll(".topbar button")].filter((b) => b.getClientRects().length).map((b) => [b, b.getBoundingClientRect()]);
 		  const lines = new Set(bs.map(([, r]) => Math.round(r.top + r.height / 2)));
 		  return bs.map(([b]) => b.textContent).join("|") + (lines.size > 1 ? " ON " + lines.size + " LINES" : "") +
+		    (document.querySelector(".topbar").clientHeight > 45 ? " THE BAR IS " + document.querySelector(".topbar").clientHeight + " HIGH" : "") +
 		    (bs.some(([, r]) => r.right > innerWidth + 0.5 || r.left < 0) ? " OFF THE EDGE" : "");
 		}`)
 	}
 	const wide, narrow = "▶ Run|▾|■ Stop|+ New ▾|⟲ History|◷ Runs|✦ Assistant|✎ Learn|◐", "▶ Run|▾|■ Stop|+ New ▾|⋯"
-	for w, want := range map[int]string{1400: wide, 1101: wide, 1100: narrow, 900: narrow, 760: narrow, 420: narrow} {
+	const phone = "☰|" + narrow // the sidebar is a drawer there (N-374)
+	for w, want := range map[int]string{1400: wide, 1101: wide, 1100: narrow, 900: narrow, 760: narrow, 700: phone, 561: phone, 420: phone} {
 		if got := shown(w); got != want {
 			t.Errorf("at %d px the bar is %q, want %q", w, got, want)
 		}
-		shot(t, p, "topbar-"+map[int]string{1400: "1400", 1101: "1101", 1100: "1100", 900: "900", 760: "760", 420: "420"}[w])
+		shot(t, p, "topbar-"+strconv.Itoa(w))
 	}
+
+	// a script tab has two buttons more, and keeps to the line too
+	eval(t, p, `() => document.querySelector(".app").classList.add("script-mode")`)
+	if got, want := shown(420), "☰|▶ Run|✓ Check|⤓ Save|■ Stop|+ New ▾|⋯"; got != want {
+		t.Errorf("a script tab's bar at 420 px is %q, want %q", got, want)
+	}
+	shot(t, p, "topbar-420-script")
+	eval(t, p, `() => document.querySelector(".app").classList.remove("script-mode")`)
 
 	// the menus: rows by name, with their keys, and why not
 	menu := func(button string) string {
@@ -93,4 +104,94 @@ func topBar(t *testing.T, _ *env, p *rod.Page) {
 	shot(t, p, "topbar-light")
 	topPick(t, p, "#more-btn", "◐ Switch light / dark")
 	waitFor(t, p, "the theme back", `(was) => document.documentElement.dataset.theme === was`, was)
+}
+
+// drawer: below 700 px the work column has the window, and the sidebar is a
+// drawer over it: closed until asked for, and closed again by what shows that
+// the user is done with it (N-374).
+func drawer(t *testing.T, _ *env, p *rod.Page) {
+	defer p.MustSetViewport(1400, 900, 1, false)
+	waitConnected(t, p, "lite")
+	size := func(w int) {
+		t.Helper()
+		p.MustSetViewport(w, 900, 1, false)
+		waitFor(t, p, "the page laid out", `(w) => innerWidth === w`, w)
+	}
+	is := func(what string, open bool) {
+		t.Helper()
+		waitFor(t, p, what, `(open) => { const s = document.getElementById("sidebar").getClientRects().length > 0;
+		  return s === open && document.getElementById("side-btn").getAttribute("aria-expanded") === String(open); }`, open)
+	}
+	size(420)
+	is("closed at first", false)
+	if h := eval(t, p, `() => document.querySelector(".editor-wrap").getBoundingClientRect().width`).(float64); h != 420 {
+		t.Errorf("the editor is %v px wide of 420", h)
+	}
+	open := func() {
+		t.Helper()
+		clickSel(t, p, "#side-btn", proto.InputMouseButtonLeft)
+		is("opened by ☰", true)
+	}
+	open()
+	shot(t, p, "drawer-420")
+	if bad := evalStr(t, p, `() => {
+	  const r = document.getElementById("sidebar").getBoundingClientRect(), bad = [];
+	  const top = document.querySelector(".topbar").getBoundingClientRect().bottom, foot = document.querySelector(".statusbar").getBoundingClientRect().top;
+	  if (Math.abs(r.top - top) > 1 || Math.abs(r.bottom - foot) > 1 || r.left !== 0 || r.right > innerWidth - 40) bad.push(JSON.stringify(r));
+	  if (!document.activeElement.matches("#sidebar .conn-item.active")) bad.push("the keyboard is on " + document.activeElement.outerHTML.slice(0, 80));
+	  return bad.join("; ");
+	}`); bad != "" {
+		t.Errorf("the open drawer: %s", bad)
+	}
+
+	// every way to close it
+	p.Keyboard.MustType(input.Escape)
+	is("closed by Esc", false)
+	if got := evalStr(t, p, `() => document.activeElement.id`); got != "side-btn" {
+		t.Errorf("Esc left the keyboard on %q, want the ☰ that opened it", got)
+	}
+	open()
+	p.Mouse.MustMoveTo(400, 500)
+	p.Mouse.MustClick(proto.InputMouseButtonLeft)
+	is("closed by a press beside it", false)
+	open()
+	clickSel(t, p, "#side-fold", proto.InputMouseButtonLeft)
+	is("closed by its ‹", false)
+	chord(t, p, modCtrl, "b", "KeyB", 66)
+	is("opened by Ctrl+B", true)
+	chord(t, p, modCtrl, "b", "KeyB", 66)
+	is("closed by Ctrl+B", false)
+	open()
+	before := gridSeq(t, p)
+	eval(t, p, `() => document.querySelector('#tables li[data-name="cats"]').dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`)
+	waitResult(t, p, before, "id", "name")
+	is("closed by a table's preview", false)
+	open()
+	eval(t, p, `() => dbc.editor.focus()`)
+	is("closed by the keyboard going to the editor", false)
+
+	// a menu and a dialog of a row leave it open under them
+	open()
+	rightClick(t, p, `#conns .conn-item[data-conn="lite"]`)
+	waitFor(t, p, "the row's menu", `() => !!document.querySelector(".menu")`)
+	p.Keyboard.MustType(input.Escape)
+	waitFor(t, p, "the menu closed", `() => !document.querySelector(".menu")`)
+	is("still open under a menu", true)
+
+	// none of it is the wide window's fold, which is saved
+	size(1400)
+	is2 := evalStr(t, p, `async () => { const l = (await (await fetch("/api/v1/layout")).json()).data || {};
+	  const r = document.getElementById("sidebar").getBoundingClientRect();
+	  return (l.sideHidden || "") + "|" + (r.width > 100) + "|" + document.querySelector(".app").className; }`)
+	if is2 != "|true|app" {
+		t.Errorf("back at 1400 px: %s", is2)
+	}
+	eval(t, p, `() => dbc.cmd.toggleSidebar()`)
+	size(420)
+	is("folded at 1400, still closed at 420", false)
+	open()
+	eval(t, p, `() => dbc.cmd.toggleSidebar()`)
+	size(1400)
+	eval(t, p, `() => dbc.cmd.toggleSidebar()`)
+	waitFor(t, p, "the sidebar back", `() => document.getElementById("sidebar").getClientRects().length > 0`)
 }

@@ -538,6 +538,13 @@ body.side-dragging { cursor: col-resize; user-select: none; }
 .results:not(.plan-on) .grid-info:not(:empty) { width: 235px; }
 .results:not(.plan-on) .rbar:has(.grid-info:not(:empty)) .ractions { flex: none; }
 .ractions { display: flex; gap: 6px; }
+.rtab, .ractions button { white-space: nowrap; }
+/* and in a phone's window a message's bar ("1 row affected", no line of its
+   own) may take the second line as well, rather than squeeze its buttons */
+@media (max-width: 700px) {
+  .rbar { flex-wrap: wrap; row-gap: 3px; }
+  .results.plan-on .rend { display: none; }
+}
 .ractions button { font-size: 12px; padding: 1px 8px; }
 .ractions button[aria-pressed="true"] { color: var(--accent); background: var(--sel); border-color: var(--accent); }
 /* the note over the grid (app.js drawNote): a run going, or one that failed
@@ -881,22 +888,53 @@ button.primary { border-color: var(--accent); }
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
 }
 
-/* narrow screens: the sidebar goes above the work column */
+/* narrow screens: the work column has the window, and the sidebar is a
+   drawer over it, opened by ☰ (app.js setDrawer; N-374). It used to be a
+   band above the work column, 30% of the height, always there.
+
+     ┌ ☰ lite   ▶ Run ▾ ■ + ▾ ⋯ ┐      ┌ ☰ lite   ▶ Run ▾ … ┐
+     │ editor                    │  ☰   │ CONNECTIONS  ‹ │░░░░│
+     ├───────────────────────────┤ ───► │ lite           │░░░░│
+     │ results                   │      │ CATALOG        │░░░░│
+     └───────────────────────────┘      └────────────────┴────┘
+
+   A fold saved on a wide screen (.side-off) says nothing here, and the
+   drawer is never saved. */
+.where { display: contents; }
+#side-btn { display: none; }
 @media (max-width: 700px) {
   .app {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto 1fr auto;
-    grid-template-areas: "top" "side" "work" "foot";
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "top" "work" "foot";
   }
-  .topbar { flex-wrap: wrap; gap: 6px 10px; }
-  .actions { flex-wrap: wrap; margin-left: 0; }
-  .sidebar { max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--line); }
+  #side-btn { display: inline-block; }
+  .topbar { gap: 6px 8px; padding: 6px 8px; }
+  .brand, .topbar-build { display: none; }
+  /* a zero basis: what is left of the line, so a long name is cut and the
+     buttons stay on it. An open transaction has a line of its own: its two
+     buttons are not to be missed, and it is seldom there */
+  .where { display: flex; flex: 1 1 0; min-width: 0; align-items: center; gap: 8px; }
+  .where .active-conn { min-width: 2ch; overflow: hidden; text-overflow: ellipsis; }
+  .tx { order: 9; flex-basis: 100%; }
+  .actions, .agroup { flex-wrap: nowrap; gap: 6px; }
   .statusbar .keys { display: none; }
-  /* stacked, the sidebar is a band above the work column: it has no width
-     to drag and folding it is not offered, so a fold saved on a wide
-     screen does not hide it here */
-  .side-split, .side-fold { display: none; }
-  .app.side-off .sidebar { display: block; }
+  .side-split { display: none; }
+  .sidebar, .app.side-off .sidebar { display: none; }
+  .app.side-open .sidebar {
+    display: flex;
+    grid-area: 2 / 1 / 3 / -1;
+    width: min(300px, 85%);
+    z-index: 29; /* under the assistant's and the course's 30 */
+    box-shadow: 6px 0 18px rgba(0, 0, 0, .35);
+  }
+  /* the rest of the window, dimmed: a press on it closes the drawer */
+  .app.side-open::before { content: ""; grid-area: 2 / 1 / 3 / -1; z-index: 28; background: rgba(0, 0, 0, .35); }
+}
+/* a phone: Run keeps its word, the rest their glyphs, with their names for a
+   screen reader and in the title */
+@media (max-width: 560px) {
+  .actions .w { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
 /* ── the assistant pane ───────────────────────────────────────────────────
@@ -1017,7 +1055,7 @@ a.btnlink:hover { border-color: var(--accent); }
   }
 }
 @media (max-width: 700px) {
-  .app.chat-on { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "side" "work" "foot"; }
+  .app.chat-on { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "work" "foot"; }
   .chat { position: fixed; inset: 0; width: 100vw; }
   .chat-split { display: none; }
 }
@@ -1148,7 +1186,7 @@ a.btnlink:hover { border-color: var(--accent); }
   }
 }
 @media (max-width: 700px) {
-  .app.learn-on { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "side" "work" "foot"; }
+  .app.learn-on { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "work" "foot"; }
   .learn { position: fixed; inset: 0; width: 100vw; }
   .learn-split { display: none; }
 }

@@ -190,11 +190,15 @@ type Model struct {
 	logH   int
 	edFrac float64 // the editor's share of the centre column above the log
 
-	// sideHidden folds the sidebar away (^B, or the ‹ / › tabs), as dbc
-	// web's Ctrl+B does: the work column takes its width. It is separate
-	// from the narrow-terminal rule (sidebarWidth), which hides the sidebar
-	// without the user asking and brings it back on a wider window.
-	sideHidden bool
+	// The sidebar folds away (^B, or the ‹ / › tabs), as dbc web's Ctrl+B
+	// does: the work column takes its width. What the user chose is kept
+	// apart for a roomy window and a narrow one (roomyWidth), each as the
+	// departure from how that size starts: a roomy one with the sidebar, a
+	// narrow one without it (N-374). So folding it at 80 columns leaves a
+	// wide window as it was, and showing it there holds for the next narrow
+	// one. See sideFolded and foldSide.
+	sideHidden bool // roomy: folded away
+	sideShown  bool // narrow: brought back
 	// layoutFile is where the pane sizes and the fold persist ("" under
 	// Options.NoPersist); see restoreLayout.
 	layoutFile string
@@ -555,7 +559,8 @@ func (m *Model) route(msg tea.Msg) tea.Cmd {
 		return nil
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
-		m.menu = nil // a menu placed for the old size may now be off screen
+		m.leaveFolded() // a narrower window may have folded the sidebar
+		m.menu = nil    // a menu placed for the old size may now be off screen
 		m.compl = nil
 		return nil
 	case tea.KeyPressMsg:

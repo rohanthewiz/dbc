@@ -141,6 +141,7 @@ type chatPane struct {
 	archiveID    string              // the live conversation's file; "" until its first save
 	archiveStart time.Time           // when the live conversation was first saved
 	recent       []userdata.ChatMeta // saved conversations, newest first, as last listed
+	front        bool                // in a narrow window, before the work column rather than behind it (chatInFront)
 	recentFolded bool                // the empty pane shows only the recent list's header
 	saveErr      string              // the last save failure logged, so it is logged once
 
@@ -263,6 +264,11 @@ func waitChat(c *ai.Chat, gen int) tea.Cmd {
 // toggleChat opens or closes the pane (the ✦ toolbar button). Closing only
 // hides it: the conversation and the agent stay, so reopening continues.
 func (m *Model) toggleChat() tea.Cmd {
+	// open, but behind the work column of a narrow window: a click on ✦ asks
+	// to see it
+	if m.takeTurns() && !m.chatInFront() {
+		return m.toggleChatFocus()
+	}
 	if m.chat.open {
 		m.chat.open = false
 		if m.focus == focusChat {

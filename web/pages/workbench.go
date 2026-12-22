@@ -199,6 +199,12 @@ func (p Workbench) Render() string {
 					// the status line's spoken copy: a live region the
 					// ticking status bar can't be (dbc.setStatus, core.js)
 					b.SpanClass("sr-only", "id", "announce", "role", "status", "aria-live", "polite", "aria-atomic", "true").R(),
+					// what a copy or a download came to (dbc.tell, core.js);
+					// the hints after it give way while it shows
+					b.Span("id", "note", "hidden", "hidden").R(
+						b.Span().R(),
+						b.Button("type", "button", "title", "Dismiss", "aria-label", "Dismiss").T("✕"),
+					),
 					b.SpanClass("keys").T(hints("run", "run", "explain", "explain", "stop", "stop", "history", "history", "chat", "assistant", "new-tab", "new tab")),
 					b.ButtonClass("help-btn", "id", "help-btn", "type", "button", "title", tip("Every command and key", "keys")).T("⌨ keys"),
 				),

@@ -85,6 +85,7 @@ func TestWeb(t *testing.T) {
 		{"a drawer for the sidebar in a phone's window", drawer},
 		{"the log folds to one line", logFolds},
 		{"the plan starts at the plan", planHead},
+		{"a quiet line for copies and downloads", quietNote},
 		{"fold the recent conversations", foldRecentChats},
 		{"script tabs", scriptTabs},
 		{"pipeline tabs", pipelineTabs},

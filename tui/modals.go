@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -326,10 +327,11 @@ func exportCmd(p *piece, f export.Format, o export.CSVOptions, out *export.File,
 // exportDone logs how an export to a file went.
 func (m *Model) exportDone(msg exportDoneMsg) tea.Cmd {
 	if msg.err != nil {
-		m.logf(logErr, "export failed: %s", errtext.ForLog(msg.err))
+		m.tell(logErr, "", "export failed: "+errtext.ForLog(msg.err))
 		return nil
 	}
-	m.logf(logOk, "exported %s as %s to %s", msg.what, msg.f, msg.path)
+	// the file first: a narrow bar cuts the rest
+	m.tell(logOk, "exported "+filepath.Base(msg.path)+": "+msg.what, fmt.Sprintf("exported %s as %s to %s", msg.what, msg.f, msg.path))
 	return nil
 }
 

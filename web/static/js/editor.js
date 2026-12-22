@@ -205,7 +205,7 @@
         ed.pushUndoStop();
         ed.focus();
         dbc.log("ok", "cut the selection");
-      }, (e) => dbc.log("err", "cut failed: " + e.message));
+      }, (e) => dbc.tell("err", "cut failed: " + e.message));
     },
     // undoable: whether Undo and Redo would change anything, so the
     // menu's rows can say "nothing to undo" rather than do nothing

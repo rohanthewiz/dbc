@@ -835,7 +835,7 @@
   // cursor's row), "whole" (every row, visible columns). format "plain" is
   // the y key's copy: values, tab-separated, no header.
   function copy(format, scope) {
-    if (!g.seq || !g.total && scope !== "whole") { dbc.log("warn", NO_RESULT); return; }
+    if (!g.seq || !g.total && scope !== "whole") { dbc.tell("warn", NO_RESULT); return; }
     // transpose: the piece comes back on its side, as the grid shows it
     const req = { seq: g.seq, sort: g.sort, desc: g.desc, format, hidden: g.hidden.size, transpose: g.flip };
     if (scope === "whole") req.cols = g.vis.slice();
@@ -852,8 +852,8 @@
       let how = "";
       if (html) how = rich ? " — paste into Teams, Outlook or a doc for a formatted table"
         : " — as aligned text (the browser would not take the HTML flavor)";
-      dbc.log("ok", "copied " + o.what + how);
-    }, (e) => dbc.log("err", "copy failed: " + e.message));
+      dbc.tell("ok", "copied " + o.what + how, "copied " + o.what);
+    }, (e) => dbc.tell("err", "copy failed: " + e.message));
   }
 
   const EXPORTS = [
@@ -865,12 +865,13 @@
   // out, the view a whole-result copy takes — as a file. Fetched rather
   // than linked, so a refusal lands in the log instead of a saved error.
   async function exportAs(format, label) {
-    if (!g.seq) { dbc.log("warn", "no result to export — run a query first"); return; }
+    if (!g.seq) { dbc.tell("warn", "no result to export — run a query first"); return; }
     const url = dbc.wsPath("/export?format=" + format + "&seq=" + g.seq + "&sort=" + g.sort +
       "&desc=" + (g.desc ? 1 : 0) + "&cols=" + g.vis.join(",") + (g.flip ? "&t=1" : ""));
     // the words for the log, taken with the request: another result may be
     // on the grid by the time the file is here
     let what = "the result (" + (g.more ? dbc.cutNote(g.rows) : dbc.plural(g.rows, "row"));
+    const cut = g.more ? " — " + dbc.cutNote(g.rows) : "";
     if (g.hidden.size) what += ", " + dbc.plural(g.hidden.size, "column") + " hidden";
     if (g.flip) what += ", transposed";
     try {
@@ -887,9 +888,9 @@
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-      dbc.log("ok", "downloaded " + name + " — " + what + ") as " + label);
+      dbc.tell("ok", "downloaded " + name + " — " + what + ") as " + label, "downloaded " + name + cut);
     } catch (e) {
-      dbc.log("err", "export failed: " + e.message);
+      dbc.tell("err", "export failed: " + e.message);
     }
   }
 

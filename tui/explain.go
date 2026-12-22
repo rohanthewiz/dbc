@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -381,11 +382,11 @@ func (m *Model) planInBrowser() tea.Cmd {
 	}
 	path, err := p.WriteHTML(planDir())
 	if err != nil {
-		m.logf(logErr, "could not save the plan: %s", errtext.ForLog(err))
+		m.tell(logErr, "", "could not save the plan: "+errtext.ForLog(err))
 		return nil
 	}
 	openURL("file://" + path)
-	m.logf(logOk, "opened the plan in your browser — saved as %s", path)
+	m.tell(logOk, "opened the plan in your browser", "opened the plan in your browser — saved as "+path)
 	return nil
 }
 
@@ -425,15 +426,15 @@ func (m *Model) planFile(ext string) tea.Cmd {
 			if ext == "mmd" {
 				// no system viewer is likely to know .mmd; the path is
 				// what gets pasted into a Mermaid editor or a README
-				m.logf(logOk, "saved the plan as a Mermaid chart: %s", path)
+				m.tell(logOk, "saved "+filepath.Base(path), "saved the plan as a Mermaid chart: "+path)
 				return nil
 			}
 			openURL("file://" + path)
-			m.logf(logOk, "saved the plan as %s — opened it", path)
+			m.tell(logOk, "saved "+filepath.Base(path), "saved the plan as "+path+" — opened it")
 			return nil
 		}
 	}
-	m.logf(logErr, "could not save the plan: %s", errtext.ForLog(err))
+	m.tell(logErr, "", "could not save the plan: "+errtext.ForLog(err))
 	return nil
 }
 

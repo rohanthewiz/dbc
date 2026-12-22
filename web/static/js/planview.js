@@ -133,8 +133,8 @@
   async function copyPlan(what) {
     const metric = view ? view.state.metric : "";
     const p = api("GET", dbc.wsPath("/plan/text?what=" + what + "&metric=" + encodeURIComponent(metric)));
-    dbc.clip.copy(p, false).then(async () => log("ok", "copied " + (await p).what),
-      (e) => log("err", "copy failed: " + e.message));
+    dbc.clip.copy(p, false).then(async () => dbc.tell("ok", "copied " + (await p).what),
+      (e) => dbc.tell("err", "copy failed: " + e.message));
   }
 
   // askPlan is ✦ Send to chat (A): the TUI's plan question, sent with the
@@ -221,7 +221,7 @@
     document.body.append(a);
     a.click();
     a.remove();
-    log("ok", "downloading the plan as ." + ext);
+    dbc.tell("ok", "downloading the plan as ." + ext);
   }
 
   function savePage() {

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -211,6 +212,15 @@ func TestRightClickCopyAsMarkdown(t *testing.T) {
 	}
 	if !strings.Contains(logText(m), "copied the result (8 rows) as Markdown") {
 		t.Errorf("log: %s", logText(m))
+	}
+	// said in the status bar too: the log may be folded
+	if want := "copied the result (8 rows) as Markdown"; m.status != want {
+		t.Errorf("status = %q, want %q", m.status, want)
+	}
+	// a failure is an error there, in full
+	m.clipDone(clipDoneMsg{what: "x", failed: errors.New("no clipboard")})
+	if m.status != "error: copy failed: no clipboard" {
+		t.Errorf("after a failed copy the status = %q", m.status)
 	}
 }
 

@@ -892,6 +892,18 @@ button.primary { border-color: var(--accent); }
 }
 #status { margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .statusbar .keys { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* what a copy or a download came to (dbc.tell): over a dialog's shade (40),
+   since Inspect copies too, and under a menu (50) */
+#note { position: relative; z-index: 45; display: flex; min-width: 0; padding: 0 6px; border-radius: 4px; background: var(--panel2); color: var(--accent); }
+#note[hidden] { display: none; }
+#note.warn { color: var(--warn); }
+#note.err { color: var(--err); }
+#note.warn span::before { content: "⚠ "; } /* not by colour alone */
+#note.err span::before { content: "✗ "; }
+#note span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+#note button { border: 0; background: none; color: var(--muted); font-size: 11px; padding: 0 0 0 8px; }
+#note button:hover { color: var(--fg); }
+#note:not([hidden]) ~ .keys { display: none; }
 #status.err { color: var(--err); }
 #status.warn { color: var(--warn); }
 /* sr-only: in the accessibility tree, not on screen (the status line's

@@ -38,13 +38,6 @@ ten session docs in `ai_docs/claude_sessions/`
 
 ## Open
 
-- **N-360** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
-  Short messages near the action. In dbc web, "copied…" and "downloaded…"
-  appear only in the log. One quiet line at the bottom right for "copied 3×4
-  cells" and "downloaded x.csv"; errors stay until dismissed. The TUI uses
-  its status bar. The log still gets every line. Seen. (UI/UX plan U-16,
-  phase 3)
-
 - **N-361** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   A first run that leads somewhere. Today it is an empty editor and one line
   of grey text, and the web's Monaco has no prompt where the TUI's editor
@@ -834,6 +827,14 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-360** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  Short messages near the action. In dbc web, "copied…" and "downloaded…"
+  appear only in the log. One quiet line at the bottom right for "copied 3×4
+  cells" and "downloaded x.csv"; errors stay until dismissed. The TUI uses
+  its status bar. The log still gets every line. Seen. (UI/UX plan U-16,
+  phase 3)
+  closed 2026-12-22, `SESSION`: what a copy, a download or a saved file came to is said next to the action as well as in the log. In dbc web it is one line at the right end of the status bar (`dbc.tell` in `core.js`), in place of the key hints, so it covers nothing; it shows above a dialog's shade, since Inspect copies too, and is read out. Good news goes after five seconds; an error stays until its `✕` or the next such line. In the TUI it is the status bar's text (`tell` in `tui/app.go`), but not while a query runs, whose status it would replace. A cut result's export says "incomplete" there too. It covers copies, exports, plan and diagram files and a dump's download; server news and changes that show on the page stay the log's. Checked: `tui/app_test.go`, `tui/cut_test.go`, the browser step "a quiet line for copies and downloads", screenshots at 1400 and 420 px (dark theme), and all the suites but the live ones.
 
 - **N-375** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   The plan starts at the plan. In dbc web the title, buttons, facts and

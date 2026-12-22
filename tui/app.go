@@ -1096,6 +1096,22 @@ func (m *Model) openTransactions() []string {
 // always drawn in front of it.
 func (m *Model) setStatus(text string) { m.status = text }
 
+// tell is for the outcome of something done that leaves no other mark on the
+// screen: a copy, a file saved, and why one failed. text goes to the log, and
+// short to the status bar, since the log may be folded; an error's text goes to
+// both. A running query keeps the bar: its status is written once, when it
+// starts, and is what Ctrl+K is read from. dbc web's is dbc.tell.
+func (m *Model) tell(kind logKind, short, text string) {
+	m.log(kind, text)
+	if m.ws.Busy() {
+		return
+	}
+	if kind == logErr { // drawn as one (drawStatus)
+		short = "error: " + text
+	}
+	m.setStatus(short)
+}
+
 // log appends a line to the log of the connection on screen (logs.go).
 func (m *Model) log(kind logKind, text string) {
 	m.syncLog()

@@ -398,12 +398,12 @@
     return { ok, rich: ok && rich };
   }
 
-  // copyText copies plain text and logs it: "copied <what>".
+  // copyText copies plain text and says so (dbc.tell): "copied <what>".
   function copyText(text, what) {
-    if (!text) { dbc.log("warn", "nothing to copy"); return; }
+    if (!text) { dbc.tell("warn", "nothing to copy"); return; }
     copy({ text }, false).then(
-      () => dbc.log("ok", "copied " + what),
-      (e) => dbc.log("err", "copy failed: " + e.message));
+      () => dbc.tell("ok", "copied " + what),
+      (e) => dbc.tell("err", "copy failed: " + e.message));
   }
 
   dbc.clip = { copy, copyText };

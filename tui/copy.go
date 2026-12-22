@@ -176,7 +176,7 @@ const clipMax = 1 << 20
 // was unreachable.
 func (m *Model) clipDone(msg clipDoneMsg) tea.Cmd {
 	if msg.failed != nil {
-		m.logf(logErr, "copy failed: %s", errtext.ForLog(msg.failed))
+		m.tell(logErr, "", "copy failed: "+errtext.ForLog(msg.failed))
 		return nil
 	}
 	if msg.err == nil {
@@ -187,17 +187,17 @@ func (m *Model) clipDone(msg clipDoneMsg) tea.Cmd {
 		case msg.html:
 			how = " — as aligned text (no HTML clipboard on this system)"
 		}
-		m.logf(logOk, "copied %s%s", msg.what, how)
+		m.tell(logOk, "copied "+msg.what, "copied "+msg.what+how)
 		return nil
 	}
 	if len(msg.text) > clipMax {
-		m.logf(logErr, "copy failed: %s", errtext.ForLog(msg.err))
+		m.tell(logErr, "", "copy failed: "+errtext.ForLog(msg.err))
 		return nil
 	}
 	note := ""
 	if msg.html {
 		note = " (as aligned text: a formatted table needs a local clipboard)"
 	}
-	m.logf(logOk, "copied %s via the terminal%s", msg.what, note)
+	m.tell(logOk, "copied "+msg.what, "copied "+msg.what+" via the terminal"+note)
 	return tea.SetClipboard(msg.text)
 }

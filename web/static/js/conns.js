@@ -654,7 +654,7 @@
       document.body.append(a);
       a.click();
       a.remove();
-      dbc.log("ok", "⤓ downloading " + d.name + " (" + sizeText(d.size || 0) + ") — the browser saves it");
+      dbc.tell("ok", "⤓ downloading " + d.name + " (" + sizeText(d.size || 0) + ") — the browser saves it", "downloading " + d.name);
     }
   }
 

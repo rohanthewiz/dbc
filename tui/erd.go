@@ -3,6 +3,8 @@ package tui
 import (
 	"context"
 	"errors"
+	"fmt"
+	"path/filepath"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -94,6 +96,6 @@ func (m *Model) erdDone(msg erdMsg) tea.Cmd {
 		return m.copyString(msg.mermaid, "the diagram as Mermaid")
 	}
 	openURL("file://" + msg.path)
-	m.logf(logOk, "saved the diagram (%s) as %s — opened it", msg.title, msg.path)
+	m.tell(logOk, "saved "+filepath.Base(msg.path), fmt.Sprintf("saved the diagram (%s) as %s — opened it", msg.title, msg.path))
 	return nil
 }

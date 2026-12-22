@@ -117,15 +117,15 @@
       document.body.append(a);
       a.click();
       a.remove();
-      log("ok", "downloading the diagram as ." + ext);
+      dbc.tell("ok", "downloading the diagram as ." + ext);
     }
 
     // The promise goes into the clipboard write, not its result: Safari
     // stops counting the click at the first await (see dbc.clip.copy).
     function copyMermaid() {
       const p = api("GET", dbc.wsPath("/erd" + query(sel)));
-      dbc.clip.copy(p, false).then(() => log("ok", "copied the diagram as Mermaid"),
-        (e) => log("err", "copy failed: " + e.message));
+      dbc.clip.copy(p, false).then(() => dbc.tell("ok", "copied the diagram as Mermaid"),
+        (e) => dbc.tell("err", "copy failed: " + e.message));
     }
 
     img.addEventListener("error", () => log("err", "the diagram's picture did not load"));

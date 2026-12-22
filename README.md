@@ -629,6 +629,9 @@ from the same scanner that splits statements, so what looks like a string is
 one), and undoes typing a word at a time (`Ctrl+Z`, redo `Alt+Z`; `Alt+A` selects all). Long lines
 scroll sideways rather than wrap, so a click lands exactly where you point.
 
+What a copy or a saved file came to is said in the status bar (`copied 3×4
+cells`), as well as in the log.
+
 In terminals that deliver the kitty keyboard protocol, `⌘E`, `⌘P`, and
 `⌘G` are equivalents for export, history, and handing to an agent.
 
@@ -2138,7 +2141,9 @@ On a Mac, `⌘` works wherever `Ctrl` is listed.
 
 **What a browser adds.** Copy puts a real HTML table on the clipboard (the
 browser writes `text/html` itself, so "copy for Teams" works over SSH too);
-exports are downloads; the plan view is the interactive page's own, with
+exports are downloads. Each is said in one line at the right of the status bar
+(`copied 3×4 cells`, `downloaded result.csv`), which goes by itself; a failed
+one stays until its ✕ or the next. The log has them all. The plan view is the interactive page's own, with
 before/after comparison when you explain again (its header is one row here:
 **▸ SQL** opens the statement and the `EXPLAIN` dbc sent); findings' SQL goes
 into the editor with ⤓ Insert.

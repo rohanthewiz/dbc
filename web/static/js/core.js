@@ -274,6 +274,42 @@
     a.textContent = text + (announceFlip ? "\u00a0" : "");
   }
 
+  // tell is for the outcome of something done that leaves no other mark on the
+  // page: a copy, a download, and why one failed. It logs text, as log does,
+  // and says it (or short, when the log's line runs on) in one line at the
+  // right of the status bar, where the log may be folded or out of the eye's
+  // way:
+  //
+  //   done · 8 rows                     copied 3×4 cells ✕ ⌨ keys
+  //
+  // It is in the bar, in place of the key hints, rather than a box over the
+  // page: there is nothing under it to cover, and it may stay. Good news goes
+  // by itself; an error stays until its ✕ or the next line, which is about
+  // something done since. Not for the server's own news: that is the log's.
+  let noteTimer = 0;
+  dbc.tell = function (level, text, short) {
+    dbc.log(level, text);
+    const n = $("note"), msg = short || text;
+    if (!n) return;
+    clearTimeout(noteTimer);
+    n.className = level;
+    n.firstElementChild.textContent = msg;
+    n.title = text; // whole, where the bar cuts it
+    n.hidden = false;
+    announce(msg);
+    if (level !== "err") noteTimer = setTimeout(dropNote, 5000);
+  };
+  function dropNote() {
+    clearTimeout(noteTimer);
+    $("note").hidden = true;
+  }
+  if ($("note")) {
+    const x = $("note").lastElementChild;
+    // the press keeps the focus where it is: on the grid, in a dialog
+    x.addEventListener("mousedown", (e) => e.preventDefault());
+    x.addEventListener("click", dropNote);
+  }
+
   // el builds an element: el("div", "cls", "text") or el("div", {class, title, …}, child…)
   dbc.el = function (tag, attrs, ...kids) {
     const e = document.createElement(tag);

@@ -144,6 +144,9 @@ func TestExportSaysCut(t *testing.T) {
 	if !strings.Contains(logText(m), "exported the result (incomplete: the first 5 rows) as html to ") {
 		t.Errorf("log: %s", logText(m))
 	}
+	if want := "exported out.html: the result (incomplete: the first 5 rows)"; m.status != want {
+		t.Errorf("status = %q, want %q", m.status, want)
+	}
 	if b, err := os.ReadFile(path); err != nil || !strings.Contains(string(b), "(truncated)") {
 		t.Errorf("the exported page should say it is cut (%v)", err)
 	}

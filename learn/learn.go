@@ -276,9 +276,7 @@ func parseLesson(fsys fs.FS, id string) (*Lesson, error) {
 			Solution: strings.TrimSpace(x.Solution), Ordered: x.Ordered, Names: x.Names,
 			Require: x.Require, Forbid: x.Forbid, Hints: x.Hints,
 		}
-		for _, s := range splitSQL(x.Verify) {
-			e.Verify = append(e.Verify, s)
-		}
+		e.Verify = append(e.Verify, splitSQL(x.Verify)...)
 		l.Exercises = append(l.Exercises, e)
 	}
 	return l, nil

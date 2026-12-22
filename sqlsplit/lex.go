@@ -184,12 +184,24 @@ func isKeyword(w string) bool {
 // four dialects dbc speaks. Not exhaustive on purpose — a word missing here
 // is merely uncolored, while a type name colored as a keyword everywhere it
 // appears as a column would be noise.
+//
+// Of a trigger's own words only TRIGGER and INSTEAD are here (N-344). The
+// others are left plain because they are likelier as column names: before
+// and after (an audit table's two images of a row), raise, each. The scan
+// has no context to tell the two uses apart, and LexRange's promise that a
+// resumed scan decides as the whole one did keeps it from looking back for
+// a CREATE TRIGGER.
+//
+// Format re-cases these words too (fmtKeywords is built on this list), so a
+// word added here is also upper-cased where it is a bare column's name, as
+// key and first are.
 var keywords = func() map[string]bool {
 	m := map[string]bool{}
 	for w := range strings.FieldsSeq(`
 		select from where and or not in is null like ilike between exists
 		insert into values update set delete returning
 		create alter drop table view index sequence schema database if
+		trigger instead
 		primary key foreign references unique check default constraint
 		join inner left right full outer cross on using natural
 		group by order having limit offset fetch first next rows only

@@ -1,6 +1,9 @@
 package sqlsplit
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestLexClassifies(t *testing.T) {
 	sql := "SELECT id, 'a;b' AS s, \"Col\" -- note\nFROM t WHERE x = $1 AND y = ? AND z::int > 3.5 /* c */ AND n = :name; $$body$$"
@@ -35,6 +38,30 @@ func TestLexClassifies(t *testing.T) {
 	for i, w := range want {
 		if s := sql[got[i].Start:got[i].End]; s != w.text || got[i].Kind != w.kind {
 			t.Errorf("token %d = %q kind %d, want %q kind %d", i, s, got[i].Kind, w.text, w.kind)
+		}
+	}
+}
+
+// A trigger's words: TRIGGER and INSTEAD are colored, and the ones that are
+// commonly columns (before, after, each, raise) are not, in a trigger or in
+// a query over an audit table (N-344).
+func TestLexTriggerWords(t *testing.T) {
+	for _, c := range []struct {
+		sql  string
+		want []string // the keywords, in order
+	}{
+		{"CREATE TRIGGER t AFTER DELETE ON o", []string{"CREATE", "TRIGGER", "DELETE", "ON"}},
+		{"create trigger t instead of update on v", []string{"create", "trigger", "instead", "update", "on"}},
+		{"SELECT before, after, each, raise FROM audit", []string{"SELECT", "FROM"}},
+	} {
+		var got []string
+		for _, tk := range Lex(c.sql) {
+			if tk.Kind == TokKeyword {
+				got = append(got, c.sql[tk.Start:tk.End])
+			}
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: keywords %q, want %q", c.sql, got, c.want)
 		}
 	}
 }

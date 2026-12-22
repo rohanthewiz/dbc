@@ -27,6 +27,7 @@
       select from where and or not in is null like ilike between exists
       insert into values update set delete returning
       create alter drop table view index sequence schema database if
+      trigger instead
       primary key foreign references unique check default constraint
       join inner left right full outer cross on using natural
       group by order having limit offset fetch first next rows only

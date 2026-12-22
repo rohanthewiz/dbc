@@ -271,7 +271,7 @@ func TestBodyFormat(t *testing.T) {
 	// instead, and every word is still there
 	open := "create trigger t after insert on o begin select (1; end;\nselect 2;"
 	got := SQLite.Format(open)
-	for _, w := range []string{"trigger", "(1", "END", "SELECT 2"} {
+	for _, w := range []string{"TRIGGER", "(1", "END", "SELECT 2"} {
 		if !strings.Contains(got, w) {
 			t.Errorf("SQLite.Format(%q) lost %q:\n%s", open, w, got)
 		}

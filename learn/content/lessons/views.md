@@ -164,7 +164,7 @@ SELECT type, name, sql FROM sqlite_schema WHERE type = 'view';
 
 > **Dialects.** Postgres and MySQL have `CREATE OR REPLACE VIEW`, which
 > changes a view in one statement; SQLite doesn't. A SQLite view is
-> read-only, while Postgres and MySQL let you INSERT, UPDATE and DELETE
+> read-only (the lesson on triggers shows a way round that), while Postgres and MySQL let you INSERT, UPDATE and DELETE
 > through a simple one (a single table, no GROUP BY). Postgres also has
 > `CREATE MATERIALIZED VIEW`, which does store its rows, and is brought up
 > to date with `REFRESH MATERIALIZED VIEW`.

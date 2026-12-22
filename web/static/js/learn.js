@@ -88,8 +88,10 @@
     if (els.pane.contains(document.activeElement)) dbc.editor.focus();
   }
 
-  // toggle is Alt+L and ✎ Learn: open the pane with the keyboard in it,
-  // or — from inside it — go back to the editor. Closing is ✕.
+  // toggle is Alt+L: open the pane with the keyboard in it, or — from
+  // inside it — go back to the editor, the pane still beside it. The key
+  // never closes the pane, since reading a lesson and typing its answer
+  // means going back and forth. ✎ Learn and ✕ close it (see wiring).
   function toggle() {
     if (L.open && els.pane.contains(document.activeElement)) { dbc.editor.focus(); return; }
     show(true);
@@ -630,7 +632,10 @@
   });
 
   // ── wiring ─────────────────────────────────────────────────────────────
-  els.toggle.addEventListener("click", toggle);
+  // The button is lit while the pane is open, so a click on it lit puts the
+  // pane away. It can't share toggle(): the click moves the focus to the
+  // button, so toggle() would never see the keyboard inside the pane.
+  els.toggle.addEventListener("click", () => { if (L.open) hide(); else show(true); });
   els.close.addEventListener("click", hide);
   els.toc.addEventListener("click", () => go(showToc));
   els.prev.addEventListener("click", () => { if (L.lesson && L.lesson.prev) go(() => showLesson(L.lesson.prev)); });

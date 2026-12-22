@@ -20,7 +20,7 @@ FROM (
 ) AS t
 '''
 hints = [
-  "`AVG(quantity * unit_price)` is the average order *line*, not the average order. You need the order totals first.",
+  "`AVG(quantity * unit_price)` is the average order line, not the average order. You need the order totals first.",
   "Inside: one row per order with `SUM(oi.quantity * oi.unit_price) AS total`, joined to `orders` to leave out the cancelled ones.",
   "Outside: `SELECT ROUND(AVG(t.total), 2) FROM (…) AS t`.",
 ]

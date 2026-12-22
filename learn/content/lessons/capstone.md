@@ -36,7 +36,7 @@ WHERE EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id)
   )
 '''
 hints = [
-  "Turn it around: these are the customers with no order that *isn't* delivered.",
+  "Turn it around: these are the customers with no order that isn't delivered.",
   "NOT EXISTS finds those. Add EXISTS (or a join) so that customers with no orders at all stay out.",
   "Or GROUP BY the customer and keep the groups `HAVING SUM(status <> 'delivered') = 0`.",
 ]

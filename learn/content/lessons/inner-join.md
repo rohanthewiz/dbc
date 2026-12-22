@@ -91,7 +91,8 @@ Suppose every product carried the text `'Coffee beans'` instead. Renaming
 the category would mean changing five rows, and missing one would leave two
 spellings of the same category. Storing the name once, and pointing at it
 from everywhere else, means there is only one copy to keep right. Designers
-call this **normalization**.
+call this **normalization**. (The lesson on designing tables, much later,
+shows how to split a table yourself.)
 
 Two words you'll meet everywhere:
 

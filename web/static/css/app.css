@@ -906,19 +906,21 @@ a.btnlink:hover { border-color: var(--accent); }
     grid-template-columns: var(--side-w, 230px) minmax(0, 1fr);
     grid-template-areas: "top top" "side work" "foot foot";
   }
+  /* Laid over the grid's middle row (sidebar and work column both), not
+     position: fixed at a guessed offset: the topbar wraps to two lines at
+     these widths, and a pane 40px down covered its buttons. The row starts
+     where the topbar really ends, however many lines that is. */
   .chat {
-    position: fixed;
-    right: 0;
-    top: 40px;
-    bottom: 26px;
-    width: min(var(--chat-w, 380px), 100vw);
+    grid-area: 2 / 1 / 3 / -1;
+    justify-self: end;
+    width: min(var(--chat-w, 380px), 100%);
     z-index: 30;
     box-shadow: -6px 0 18px rgba(0, 0, 0, .35);
   }
 }
 @media (max-width: 700px) {
   .app.chat-on { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "side" "work" "foot"; }
-  .chat { top: 0; bottom: 0; width: 100vw; }
+  .chat { position: fixed; inset: 0; width: 100vw; }
   .chat-split { display: none; }
 }
 
@@ -1028,6 +1030,9 @@ a.btnlink:hover { border-color: var(--accent); }
 .ltoc-l .ltitle { flex: 1; }
 .ltoc-l.done .ltitle { color: var(--accent); }
 .lticks { color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; letter-spacing: 1px; }
+/* the lesson on screen: --muted on --sel is 4.1:1 in both themes, under the
+   4.5:1 small text needs, so its number and ticks take the row's own colour */
+.ltoc-l.here .lnum, .ltoc-l.here .lticks { color: var(--fg); }
 .ltoc-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--line); }
 
 @media (max-width: 1000px) {
@@ -1035,19 +1040,18 @@ a.btnlink:hover { border-color: var(--accent); }
     grid-template-columns: var(--side-w, 230px) minmax(0, 1fr);
     grid-template-areas: "top top" "side work" "foot foot";
   }
+  /* over the middle row, as .chat is (see there) */
   .learn {
-    position: fixed;
-    right: 0;
-    top: 40px;
-    bottom: 26px;
-    width: min(var(--learn-w, 440px), 100vw);
+    grid-area: 2 / 1 / 3 / -1;
+    justify-self: end;
+    width: min(var(--learn-w, 440px), 100%);
     z-index: 30;
     box-shadow: -6px 0 18px rgba(0, 0, 0, .35);
   }
 }
 @media (max-width: 700px) {
   .app.learn-on { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "side" "work" "foot"; }
-  .learn { top: 0; bottom: 0; width: 100vw; }
+  .learn { position: fixed; inset: 0; width: 100vw; }
   .learn-split { display: none; }
 }
 

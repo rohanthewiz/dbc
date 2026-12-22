@@ -105,6 +105,12 @@ POST /api/v1/learn/forget             clear progress
   registration, reset under a lock), and the e2e step `learn sql: the course
   pane` (`DBC_E2E_STEPS=learn`).
 
+**Added 2026-12-22**: lessons `json`, `table-design` and `triggers` (now 42
+lessons, 159 exercises). A trigger is graded by a `verify` that makes the
+change itself, with RETURNING. `alter-drop.4` also checks foreign keys and
+the CHECK now: an answer that renamed the old table away first left
+`order_items` pointing at a dropped table, and passed.
+
 Found on the way:
 
 - **The reset can't use the session badge.** `db.Session.Stateful` stays up

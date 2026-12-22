@@ -121,12 +121,13 @@ files or both UIs, **L** is several commits.
   every redraw, and keep **+** fixed at the right with a `▾` list of all tabs.
   TUI: shorten from the middle (`Qu…9`) or show the number alone, never nine
   equal labels.
-- **U-6 · Side panes clear the topbar (S).** Position the narrow-width
-  assistant and Learn panes from the topbar's real height.
+- **U-6 · Side panes clear the topbar (S).** *Done 2026-12-22.* Position the
+  narrow-width assistant and Learn panes from the topbar's real height.
 - **U-7 · SQL colours are dbc's (S).** Add `string.sql`, `operator.sql` and
   `predefined.sql` rules to the theme. `JOIN`, `AND` and `LIKE` should look
   like `FROM`, as they do in the plan view.
-- **U-8 · Small inconsistencies (S).** Learn's button toggles. Say "1 row", not
+- **U-8 · Small inconsistencies (S).** Learn's button toggles (*done
+  2026-12-22*). Say "1 row", not
   "1 rows". In both grids `o` and `s` sort and only `S` shares. A new tab stops
   logging two lines about its console.
 - **U-9 · Run and Stop tell the truth (S).** While a run is going, Run is

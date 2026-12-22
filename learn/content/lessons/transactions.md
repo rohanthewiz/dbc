@@ -129,8 +129,8 @@ habit for any risky change: BEGIN, make the change, SELECT to check it,
 then COMMIT or ROLLBACK.
 
 When a statement inside a transaction fails (it breaks a constraint,
-say), SQLite undoes just that statement and leaves the transaction open. It's up to you to fix the
-mistake and carry on, or to ROLLBACK.
+say), SQLite undoes just that statement and leaves the transaction open.
+It's up to you to fix the mistake and carry on, or to ROLLBACK.
 
 > **Dialects.** `START TRANSACTION` is the standard spelling, and Postgres
 > and MySQL take it as well as BEGIN. In Postgres a failed statement spoils

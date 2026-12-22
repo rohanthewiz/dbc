@@ -17,7 +17,7 @@ lives outside the USA (whose `country` is not `USA`).
 """
 solution = "SELECT first_name, last_name, country FROM customers WHERE country <> 'USA'"
 hints = [
-  "*Not equal* is `<>` (or `!=`).",
+  "Not equal is `<>` (or `!=`).",
   "Text goes in single quotes: `WHERE country <> 'USA'`.",
 ]
 
@@ -42,7 +42,7 @@ date.
 solution = "SELECT id, ordered_at FROM orders WHERE ordered_at BETWEEN '2025-11-28' AND '2025-11-28 23:59:59'"
 hints = [
   "`ordered_at = '2025-11-28'` finds nothing: every `ordered_at` goes on with a time, so none is exactly that text.",
-  "Every moment of that day sorts from `'2025-11-28'` up to `'2025-11-28 23:59:59'`.",
+  "Every moment of that day sorts from `'2025-11-28'` up to `'2025-11-28 23:59:59'`, so BETWEEN those two has them all.",
   "`WHERE ordered_at BETWEEN '2025-11-28' AND '2025-11-28 23:59:59'`",
 ]
 +++

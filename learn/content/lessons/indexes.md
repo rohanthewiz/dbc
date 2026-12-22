@@ -13,7 +13,8 @@ SELECT name, "unique" FROM pragma_index_list('customers') ORDER BY name;
 SELECT seqno, name FROM pragma_index_info('customers_country') ORDER BY seqno;
 '''
 hints = [
-  "`CREATE INDEX name ON table (column)`",
+  "The statement names the index, then the table, then the column in parentheses: `CREATE INDEX name ON table (column)`.",
+  "`CREATE INDEX customers_country ON customers (country)`",
 ]
 
 [[exercise]]
@@ -30,6 +31,7 @@ SELECT seqno, name FROM pragma_index_info('products_name') ORDER BY seqno;
 '''
 hints = [
   "`CREATE UNIQUE INDEX` is CREATE INDEX with UNIQUE added.",
+  "`CREATE UNIQUE INDEX products_name ON products (name)`",
 ]
 
 [[exercise]]

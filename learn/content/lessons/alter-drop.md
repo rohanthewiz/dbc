@@ -10,6 +10,7 @@ SELECT name, upper(type), "notnull", pk FROM pragma_table_info('customers') ORDE
 '''
 hints = [
   "`ALTER TABLE customers ADD COLUMN …`, then the column as CREATE TABLE would have it.",
+  "`ALTER TABLE customers ADD COLUMN phone TEXT`",
 ]
 
 [[exercise]]
@@ -81,12 +82,15 @@ ALTER TABLE products_new RENAME TO products
 verify = '''
 SELECT name, upper(type), "notnull", dflt_value, pk FROM pragma_table_info('products') ORDER BY cid;
 SELECT id, name, category_id, price, stock, typeof(stock), discontinued FROM products ORDER BY id;
+SELECT "from", lower("table") FROM pragma_foreign_key_list('products') ORDER BY "from";
+SELECT lower(sql) LIKE '%check%' AS has_check FROM sqlite_schema WHERE name = 'products';
+SELECT "from", lower("table") FROM pragma_foreign_key_list('order_items') ORDER BY "from";
 SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name;
 '''
 hints = [
   "Copy the CREATE TABLE that `sqlite_schema` shows, call the new table `products_new`, and make `stock` REAL.",
   "Copy the rows across with `INSERT INTO products_new (…) SELECT … FROM products`, then drop `products`.",
-  "Last, `ALTER TABLE products_new RENAME TO products`.",
+  "Last, `ALTER TABLE products_new RENAME TO products`. (Don't rename the old table out of the way first: `order_items` would follow it.)",
 ]
 +++
 A table's definition can change after it's made. **ALTER TABLE** changes
@@ -195,6 +199,9 @@ definition to start from. A few cautions:
 
 - Do the four steps in one transaction (the Transactions chapter shows
   how), so that a failure halfway leaves the old table as it was.
+- Give the *new* table the temporary name, never the old one. Rename
+  `employees` to `employees_old` first, and SQLite helpfully updates every
+  REFERENCES to say `employees_old`, which you are about to drop.
 - If foreign keys are on, turn them off for the rebuild. Dropping the old
   table would otherwise trip every reference to it.
 - Indexes and triggers on the old table go with it. Create them again

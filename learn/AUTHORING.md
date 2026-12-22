@@ -55,7 +55,11 @@ the solution. Neither sees the live `learn-sql` database.
   never equals text. Column names count only with `names = true`.
 - **A change exercise** (`verify` set) runs the answer, then each `verify`
   query, and compares their results with the same after the solution. The
-  effect counts, not how the statement was written.
+  effect counts, not how the statement was written. A `verify` may itself
+  make a change, which is how a trigger is graded: write it with RETURNING,
+  so **Expected result** has rows to show for it, and tell the learner in
+  the prompt that ✓ Check makes the change, since a test of their own left
+  in the answer would count too.
 - `require` / `forbid` are checked after the rows match, with
   `sqlsplit.HasKeyword` (outside strings and comments).
 
@@ -111,7 +115,8 @@ the solution. Neither sees the live `learn-sql` database.
 - Dialect differences go in a quote: `> **Dialects.** Postgres … MySQL …`.
   Tips the same way: `> **Tip.** …`.
 - Hints are progressive: the first nudges, the last nearly gives it away.
-  Usually 2–3.
+  Usually 2–3. The only markup in a hint is `` `code` ``: the pane shows
+  `*em*` and `**bold**` with their asterisks (a test refuses them).
 
 ## The Markdown
 

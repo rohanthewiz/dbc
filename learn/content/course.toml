@@ -33,7 +33,7 @@ lessons = ["set-operations"]
 
 [[chapter]]
 title = "Expressions and functions"
-lessons = ["case", "strings", "dates", "numbers"]
+lessons = ["case", "strings", "dates", "numbers", "json"]
 
 [[chapter]]
 title = "Common table expressions"
@@ -49,7 +49,7 @@ lessons = ["insert", "update", "delete", "upsert-returning"]
 
 [[chapter]]
 title = "Defining data"
-lessons = ["create-table", "alter-drop", "views", "indexes"]
+lessons = ["create-table", "table-design", "alter-drop", "views", "indexes", "triggers"]
 
 [[chapter]]
 title = "Transactions"

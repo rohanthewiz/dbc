@@ -157,8 +157,8 @@ ORDER BY city NULLS LAST;
 > **Dialects.** Postgres does the opposite by default: NULL is larger than
 > any value, so NULLs come last going up and first going down. MySQL sorts
 > them as SQLite does. Postgres and SQLite accept NULLS FIRST and NULLS
-> LAST; MySQL doesn't, but sorting on `city IS NULL` first works
-> everywhere: `ORDER BY city IS NULL, city`.
+> LAST; MySQL doesn't, but sorting on `city IS NULL` first works in all
+> three: `ORDER BY city IS NULL, city`.
 
 ## Where ORDER BY goes
 

@@ -15,12 +15,16 @@ prompt = "Show each customer's `last_name`, then their `first_name`, then their 
 solution = "SELECT last_name, first_name, country FROM customers"
 hints = [
   "The columns come back in the order you list them, whatever order the table has them in.",
+  "`SELECT last_name, first_name, country FROM customers`",
 ]
 
 [[exercise]]
 prompt = "Show the `name`, `title` and `salary` of every employee."
 solution = "SELECT name, title, salary FROM employees"
-hints = ["The table is `employees`."]
+hints = [
+  "The table is `employees`. Name its three columns, separated by commas.",
+  "`SELECT name, title, salary FROM employees`",
+]
 +++
 A query starts with **SELECT**, says which columns it wants, then says
 **FROM** which table:

@@ -2186,13 +2186,13 @@ nothing about the query.
 course, in a pane beside the editor (where the assistant goes: one of the
 two at a time). It runs from a first `SELECT` through filtering, sorting,
 aggregates and `GROUP BY`, joins, subqueries, set operations, `CASE` and the
-string, date and number functions, CTEs (recursive ones too), window
-functions, `INSERT`/`UPDATE`/`DELETE`, upserts and `RETURNING`, tables,
-views and indexes, and transactions, then ends with mixed problems. That is
-14 chapters, 39 lessons and 149 exercises.
+string, date, number and JSON functions, CTEs (recursive ones too), window
+functions, `INSERT`/`UPDATE`/`DELETE`, upserts and `RETURNING`, tables
+and how to design them, views, indexes and triggers, and transactions, then ends with mixed problems. That is
+14 chapters, 42 lessons and 159 exercises.
 
 ```
-┌ ☰ Learn SQL ─────────── 12 / 149 ✓ ✕ ┐
+┌ ☰ Learn SQL ─────────── 12 / 159 ✓ ✕ ┐
 │ 2.1 Filtering rows with WHERE        │
 │ prose, and examples: ▶ Try ⤓ Insert  │
 │ ┌ Exercise 2.1.1 ──────── ✓ solved ┐ │

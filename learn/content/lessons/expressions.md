@@ -33,7 +33,10 @@ For every order item, show `order_id`, `product_id`, and the line's total
 """
 solution = "SELECT order_id, product_id, quantity * unit_price AS line_total FROM order_items"
 names = true
-hints = ["The table is `order_items`, and it already has `quantity` and `unit_price`."]
+hints = [
+  "The table is `order_items`, and it already has `quantity` and `unit_price`.",
+  "Two plain columns, then a computed one with a name: `quantity * unit_price AS line_total`.",
+]
 +++
 A column in a SELECT doesn't have to be a column of the table. It can be
 any **expression**: arithmetic, text, a function call, a constant.
@@ -83,7 +86,7 @@ conversion.
 ## Integer division
 
 Dividing two integers gives an integer in SQLite (and Postgres): `7 / 2`
-is `3`. Make one side a decimal to get a decimal result:
+is `3`. (In MySQL it's 3.5.) Make one side a decimal to get a decimal result:
 
 ```sql
 SELECT 7 / 2 AS whole, 7 / 2.0 AS exact, 7 % 2 AS remainder;

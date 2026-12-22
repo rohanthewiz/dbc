@@ -220,6 +220,52 @@ func TestLessonsHaveExercises(t *testing.T) {
 	}
 }
 
+// TestHintsPlain: the pane draws a hint's `code` spans and nothing else
+// (learn.js inlineCode), so any other Markdown would show as typed. An
+// asterisk outside a code span is that Markdown: SQL's own * (SELECT *,
+// price * stock) belongs in one.
+func TestHintsPlain(t *testing.T) {
+	for _, e := range course(t).Exercises() {
+		if len(e.Hints) == 0 {
+			t.Errorf("%s has no hints", e.ID)
+		}
+		for i, h := range e.Hints {
+			// split on backticks, the even parts are the text between spans
+			parts := strings.Split(h, "`")
+			if len(parts)%2 == 0 {
+				t.Errorf("%s: hint %d has an unclosed backtick: %s", e.ID, i+1, h)
+			}
+			for j := 0; j < len(parts); j += 2 {
+				if strings.Contains(parts[j], "*") {
+					t.Errorf("%s: hint %d uses Markdown the pane does not draw: %s", e.ID, i+1, h)
+				}
+			}
+		}
+	}
+}
+
+// TestRebuildKeepsReferences: the rebuild exercise's trap. Renaming the old
+// table out of the way first makes SQLite point order_items at the name
+// that is then dropped. The rows all look right, so only the Verify on
+// order_items' foreign keys catches it.
+func TestRebuildKeepsReferences(t *testing.T) {
+	e, ok := course(t).Exercise("alter-drop.4")
+	if !ok {
+		t.Fatal("no exercise alter-drop.4")
+	}
+	const table = `CREATE TABLE products (
+	  id INTEGER PRIMARY KEY, name TEXT NOT NULL,
+	  category_id INTEGER NOT NULL REFERENCES categories (id),
+	  price REAL NOT NULL CHECK (price > 0),
+	  stock REAL NOT NULL DEFAULT 0, discontinued INTEGER NOT NULL DEFAULT 0);`
+	v := check(t, e, `ALTER TABLE products RENAME TO products_old;`+table+`
+	  INSERT INTO products SELECT * FROM products_old;
+	  DROP TABLE products_old;`)
+	if v.Pass || !strings.Contains(v.Query, "order_items") {
+		t.Fatalf("a rebuild that leaves order_items pointing at products_old: %+v", v)
+	}
+}
+
 // TestReset: a reset after the learner dropped, made and changed things
 // leaves exactly the shop.
 func TestReset(t *testing.T) {

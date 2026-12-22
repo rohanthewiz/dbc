@@ -182,9 +182,9 @@ WHERE id NOT IN (SELECT referred_by FROM customers);
 
 No rows at all. This is the trap from the NULL lesson.
 `id NOT IN (1, 3, NULL)` means `id <> 1 AND id <> 3 AND id <> NULL`, and
-`id <> NULL` is never true. Most customers weren't referred by anyone, so `referred_by` is full of
-NULLs, and one NULL in the list is enough to empty the result. Nothing
-warns you: you just get an answer that is wrong.
+`id <> NULL` is never true. Most customers weren't referred by anyone, so
+`referred_by` is full of NULLs, and one NULL in the list is enough to empty
+the result. Nothing warns you: you just get an answer that is wrong.
 
 Keep NULLs out of the list, and it works:
 

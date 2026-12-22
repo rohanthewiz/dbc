@@ -91,9 +91,9 @@ func connCare(t *testing.T, e *env, p *rod.Page) {
 	// on another connection the page is plain, but for the row
 	clickAt(t, p, `#conns .conn-item[data-conn="lite"]`, proto.InputMouseButtonLeft)
 	waitConnected(t, p, "lite")
-	if got := evalStr(t, p, marks); got != "row row-label" {
-		t.Errorf("on lite the page shows %q, want the row's alone", got)
-	}
+	// waited for: the header is drawn as the connect lands, the tab strip once
+	// the connection's console has been fetched (app.js followConsole)
+	waitFor(t, p, "only the row marked, on lite", `() => (`+marks+`)() === "row row-label"`)
 
 	// back on it, the edit form has both, and takes them off a tab in use
 	clickAt(t, p, `#conns .conn-item[data-conn="liteprod"]`, proto.InputMouseButtonLeft)

@@ -96,20 +96,23 @@ func TestTUI(t *testing.T) {
 		})
 	})
 
-	step(t, "F1 opens the keys dialog, typing finds a key, Esc closes it", func() {
+	step(t, "F1 lists the keys, finds a command by its name, and Enter gives it", func() {
 		u.key(uv.KeyF1)
-		// what the first screen of the dialog always holds
-		u.waitFor("Keys · F1 or ?", "Editor", "Anywhere")
-		// found by typing, not by where it is: which rows the first screen
-		// holds changes with every key added to the list
-		u.typeText("pipelines & jobs")
-		u.waitFor("Keys · F1 or ?", "pipelines & jobs — run")
+		u.waitFor("Commands and keys · F1", "Editor", "run the statement under the caret")
+		u.typeText("every run")
+		// a key that is no command's, or that says more, is found below them
+		u.waitFor("every run")
 		// The first Esc drops what was typed. The wait is for a row only the
 		// whole list has: two Escs with nothing between them are Alt+Esc.
 		u.key(uv.KeyEscape)
 		u.waitFor("run the statement under the caret")
+		u.typeText("pipelines and")
+		u.waitFor("Pipelines and jobs…", "Enter runs it")
+		u.key(uv.KeyEnter)
+		u.waitGone("Commands and keys · F1")
+		u.waitFor("Pipelines & jobs")
 		u.key(uv.KeyEscape)
-		u.waitGone("Keys · F1 or ?")
+		u.waitGone("Pipelines & jobs")
 	})
 
 	step(t, "Ctrl+B folds the sidebar away and back", func() {

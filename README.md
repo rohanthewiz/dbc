@@ -576,6 +576,8 @@ dragging.
 | `Alt+J` | The runs: every pipeline and job run, live ones and the records of any process's; `Enter` opens one as a tree, `Ctrl+K` stops it |
 | `Ctrl+P` | Query history of this database (`Tab`: every database) — filter, then `Enter` inserts (never runs) |
 | `Alt+T` · `Alt+W` · `Alt+1`…`9` | A new query tab · close the tab · go to tab N (see [Query tabs](#query-tabs)) |
+| `Alt+E` | Commit or roll back the open transaction (or click `transaction open` in the status bar) |
+| `Alt+G` | Tab groups: add the tab to one, remove it, each group's menu (see [Query tabs](#query-tabs)) |
 | `Alt+N` · `Alt+C` | A new console of the database · the database's next console (see [Consoles](#consoles-and-multi-statement-buffers)) |
 | `F12` · `Shift+F12` · `F2` | *(editor)* On an alias, a CTE name or a column the query names: go to its declaration · mark and list its uses · rename it (see [Go to definition, usages and rename](#go-to-definition-usages-and-rename)) |
 | `Ctrl+F` | Find in the focused pane — the editor, the results or the log: typing jumps to the first match from the cursor, `Enter` / `Shift+Enter` the next / previous (wrapping), `Esc` closes and leaves the cursor on the match. In the editor the match is selected, and `:42` goes to line 42 |
@@ -583,11 +585,13 @@ dragging.
 | `Ctrl+T` | List the tables and views on the active connection |
 | `Ctrl+L` | Jump to the connections list |
 | `Ctrl+B` | Fold the sidebar away / bring it back (also the `‹` on the Connections box and the `›` left on the edge) |
-| `F1` · `?` | Every key, in a dialog (`?` outside the editor and the assistant's input): type to filter it to the keys whose name or description holds the text (`Esc` clears, then closes). The status bar's hints follow the focused pane |
+| `F1` · `?` | The palette (`?` outside the editor and the assistant's input): type what to do — `transp`, `commit`, `csv` — or the name of a table, a connection, a console or a script, and `Enter` does it. What cannot run now is dim and says why. With nothing typed it is the list of every key; typing also finds the keys whose description holds the text (`Esc` clears, then closes). The status bar's hints follow the focused pane |
 | `x` | *(connections)* Disconnect without picking another connection. If the session has a transaction open, or settings or temp tables of its own, dbc asks first, because disconnecting loses them |
 | `r` | *(connections)* Refresh the active connection: read its databases, schemas and tables again, on the schema the list shows now. The session, and any transaction open on it, stays; if the tables cannot be read, the old list stays up |
 | `a` · `+` · `e` | *(connections)* Add a connection · a menu of **Add a connection…** and **Postgres in Docker…** · edit the one under the cursor (see [Adding connections](#adding-connections-in-the-terminal)) |
 | `d` / `s` | *(tables, Postgres; `d` on MySQL too)* Pick a database / a schema |
+| `c` · `e` · `D` | *(tables)* Show the table's columns · diagram it and its neighbours · show a view's DDL |
+| `t` · `v` · `f` · `#` | *(tables)* Fold or show the Tables · Views · Routines sections · row counts |
 | `Ctrl+G` | *(inside Cats)* Hand the statement to an agent in another pane |
 | `y` / `Y` / `c` | *(results)* Copy the cell or range / the row / open the copy menu |
 | `<` / `>` / `=` | *(results)* Narrow / widen the column / fit it to its content |
@@ -599,6 +603,8 @@ dragging.
 | `P` · `x` | *(results, plan)* Pin the result tab (a run then opens a new one) or unpin it · close it |
 | `r` | *(results, plan)* Rerun the result tab's query into that same tab, pinned or not (a statement that writes asks first); or click its ↻ |
 | `S` | *(results, plan)* Share the result tab with the assistant, or stop sharing it (needs `ai_rows` — see [Sharing a result](#ai-assistant)) |
+| `1` · `2` · `3` · `v` · `m` | *(plan)* The tree · flame graph · insights · the next view · size by the next metric |
+| `e` · `a` · `y` / `Y` · `b` · `c` | *(plan)* Explain again · analyze · copy as text / the engine's own output · open in the browser · the plan menu |
 | `A` | *(plan)* Send the plan to the chat: it goes with every question until stopped from the plan menu, and a question about it is drafted (see [Sending a plan](#ai-assistant)) |
 | `[` / `]` | *(results)* After a script that showed several results (`s.Show`): the previous / next one within its result tab — also a click on its number in "Result 1 · 2 · 3" on the results title |
 | `z` | *(results)* Give the results pane the whole column / give it back |
@@ -613,7 +619,7 @@ dragging.
 The editor is a code editor, not a text box: it keeps the indent on
 `Enter`, highlights SQL (keywords, strings, numbers, comments, parameters —
 from the same scanner that splits statements, so what looks like a string is
-one), and undoes typing a word at a time (`Ctrl+Z`, redo `Alt+Z`). Long lines
+one), and undoes typing a word at a time (`Ctrl+Z`, redo `Alt+Z`; `Alt+A` selects all). Long lines
 scroll sideways rather than wrap, so a click lands exactly where you point.
 
 In terminals that deliver the kitty keyboard protocol, `⌘E`, `⌘P`, and

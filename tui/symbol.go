@@ -308,8 +308,8 @@ func (m *Model) symbolMenuItems() []menuItem {
 	}
 	return []menuItem{
 		heading(""),
-		{label: "Go to definition", key: "F12", why: why, act: func(m *Model) tea.Cmd { return m.gotoDefinition() }},
-		{label: "Show usages", key: "⇧F12", why: why, act: func(m *Model) tea.Cmd { return m.showUsages() }},
-		{label: "Rename…", key: "F2", why: renameWhy, act: func(m *Model) tea.Cmd { return m.startRename() }},
+		{label: "Go to definition", key: menuKeyOf("definition"), why: why, act: func(m *Model) tea.Cmd { return m.gotoDefinition() }},
+		{label: "Show usages", key: menuKeyOf("usages"), why: why, act: func(m *Model) tea.Cmd { return m.showUsages() }},
+		{label: "Rename…", key: menuKeyOf("rename"), why: renameWhy, act: func(m *Model) tea.Cmd { return m.startRename() }},
 	}
 }

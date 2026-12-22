@@ -222,6 +222,11 @@ func (m *Model) tablePicked() tea.Cmd {
 	if !ok {
 		return nil
 	}
+	return m.previewTable(name)
+}
+
+// previewTable runs a table's first rows into the grid; see tablePicked.
+func (m *Model) previewTable(name string) tea.Cmd {
 	stmt := fmt.Sprintf("SELECT * FROM %s LIMIT 100", name)
 	m.focus = focusGrid
 	return m.startRun(m.ws.RunStmts([]string{stmt}, "preview "+name)) // records it, then runs

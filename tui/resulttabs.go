@@ -448,27 +448,27 @@ func (m *Model) resultTabItems() []menuItem {
 	if !ok {
 		return nil
 	}
-	pin := menuItem{label: "Pin this result", key: "P",
+	pin := menuItem{label: "Pin this result", key: menuKeyOf("pin"),
 		act: func(m *Model) tea.Cmd { return m.pinResultTab(t.ID, pos, true) }}
 	if t.Pinned {
-		pin = menuItem{label: "Unpin this result", key: "P",
+		pin = menuItem{label: "Unpin this result", key: menuKeyOf("pin"),
 			act: func(m *Model) tea.Cmd { return m.pinResultTab(t.ID, pos, false) }}
 	}
 	// sharing needs the connection's ai_rows; without it the row says so
 	// rather than leading to a refusal (unsharing always works)
-	share := menuItem{label: "✦ Share with the assistant", key: "S",
+	share := menuItem{label: "✦ Share with the assistant", key: menuKeyOf("share"),
 		act: func(m *Model) tea.Cmd { return m.shareResultTab(t.ID, pos, true) }}
 	if !m.ws.CanShareResults() {
 		share.why = "set ai_rows = true on " + m.ws.Active() + " to share its results"
 	}
 	if t.Shared {
-		share = menuItem{label: "✦ Stop sharing with the assistant", key: "S",
+		share = menuItem{label: "✦ Stop sharing with the assistant", key: menuKeyOf("share"),
 			act: func(m *Model) tea.Cmd { return m.shareResultTab(t.ID, pos, false) }}
 	}
 	// rerun goes through r's own path, so a write is asked about from the
 	// menu too: a menu row is one misclick from its neighbours (dbc web's
 	// row does the same). The menu acts on the current tab, which is t.
-	rerun := menuItem{label: "↻ Rerun query", key: "r",
+	rerun := menuItem{label: "↻ Rerun query", key: menuKeyOf("rerun"),
 		act: func(m *Model) tea.Cmd { return m.rerunCurResultTab() }}
 	switch {
 	case t.Stmt == "":
@@ -490,7 +490,7 @@ func (m *Model) resultTabItems() []menuItem {
 		cp.why = "a script's results — there is no single query to copy"
 	}
 	items := []menuItem{rerun, cp, pin, share,
-		{label: "Close this result tab", key: "x", act: func(m *Model) tea.Cmd { return m.closeResultTab(t.ID, pos) }}}
+		{label: "Close this result tab", key: menuKeyOf("close-result"), act: func(m *Model) tea.Cmd { return m.closeResultTab(t.ID, pos) }}}
 	tabs, _ := m.ws.ResultTabs()
 	if unpinned := countUnpinned(tabs); unpinned > 0 && n > 1 {
 		items = append(items, menuItem{label: fmt.Sprintf("Close unpinned result tabs (%d)", unpinned),

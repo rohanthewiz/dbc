@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/colorprofile"
 
 	"github.com/rohanthewiz/dbc/ai"
+	"github.com/rohanthewiz/dbc/commands"
 	"github.com/rohanthewiz/dbc/config"
 	"github.com/rohanthewiz/dbc/db"
 	"github.com/rohanthewiz/dbc/jobs"
@@ -740,107 +741,34 @@ func (m *Model) key(k tea.KeyPressMsg) tea.Cmd {
 		}
 	}
 
+	// ? is a typed character in the editor and the assistant's input, so it
+	// opens the keys only where nothing takes text (F1 works anywhere)
+	text := s == "?" && (m.focus == focusEditor || m.focus == focusChat || m.findEditing())
+	if id := commands.For(commands.TUI, commands.Anywhere, s); id != "" && !text {
+		if cmd, used := m.give(id); used {
+			return cmd
+		}
+	}
+
+	// the keys that are no command: suggestions, only where there is an
+	// editor to suggest in, and moving about
 	switch s {
 	case "ctrl+space":
 		if m.focus == focusEditor {
 			return m.openCompletion(true)
 		}
-	case "ctrl+f":
-		// find in the focused pane: the editor, the grid or the log
-		if m.openFind() {
-			return nil
-		}
-	case "ctrl+r":
-		return m.runQuery()
-	case "ctrl+shift+r", "alt+r":
-		// Ctrl+Shift+R arrives as itself only where the terminal speaks the
-		// kitty keyboard protocol; elsewhere it is plain Ctrl+R, so Alt+R is
-		// the door that works everywhere Option/Alt sends Meta.
-		return m.runAll()
-	case "ctrl+x":
-		return m.explainQuery(false)
-	case "alt+e":
-		return m.txMenu(m.lay.editor.X+2, m.lay.editor.Y+1)
-	case "alt+x", "ctrl+shift+x":
-		// as with run-all: Ctrl+Shift+X only where the terminal speaks the
-		// kitty protocol, Alt+X wherever Option/Alt sends Meta
-		return m.explainQuery(true)
-	case "alt+shift+f":
-		// VS Code's Shift+Alt+F, as in dbc web's Monaco. A legacy terminal
-		// sends ESC F, which arrives as this same chord, so it needs no
-		// second spelling as run-all does.
-		return m.formatQuery()
-	case "alt+s":
-		m.openSnippets()
-		return nil
-	case "ctrl+k":
-		if m.focus == focusChat && m.chat.busy() {
-			m.chatStop()
-			return nil
-		}
-		return m.cancelRun()
 	case "ctrl+c":
 		return m.interrupt()
-	case "ctrl+q":
-		return m.quitCmd()
-	case "ctrl+e":
-		m.openExport()
-		return nil
-	case "ctrl+o":
-		m.openScripts("")
-		return nil
-	case "ctrl+j":
-		m.openPipes(pipeSel{})
-		return nil
-	case "alt+j":
-		return m.openRuns("", "")
-	case "ctrl+p":
-		m.openHistory()
-		return nil
-	case "ctrl+t":
-		return m.listTables()
-	case "ctrl+l":
-		m.sideHidden = false // the list asked for must be on screen
-		m.focus = focusConns
-		return nil
-	case "ctrl+b":
-		m.toggleSidebar()
-		return nil
-	case "f1":
-		m.openHelp()
-		return nil
-	case "ctrl+a":
-		return m.toggleChatFocus()
-	case "ctrl+g":
-		return m.openCatsAgents()
-	case "alt+t":
-		return m.newTab()
-	case "alt+w":
-		return m.closeTab(m.curTab, false)
-	case "alt+g":
-		m.openGroupsMenu()
-		return nil
 	case "alt+1", "alt+2", "alt+3", "alt+4", "alt+5", "alt+6", "alt+7", "alt+8", "alt+9":
 		if i := int(s[len(s)-1] - '1'); i < len(m.tabs) {
 			return m.activate(i)
 		}
 		return nil
-	case "alt+n":
-		return m.newConsole()
-	case "alt+c":
-		return m.nextConsole()
 	case "tab":
 		m.cycleFocus(1)
 		return nil
 	case "shift+tab":
 		m.cycleFocus(-1)
-		return nil
-	}
-
-	// ? is a typed character in the editor and the assistant's input, so
-	// it opens the keys only where nothing takes text (F1 works anywhere)
-	if s == "?" && m.focus != focusEditor && m.focus != focusChat && !m.findEditing() {
-		m.openHelp()
 		return nil
 	}
 
@@ -1109,7 +1037,7 @@ func (m *Model) quitCmd() tea.Cmd {
 		m.openMenu(x, y, []menuItem{
 			heading("quit? " + strings.Join(open, "; ")),
 			{label: "Keep working", act: func(*Model) tea.Cmd { return nil }},
-			{label: "Quit anyway", key: "^Q", act: func(m *Model) tea.Cmd { return m.quitNow() }},
+			{label: "Quit anyway", key: menuKeyOf("quit"), act: func(m *Model) tea.Cmd { return m.quitNow() }},
 		})
 		again := func(m *Model) tea.Cmd { return m.quitNow() }
 		m.menu.keys = map[string]func(*Model) tea.Cmd{"ctrl+q": again, "ctrl+c": again}

@@ -1133,8 +1133,8 @@ func (m *Model) openTabMenu(c tabChip, x, y int) tea.Cmd {
 	items := []menuItem{
 		heading("tab · " + m.active().title),
 		{label: "Rename…", act: func(m *Model) tea.Cmd { m.renameTab(); return nil }},
-		{label: "Close tab", key: "⌥W", why: closeWhy, act: func(m *Model) tea.Cmd { return m.closeTab(m.curTab, false) }},
-		{label: "New query tab", key: "⌥T", act: func(m *Model) tea.Cmd { return m.newTab() }},
+		{label: "Close tab", key: menuKeyOf("close-tab"), why: closeWhy, act: func(m *Model) tea.Cmd { return m.closeTab(m.curTab, false) }},
+		{label: "New query tab", key: menuKeyOf("new-tab"), act: func(m *Model) tea.Cmd { return m.newTab() }},
 	}
 	items = append(items, m.tabGroupItems(m.active(), x, y)...)
 	items = append(items, m.consoleMenuItems()...)

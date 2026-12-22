@@ -1062,7 +1062,7 @@ func (m *Model) openNewTabMenu(x, y int) {
 	if land != nil {
 		beside += " (" + land.name + ")"
 	}
-	items = append(items, heading(""), menuItem{label: beside, key: "⌥T", act: func(m *Model) tea.Cmd { return m.newTab() }})
+	items = append(items, heading(""), menuItem{label: beside, key: menuKeyOf("new-tab"), act: func(m *Model) tea.Cmd { return m.newTab() }})
 	m.openMenu(x, y, items)
 }
 

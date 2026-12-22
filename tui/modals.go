@@ -38,9 +38,12 @@ type modalBase struct{}
 
 func (modalBase) rightClick(*Model, int, int) tea.Cmd { return nil }
 func (modalBase) drag(*Model, int, int)               {}
-func (modalBase) hover(*Model, int, int)              {}
-func (modalBase) wheel(*Model, int, int, int)         {}
-func (modalBase) paste(*Model, string)                {}
+
+//lint:ignore U1000 a default like the rest: every dialog has its own today, the next may not
+func (modalBase) hover(*Model, int, int) {}
+
+func (modalBase) wheel(*Model, int, int, int) {}
+func (modalBase) paste(*Model, string)        {}
 
 // placedModal is a modal that picks its own spot rather than the center:
 // the references list (usages.go) sits under the editor, so the editor

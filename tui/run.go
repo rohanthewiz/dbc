@@ -33,7 +33,8 @@ type tickMsg struct{ gen, tab, seq int }
 
 // tickEvery is how often the status bar's elapsed time refreshes while a run
 // is in flight — often enough that a slow query looks alive, not hung.
-const tickEvery = 150 * time.Millisecond
+// A var for the tests, whose harness sleeps through each tick.
+var tickEvery = 150 * time.Millisecond
 
 // job runs a workspace Job as a command. Its event — already landed in the
 // workspace — comes back to Update as the message, routed on its concrete

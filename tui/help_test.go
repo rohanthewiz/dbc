@@ -21,7 +21,7 @@ func TestHelpDialog(t *testing.T) {
 		t.Fatalf("F1 opened %T", m.modal)
 	}
 	txt := frame(m).Text()
-	for _, want := range []string{"Keys · F1 or ?", "Editor", "run the statement under the caret"} {
+	for _, want := range []string{"Commands and keys · F1", "Editor", "run the statement under the caret"} {
 		if !strings.Contains(txt, want) {
 			t.Errorf("dialog lacks %q:\n%s", want, txt)
 		}
@@ -53,31 +53,32 @@ func TestHelpDialog(t *testing.T) {
 	}
 }
 
-// Typing in the keys dialog narrows it to the rows that hold the text,
-// under their groups; Esc clears the filter, then closes (N-293).
-func TestHelpFilter(t *testing.T) {
+// Typing finds what to do first, then the keys that say the text and are not
+// about a command found; Esc clears the filter, then closes (N-293, N-358).
+func TestPaletteFilter(t *testing.T) {
 	m := newTestModel(t)
 	drive(t, m, tea.KeyPressMsg{Code: tea.KeyF1})
 	h := m.modal.(*helpModal)
 	full := frame(m).Text()
 	all := len(h.lines)
-	typeText(t, m, "transpose")
+	typeText(t, m, "copy")
 	txt := frame(m).Text()
-	if !strings.Contains(txt, "Results grid") || !strings.Contains(txt, "transpose — each row a column") {
-		t.Errorf("the grid's t should be listed:\n%s", txt)
+	if h.found[0].id == "" || !strings.Contains(txt, "Copy the row") || !strings.Contains(txt, "copy its path") {
+		t.Errorf("copy should find the grid's commands and the scripts browser's key:\n%s", txt)
 	}
-	if strings.Contains(txt, "Assistant") || len(h.lines) >= all {
-		t.Errorf("a filter should leave the groups with no match out (%d of %d lines)", len(h.lines), all)
+	if strings.Contains(txt, "copy the value or range · the row") {
+		t.Error("a key row about nothing but commands found says them again")
 	}
-	if !strings.Contains(full, "type to filter") {
-		t.Error("the dialog should say it filters")
+	if len(h.lines) >= all || !strings.Contains(full, "type to find") {
+		t.Errorf("%d of %d lines, or no word that it filters", len(h.lines), all)
 	}
 	typeText(t, m, "zzqq")
-	if !strings.Contains(frame(m).Text(), "no key matches") {
+	if !strings.Contains(frame(m).Text(), "nothing matches") {
 		t.Error("an empty filter result should say so")
 	}
+	key(t, m, "enter")
 	key(t, m, "esc")
-	if m.modal == nil || h.filter.Text() != "" {
+	if m.modal == nil || h.filter.Text() != "" || len(h.found) != 0 {
 		t.Fatalf("the first Esc clears the filter and keeps the dialog: modal %v, filter %q", m.modal, h.filter.Text())
 	}
 	key(t, m, "esc")

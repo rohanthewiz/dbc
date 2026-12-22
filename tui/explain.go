@@ -212,19 +212,19 @@ func (m *Model) openPlanMenu(x, y int) {
 		analyzeWhy = "this plan came from a result — explain the statement itself with ^X"
 	}
 	items := []menuItem{
-		{label: "◈ Explain again", key: "e", why: analyzeWhy, act: func(m *Model) tea.Cmd { return m.reexplain(false) }},
-		{label: "▶ Explain analyze (runs it)", key: "a", why: analyzeWhy, act: func(m *Model) tea.Cmd { return m.reexplain(true) }},
+		{label: "◈ Explain again", key: menuKeyOf("plan-again"), why: analyzeWhy, act: func(m *Model) tea.Cmd { return m.reexplain(false) }},
+		{label: "▶ Explain analyze (runs it)", key: menuKeyOf("plan-analyze"), why: analyzeWhy, act: func(m *Model) tea.Cmd { return m.reexplain(true) }},
 		heading("view"),
-		{label: "Tree", key: "1", act: func(m *Model) tea.Cmd { m.planv.mode = planTree; return nil }},
-		{label: "Flame graph", key: "2", act: func(m *Model) tea.Cmd { m.planv.mode = planFlame; return nil }},
-		{label: "Insights", key: "3", act: func(m *Model) tea.Cmd { m.planv.mode = planInsights; return nil }},
+		{label: "Tree", key: menuKeyOf("plan-tree"), act: func(m *Model) tea.Cmd { m.planv.mode = planTree; return nil }},
+		{label: "Flame graph", key: menuKeyOf("plan-flame"), act: func(m *Model) tea.Cmd { m.planv.mode = planFlame; return nil }},
+		{label: "Insights", key: menuKeyOf("plan-insights"), act: func(m *Model) tea.Cmd { m.planv.mode = planInsights; return nil }},
 	}
 	for _, mt := range p.Metrics() {
 		label := "  size by " + mt.Label()
 		if mt == v.metric {
 			label = "● size by " + mt.Label()
 		}
-		items = append(items, menuItem{label: label, key: "m", act: func(m *Model) tea.Cmd { m.planv.metric = mt; return nil }})
+		items = append(items, menuItem{label: label, key: menuKeyOf("plan-metric"), act: func(m *Model) tea.Cmd { m.planv.metric = mt; return nil }})
 	}
 	items = append(items, heading("this step"),
 		menuItem{label: "Copy step details", act: func(m *Model) tea.Cmd {
@@ -234,13 +234,13 @@ func (m *Model) openPlanMenu(x, y int) {
 			m.planv.flameRoot, m.planv.mode = n.ID, planFlame
 			return nil
 		}},
-		menuItem{label: "✦ Ask the assistant about this step", key: "^A", act: func(m *Model) tea.Cmd {
+		menuItem{label: "✦ Ask the assistant about this step", key: menuKeyOf("chat"), act: func(m *Model) tea.Cmd {
 			return m.sendPlanToChat(fmt.Sprintf("In this plan, what is the %q step doing, and is it a problem?", n.Title()))
 		}},
 		heading("plan"),
-		menuItem{label: "Copy plan as text", key: "y", act: func(m *Model) tea.Cmd { return m.copyPlanText() }},
-		menuItem{label: "Copy the engine's own output", key: "Y", act: func(m *Model) tea.Cmd { return m.copyPlanRaw() }},
-		menuItem{label: "↗ Open in browser (interactive)", key: "b", act: func(m *Model) tea.Cmd { return m.planInBrowser() }},
+		menuItem{label: "Copy plan as text", key: menuKeyOf("plan-copy"), act: func(m *Model) tea.Cmd { return m.copyPlanText() }},
+		menuItem{label: "Copy the engine's own output", key: menuKeyOf("plan-raw"), act: func(m *Model) tea.Cmd { return m.copyPlanRaw() }},
+		menuItem{label: "↗ Open in browser (interactive)", key: menuKeyOf("plan-browser"), act: func(m *Model) tea.Cmd { return m.planInBrowser() }},
 		menuItem{label: "⤓ Save as PDF", act: func(m *Model) tea.Cmd { return m.planFile("pdf") }},
 		menuItem{label: "⤓ Save as JPEG", act: func(m *Model) tea.Cmd { return m.planFile("jpg") }},
 		menuItem{label: "⤓ Save as PNG — lossless", act: func(m *Model) tea.Cmd { return m.planFile("png") }},
@@ -248,7 +248,7 @@ func (m *Model) openPlanMenu(x, y int) {
 		menuItem{label: "Copy as Mermaid chart", act: func(m *Model) tea.Cmd {
 			return m.copyString(p.Mermaid(), "the plan as a Mermaid chart")
 		}},
-		menuItem{label: "✦ Send to the chat — ask about this plan", key: "A", act: func(m *Model) tea.Cmd {
+		menuItem{label: "✦ Send to the chat — ask about this plan", key: menuKeyOf("plan-ask"), act: func(m *Model) tea.Cmd {
 			return m.sendPlanToChat(askPlanQuestion)
 		}},
 	)
@@ -259,7 +259,7 @@ func (m *Model) openPlanMenu(x, y int) {
 	}
 	items = append(items,
 		heading(""),
-		menuItem{label: "▦ Back to the results", key: "p", act: func(m *Model) tea.Cmd { m.resTab = tabResults; return nil }},
+		menuItem{label: "▦ Back to the results", key: menuKeyOf("plan-back"), act: func(m *Model) tea.Cmd { m.resTab = tabResults; return nil }},
 	)
 	m.openMenu(x, y, items)
 }

@@ -242,8 +242,8 @@ func (m *Model) openRoutineMenu(x, y int, onRow bool) {
 			return nil
 		}},
 		{label: "Copy name", why: noRoutine, act: func(m *Model) tea.Cmd { return m.copyString(name, "the routine name") }},
-		{label: "Fold routines", key: "f", act: func(m *Model) tea.Cmd { return m.toggleRoutines() }},
-		{label: "Find by name…", key: "/", act: func(m *Model) tea.Cmd { m.openTableFind(); return nil }},
+		{label: "Fold routines", key: menuKeyOf("sec-routines"), act: func(m *Model) tea.Cmd { return m.toggleRoutines() }},
+		{label: "Find by name…", key: menuKeyOf("find-table"), act: func(m *Model) tea.Cmd { m.openTableFind(); return nil }},
 	}
 	m.openMenu(x, y, append(items, m.navMenuItems()...))
 }

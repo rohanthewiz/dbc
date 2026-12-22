@@ -212,17 +212,17 @@ func (m *Model) openGridMenu(x, y int) {
 	if g.sel {
 		r0, c0, r1, c1 := g.bounds()
 		items = append(items,
-			menuItem{label: fmt.Sprintf("Copy %d×%d cells", r1-r0+1, c1-c0+1), key: "y", why: why,
+			menuItem{label: fmt.Sprintf("Copy %d×%d cells", r1-r0+1, c1-c0+1), key: menuKeyOf("copy"), why: why,
 				act: func(m *Model) tea.Cmd { return m.copyGrid(copyText, false) }},
 			heading(copyHead(g, "copy selection as")))
 		items = append(items, copyItems(false, why)...)
 	} else {
 		items = append(items,
-			menuItem{label: "Copy value", key: "y", why: why,
+			menuItem{label: "Copy value", key: menuKeyOf("copy"), why: why,
 				act: func(m *Model) tea.Cmd { return m.copyGrid(copyText, false) }},
-			menuItem{label: "Copy row", key: "Y", why: why,
+			menuItem{label: "Copy row", key: menuKeyOf("copy-row"), why: why,
 				act: func(m *Model) tea.Cmd { return m.copyRow(copyText) }},
-			menuItem{label: "Inspect value", key: "Enter", why: why,
+			menuItem{label: "Inspect value", key: menuKeyOf("inspect"), why: why,
 				act: func(m *Model) tea.Cmd { m.openInspect(); return nil }})
 	}
 	items = append(items, heading(copyHead(g, "copy whole result as")))
@@ -237,12 +237,12 @@ func (m *Model) openGridMenu(x, y int) {
 			act: func(m *Model) tea.Cmd { m.grid.Sort(m.grid.cur.col); return nil }},
 		// no why: turning the grid with no result sets the orientation the
 		// next one arrives in, as in dbc web
-		menuItem{label: flipLabel, key: "t", act: func(m *Model) tea.Cmd { return m.transposeGrid() }},
+		menuItem{label: flipLabel, key: menuKeyOf("transpose"), act: func(m *Model) tea.Cmd { return m.transposeGrid() }},
 	)
 	items = append(items, columnItems(g, why)...)
 	if m.planv.plan != nil {
 		items = append(items, heading(""),
-			menuItem{label: "◈ Show the plan", key: "p", act: func(m *Model) tea.Cmd { m.resTab = tabPlan; return nil }})
+			menuItem{label: "◈ Show the plan", key: menuKeyOf("show-plan"), act: func(m *Model) tea.Cmd { m.resTab = tabPlan; return nil }})
 	}
 	// the result tab this result is in: keep it (pin) or let it go
 	if rt := m.resultTabItems(); len(rt) > 0 {
@@ -251,9 +251,9 @@ func (m *Model) openGridMenu(x, y int) {
 	}
 	items = append(items,
 		heading(""),
-		menuItem{label: "Export to file…", key: "^E", why: why,
+		menuItem{label: "Export to file…", key: menuKeyOf("export"), why: why,
 			act: func(m *Model) tea.Cmd { m.openExport(); return nil }},
-		menuItem{label: "✦ Ask the assistant about this result", key: "^A", why: why,
+		menuItem{label: "✦ Ask the assistant about this result", key: menuKeyOf("chat"), why: why,
 			act: func(m *Model) tea.Cmd { return m.askAbout("Explain this result — anything notable in it?") }},
 	)
 	m.openMenu(x, y, items)
@@ -282,9 +282,9 @@ func columnItems(g *grid, why string) []menuItem {
 		fit = "Fit the rows to their content" // every record shares one width
 	}
 	items := []menuItem{
-		{label: hide, key: "-", why: hideWhy,
+		{label: hide, key: menuKeyOf("hide-col"), why: hideWhy,
 			act: func(m *Model) tea.Cmd { m.hideColumns(); return nil }},
-		{label: fit, key: "=", why: why,
+		{label: fit, key: menuKeyOf("fit-col"), why: why,
 			act: func(m *Model) tea.Cmd { m.grid.Fit(m.grid.cur.col); return nil }},
 	}
 	hidden := g.HiddenCols()
@@ -300,7 +300,7 @@ func columnItems(g *grid, why string) []menuItem {
 		items = append(items, menuItem{label: "Show " + g.res.Columns[rc],
 			act: func(m *Model) tea.Cmd { m.grid.Show(rc); return nil }})
 	}
-	return append(items, menuItem{label: "Show all columns", key: "+",
+	return append(items, menuItem{label: "Show all columns", key: menuKeyOf("show-cols"),
 		act: func(m *Model) tea.Cmd { m.showAllColumns(); return nil }})
 }
 
@@ -366,14 +366,14 @@ func (m *Model) openEditorMenu(x, y int) {
 		allWhy = "the selection already covers every statement"
 	}
 	m.openMenu(x, y, append([]menuItem{
-		{label: "▶ Run " + orDefault(tag, "statement"), key: "^R", why: runWhy,
+		{label: "▶ Run " + orDefault(tag, "statement"), key: menuKeyOf("run"), why: runWhy,
 			act: func(m *Model) tea.Cmd { return m.runQuery() }},
-		{label: "▶ Run " + allLabel, key: "^⇧R", why: allWhy,
+		{label: "▶ Run " + allLabel, key: menuKeyOf("run-all"), why: allWhy,
 			act: func(m *Model) tea.Cmd { return m.runAll() }},
-		{label: "■ Stop", key: "^K", why: stopWhy, act: func(m *Model) tea.Cmd { return m.cancelRun() }},
-		{label: "◈ Explain " + orDefault(tag, "statement"), key: "^X", why: runWhy,
+		{label: "■ Stop", key: menuKeyOf("stop"), why: stopWhy, act: func(m *Model) tea.Cmd { return m.cancelRun() }},
+		{label: "◈ Explain " + orDefault(tag, "statement"), key: menuKeyOf("explain"), why: runWhy,
 			act: func(m *Model) tea.Cmd { return m.explainQuery(false) }},
-		{label: "◈ Explain analyze (runs it, timed)", key: "⌥X", why: runWhy,
+		{label: "◈ Explain analyze (runs it, timed)", key: menuKeyOf("analyze"), why: runWhy,
 			act: func(m *Model) tea.Cmd { return m.explainQuery(true) }},
 		heading(""),
 		{label: "Copy", why: noSel, act: func(m *Model) tea.Cmd {
@@ -388,19 +388,19 @@ func (m *Model) openEditorMenu(x, y int) {
 		// the clipboard is read for the row (paste.go); the terminal's own
 		// paste key needs no menu, so no key hint
 		{label: "Paste", act: func(m *Model) tea.Cmd { return m.menuPaste() }},
-		{label: "Select all", key: "⌥A", act: func(m *Model) tea.Cmd { m.editor.SelectAll(); return nil }},
-		{label: "Undo", key: "^Z", why: undoWhy, act: func(m *Model) tea.Cmd { m.editor.Undo(); return nil }},
-		{label: "Redo", key: "⌥Z", why: redoWhy, act: func(m *Model) tea.Cmd { m.editor.Redo(); return nil }},
-		{label: formatLabel(sel), key: "⌥⇧F", why: fmtWhy, act: func(m *Model) tea.Cmd { return m.formatQuery() }},
+		{label: "Select all", key: menuKeyOf("select-all"), act: func(m *Model) tea.Cmd { m.editor.SelectAll(); return nil }},
+		{label: "Undo", key: menuKeyOf("undo"), why: undoWhy, act: func(m *Model) tea.Cmd { m.editor.Undo(); return nil }},
+		{label: "Redo", key: menuKeyOf("redo"), why: redoWhy, act: func(m *Model) tea.Cmd { m.editor.Redo(); return nil }},
+		{label: formatLabel(sel), key: menuKeyOf("format"), why: fmtWhy, act: func(m *Model) tea.Cmd { return m.formatQuery() }},
 		// with a selection the dialog's pick wraps it ($SELECTION$), so the
 		// row says what it will do
-		{label: snippetLabel(sel), key: "⌥S", act: func(m *Model) tea.Cmd { m.openSnippets(); return nil }},
+		{label: snippetLabel(sel), key: menuKeyOf("snippets"), act: func(m *Model) tea.Cmd { m.openSnippets(); return nil }},
 		heading(""),
-		{label: "History…", key: "^P", act: func(m *Model) tea.Cmd { m.openHistory(); return nil }},
+		{label: "History…", key: menuKeyOf("history"), act: func(m *Model) tea.Cmd { m.openHistory(); return nil }},
 		// the right-click put the caret where it was clicked, so the
 		// suggestions are for that spot
-		{label: "Suggest…", key: "^Space", act: func(m *Model) tea.Cmd { return m.openCompletion(true) }},
-		{label: "✦ Ask the assistant about this query", key: "^A", why: runWhy,
+		{label: "Suggest…", key: menuKeyOf("suggest"), act: func(m *Model) tea.Cmd { return m.openCompletion(true) }},
+		{label: "✦ Ask the assistant about this query", key: menuKeyOf("chat"), why: runWhy,
 			act: func(m *Model) tea.Cmd { return m.askAbout("Explain this query.") }},
 	}, append(m.symbolMenuItems(), m.consoleMenuItems()...)...))
 }
@@ -423,9 +423,9 @@ func (m *Model) openConnMenu(x, y int, target string) {
 			refreshWhy = "still connecting to " + name + " — its schemas are being read now"
 		}
 		items = append(items,
-			menuItem{label: "⏏ Disconnect " + on, key: "x",
+			menuItem{label: "⏏ Disconnect " + on, key: menuKeyOf("disconnect"),
 				act: func(m *Model) tea.Cmd { return m.disconnect(x, y) }},
-			menuItem{label: "↻ Refresh " + on, key: "r", why: refreshWhy,
+			menuItem{label: "↻ Refresh " + on, key: menuKeyOf("refresh"), why: refreshWhy,
 				act: func(m *Model) tea.Cmd { return m.refreshCatalog() }})
 	}
 	items = append(items, heading("connect to"))
@@ -471,9 +471,9 @@ func (m *Model) openTableMenu(x, y int, onRow bool) {
 	}
 	items := []menuItem{
 		{label: "Preview rows", key: "2×click", why: noTable, act: func(m *Model) tea.Cmd { return m.tablePicked() }},
-		{label: "Show columns", key: "c", why: noTable, act: func(m *Model) tea.Cmd { return m.tableColumns() }},
-		{label: "Show DDL", key: "D", why: noView, act: func(m *Model) tea.Cmd { return m.viewDDLPicked() }},
-		{label: "Diagram around it (ERD)", key: "e", why: noTable, act: func(m *Model) tea.Cmd { return m.tableDiagram() }},
+		{label: "Show columns", key: menuKeyOf("columns"), why: noTable, act: func(m *Model) tea.Cmd { return m.tableColumns() }},
+		{label: "Show DDL", key: menuKeyOf("ddl"), why: noView, act: func(m *Model) tea.Cmd { return m.viewDDLPicked() }},
+		{label: "Diagram around it (ERD)", key: menuKeyOf("erd"), why: noTable, act: func(m *Model) tea.Cmd { return m.tableDiagram() }},
 		{label: "Diagram all tables (ERD)", why: noTables, act: func(m *Model) tea.Cmd { return m.diagram(erd.Selection{}, false) }},
 		{label: "Copy ERD as Mermaid", why: noTables, act: func(m *Model) tea.Cmd { return m.diagram(erd.Selection{}, true) }},
 		{label: "Insert name at the caret", why: noTable, act: func(m *Model) tea.Cmd {
@@ -482,14 +482,14 @@ func (m *Model) openTableMenu(x, y int, onRow bool) {
 			return nil
 		}},
 		{label: "Copy name", why: noTable, act: func(m *Model) tea.Cmd { return m.copyString(name, "the table name") }},
-		{label: countsLabel, key: "#", act: func(m *Model) tea.Cmd { return m.toggleRowCounts() }},
-		{label: m.sectionLabel(workspace.SectionTables, "tables"), key: "t",
+		{label: countsLabel, key: menuKeyOf("counts"), act: func(m *Model) tea.Cmd { return m.toggleRowCounts() }},
+		{label: m.sectionLabel(workspace.SectionTables, "tables"), key: menuKeyOf("sec-tables"),
 			act: func(m *Model) tea.Cmd { return m.toggleSection(workspace.SectionTables) }},
-		{label: m.sectionLabel(workspace.SectionViews, "views"), key: "v",
+		{label: m.sectionLabel(workspace.SectionViews, "views"), key: menuKeyOf("sec-views"),
 			act: func(m *Model) tea.Cmd { return m.toggleSection(workspace.SectionViews) }},
-		{label: m.sectionLabel(workspace.SectionRoutines, "routines"), key: "f", why: m.noRoutinesWhy(),
+		{label: m.sectionLabel(workspace.SectionRoutines, "routines"), key: menuKeyOf("sec-routines"), why: m.noRoutinesWhy(),
 			act: func(m *Model) tea.Cmd { return m.toggleRoutines() }},
-		{label: "Find by name…", key: "/", act: func(m *Model) tea.Cmd { m.openTableFind(); return nil }},
+		{label: "Find by name…", key: menuKeyOf("find-table"), act: func(m *Model) tea.Cmd { m.openTableFind(); return nil }},
 	}
 	m.openMenu(x, y, append(items, m.navMenuItems()...))
 }
@@ -509,9 +509,9 @@ func (m *Model) navMenuItems() []menuItem {
 			schemaWhy = m.pickWhy("schemas")
 		}
 		items = append(items, heading(""),
-			menuItem{label: "Switch database…", key: "d", why: dbWhy,
+			menuItem{label: "Switch database…", key: menuKeyOf("database"), why: dbWhy,
 				act: func(m *Model) tea.Cmd { m.openDatabasePicker(); return nil }},
-			menuItem{label: "Pick schema…", key: "s", why: schemaWhy,
+			menuItem{label: "Pick schema…", key: menuKeyOf("schema"), why: schemaWhy,
 				act: func(m *Model) tea.Cmd { m.openSchemaPicker(); return nil }})
 	}
 	return items
@@ -522,8 +522,8 @@ func (m *Model) navMenuItems() []menuItem {
 // do.
 func (m *Model) openLogMenu(x, y int) {
 	m.openMenu(x, y, []menuItem{
-		{label: "Copy log", key: "y", act: func(m *Model) tea.Cmd { return m.copyLog() }},
-		{label: "Clear log", key: "x", act: func(m *Model) tea.Cmd { return m.clearLog() }},
+		{label: "Copy log", key: menuKeyOf("copy-log"), act: func(m *Model) tea.Cmd { return m.copyLog() }},
+		{label: "Clear log", key: menuKeyOf("clear-log"), act: func(m *Model) tea.Cmd { return m.clearLog() }},
 	})
 }
 

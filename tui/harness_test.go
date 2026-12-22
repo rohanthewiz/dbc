@@ -53,6 +53,8 @@ func init() {
 	// consoles on (consoleModel), the autosave's 2s pause would be slept
 	// through after every edit. A millisecond still arms, fires and saves.
 	autosaveIdle = time.Millisecond
+	// and a run's elapsed-time tick, slept through once per run
+	tickEvery = time.Millisecond
 }
 
 func newTestModel(t testing.TB) *Model {

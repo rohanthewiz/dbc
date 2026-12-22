@@ -48,6 +48,9 @@ ten session docs in `ai_docs/claude_sessions/`
   and scripts are findable in the same box. A test fails when a command has
   no entry. Keep the keystroke budgets in the tests. Large: several commits.
   N-359 builds on it. (UI/UX plan U-14, phase 3)
+  **Done 2026-12-22:** the table (package `commands`) and the TUI: its keys,
+  menu rows, keys list and palette all read it. **Left:** dbc web, whose
+  `KEYS` is still by hand.
 
 - **N-359** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   A toolbar in groups. Web: eleven controls of equal weight become `Run ▾`

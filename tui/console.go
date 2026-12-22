@@ -260,6 +260,16 @@ func (m *Model) nextConsole() tea.Cmd {
 	return nil
 }
 
+// goConsole shows console n of the editor's database: in the editor, or by
+// going to the tab that has it.
+func (m *Model) goConsole(n string) tea.Cmd {
+	if t := m.consoleShownElsewhere(m.consoleDB, n); t != nil {
+		return m.activate(slices.Index(m.tabs, t))
+	}
+	m.openInEditor(m.consoleDB, n)
+	return nil
+}
+
 // consoleMenuItems are the editor menu's console rows: every console of
 // the database, the one in the editor marked, and a new one.
 func (m *Model) consoleMenuItems() []menuItem {
@@ -272,27 +282,16 @@ func (m *Model) consoleMenuItems() []menuItem {
 		if n == m.consoleName {
 			label, why = "● "+n, "it is the one in the editor"
 		}
-		// a console another tab shows is reached by going to that tab:
-		// two editors on one file would each overwrite the other's saves
+		// a console another tab shows is reached by going to that tab
+		// (goConsole): two editors on one file would each overwrite the
+		// other's saves
 		if t := m.consoleShownElsewhere(m.consoleDB, n); t != nil {
-			key := t.key
-			items = append(items, menuItem{label: label + "  · in " + t.title, act: func(m *Model) tea.Cmd {
-				for i, o := range m.tabs {
-					if o.key == key {
-						return m.activate(i)
-					}
-				}
-				return nil
-			}})
-			continue
+			label += "  · in " + t.title
 		}
-		items = append(items, menuItem{label: label, why: why, act: func(m *Model) tea.Cmd {
-			m.openInEditor(m.consoleDB, n)
-			return nil
-		}})
+		items = append(items, menuItem{label: label, why: why, act: func(m *Model) tea.Cmd { return m.goConsole(n) }})
 	}
 	return append(items,
-		menuItem{label: "+ New console", key: "⌥N", act: func(m *Model) tea.Cmd { return m.newConsole() }},
+		menuItem{label: "+ New console", key: menuKeyOf("new-console"), act: func(m *Model) tea.Cmd { return m.newConsole() }},
 		menuItem{label: "Rename console…", act: func(m *Model) tea.Cmd { m.openRenameConsole(); return nil }},
 		menuItem{label: "Delete console…", act: func(m *Model) tea.Cmd { m.confirmDeleteConsole(); return nil }})
 }

@@ -34,7 +34,7 @@ ten session docs in `ai_docs/claude_sessions/`
   reason). Moving among Open, Validate and Roadmap is fine.
 - Open, Validate and Roadmap stay in ID order. Never renumber, never delete.
 
-**Next ID:** N-346
+**Next ID:** N-377
 
 ## Open
 
@@ -71,21 +71,6 @@ ten session docs in `ai_docs/claude_sessions/`
   Updated 2026-10-27 (`/next-list`): #1736 is still open (last activity
   2026-10-11), and dbc is still on yaegi v0.16.1.
 
-- **N-343** · raised `2026-1222-0505-uiux-improvement-plan` · value medium
-  Decide on the UI/UX plan, `ai_docs/plans/opus5.6-uiux-improv.md`: 32 items
-  (U-1 … U-32) in six phases. Only U-6 (side panes clear the topbar) and the
-  Learn button's part of U-8 are built. It needs the author's answers to
-  its four questions: which writes ask first, F1 as a command palette, `s`
-  in the TUI's grid sorting instead of sharing, and cell editing left to a
-  plan of its own. On acceptance, raise each accepted item here under its own
-  N-number and close this one. Phase 1 (U-1 … U-9) holds the defects seen on
-  screen and needs only the `s` answer (U-8), so it can start first: a
-  result cut at `max_rows` that dbc web shows and exports as if whole, a
-  failed connect that reads "ready", the sideways-scrolling F1 dialog, and the
-  active tab out of sight.
-  Updated `2026-1222-1011-learn-sql-update-json-design-triggers`: U-6 and the
-  Learn button done.
-
 - **N-345** · raised `2026-1222-1032-learn-sql-second-pass` · value low
   Decide whether Learn SQL gets a whole lesson on SQL run from a program.
   The capstone now ends with a short section on it (never paste a typed value
@@ -95,6 +80,261 @@ ten session docs in `ai_docs/claude_sessions/`
   ✓ Check runs SQL alone, with nothing to bind a parameter to, so the
   exercises would need `check.go` to take values, or a different kind of
   question.
+
+- **N-346** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  A cut result says so everywhere. dbc web's results bar shows "1000 rows"
+  for a result cut at `max_rows` (`drawInfo`, `web/static/js/grid.js:606`);
+  only the log and the status bar say "truncated", and the next status
+  replaces the latter. An export or a whole-result copy logs "the result
+  (1000 rows)" with no word that rows are missing (`web/grid.go:363`,
+  `tui/grid.go:591`, `tui/modals.go:323`). The TUI's title and the text
+  banner (`export.truncNote`) do say it. Fix: send `Truncated` with the web
+  grid's payload; draw `first 1,000 rows · more on the server` in the
+  warning colour in both results bars; "incomplete: the first 1,000 rows" in
+  the export and copy messages, and in the export dialog before the file is
+  written. Done when no path takes a cut result out of dbc without the
+  words. N-363 builds on it. Seen. (UI/UX plan U-1, phase 1)
+
+- **N-347** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  Failures reach the eye. A failed connect leaves "ready on shop" (web) or
+  the last result's summary (TUI) in the status bar, with the reason in the
+  log only. After a failed run the grid still shows the previous result,
+  unmarked. Fix: a failed connect sets the status bar to the error and marks
+  the connection's row until the next try; a failed run puts the error above
+  the grid, with the old result dimmed under "previous result". This
+  revisits N-291, which chose the status bar alone: the bar stays, and the
+  grid stops looking current. Seen. (UI/UX plan U-2, phase 1)
+
+- **N-348** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  Plain errors in the UI. An error in the log ends in Go internals
+  (`location[db/manager.go:1078], function[dbc/db.wrapRunErr]`), and at
+  80×24 those are the only lines left in view. Headless output was already
+  cleaned up (`errline.go`). Fix: move that wording into a shared package
+  and use it for the log in `workspace`; print Postgres's repeated dial
+  error once. `DBC_LOG_ERRORS=1` keeps the internals. Seen in both UIs.
+  (UI/UX plan U-3, phase 1)
+
+- **N-349** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  The web keys dialog reads top to bottom. F1's content is 7,722 px wide in
+  an 858 px box, 115 rows, no filter: `max-height` on a multi-column box
+  (`.keyhelp`, `web/static/css/app.css:1177`) forces sideways columns. Fix:
+  scroll an outer box and put the columns on an inner one, and add the
+  filter box the TUI's keys dialog has. N-358 later turns the dialog into
+  the palette, so keep the filter easy to reuse. Seen. (UI/UX plan U-4,
+  phase 1)
+
+- **N-350** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  Tabs stay findable. Web: with 15 tabs the active tab and the **+** are
+  both outside the strip, and nothing scrolls them into view (`renderTabs`,
+  `web/static/js/app.js:4706`). TUI: with nine tabs at 100 columns and
+  below, every "Query N" reads "Que…" (`tui/tabs.go:836`). Fix: web scrolls
+  the active tab into view on every redraw and keeps **+** fixed at the
+  right with a `▾` list of all tabs; the TUI shortens from the middle
+  (`Qu…9`) or shows the number alone, never nine equal labels. It is the
+  first item about layout, so it also gives the e2e suites their narrow
+  sizes: 100×30 and 80×24 in `tui/e2e` (140×45 only today), 900 and 420 px
+  in `web/e2e`. Seen. (UI/UX plan U-5, phase 1)
+
+- **N-351** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  SQL colours are dbc's. In dbc web's editor, strings are pure red,
+  functions magenta, and `JOIN`, `LIKE` and `AND` grey, in both themes:
+  Monaco's own `string.sql` rules win over dbc's `string` (`defineTheme`,
+  `web/static/js/editor.js:1076`). Fix: add `string.sql`, `operator.sql` and
+  `predefined.sql` rules. `JOIN`, `AND` and `LIKE` should look like `FROM`,
+  as they do in the plan view. Seen. (UI/UX plan U-7, phase 1)
+
+- **N-352** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  Small inconsistencies. **Decided 2026-12-22: `s` sorts and only `S`
+  shares.** In the TUI's grid both share the result tab with the assistant
+  (`resultTabKey`, `tui/resulttabs.go:436`), while in dbc web `s` sorts, so
+  a missed Shift can send rows out. Make `s` the same as `o` in the TUI's
+  grid (`sortByCursor`, `tui/app.go:952`). The plan view goes through
+  `resultTabKey` too (`tui/explain.go:146`) and has nothing to sort, so
+  there `s` does nothing. Update the README's key table ("`s` too") and both
+  keys lists. Also: "1 row", not "1 rows", wherever a count is still glued
+  to "rows" (`workspace/run.go:754`, `workspace/events.go:366`,
+  `web/grid.go:363`, `tui/grid.go:591`, `export/export.go:403,405`, "rows
+  affected" at `web/static/js/grid.js:200`), and a new tab stops logging two
+  lines about its console. The Learn button's toggle, the other part of U-8,
+  is done. (UI/UX plan U-8, phase 1)
+
+- **N-353** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  Run and Stop tell the truth. Run stays enabled during a run, and the
+  results pane keeps showing the old result with no sign of the new one.
+  Fix: while a run is going, Run is disabled and Stop is lit, and the
+  results pane shows `running… 3.2s · Stop` over the dimmed old result (the
+  same dimming as N-347). Seen. (UI/UX plan U-9, phase 1)
+
+- **N-354** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  A connection has a colour and a role. Nothing marks which connection is
+  production (`config.Connection` has no such field). Two optional keys,
+  `label = "prod"` and `color = "red"`, in the config and both connection
+  forms. The colour marks the connection's row, its tabs, the topbar name
+  and a thin line over the editor. The label is always written out, so
+  nothing rests on colour alone. First of the write-safety three: then
+  N-355, then N-356. (UI/UX plan U-10, phase 2)
+
+- **N-355** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  Read-only connections: `read_only = true`. Where the engine can enforce
+  it, it does (Postgres `default_transaction_read_only`, SQLite
+  `query_only`, MySQL `SET SESSION TRANSACTION READ ONLY`). dbc also refuses
+  writes by its own classifier (`db/effect.go`), so the message is clear. It
+  covers scripts, pipelines and `dbc copy` too, or it isn't a promise. Needs
+  the live Postgres and MySQL suites. After N-354. (UI/UX plan U-11, phase
+  2)
+
+- **N-356** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  Ask before the statement you'd regret. Today a `DELETE` with no `WHERE`
+  runs on any connection with no question (seen). **Decided 2026-12-22:
+  "risky" is the default, on every connection**, labelled production or not.
+  `UPDATE` or `DELETE` with no `WHERE`, `DROP` and `TRUNCATE` ask once,
+  naming the connection and the statement, with Cancel focused.
+  `confirm_writes = "risky" | "all" | "off"` sets it per connection.
+  Headless runs never ask. Needs a "has a top-level WHERE" test in
+  `sqlsplit`, with fuzz cases, because a wrong "yes" is the dangerous
+  answer. The plan doesn't say what a script, pipeline or job started from a
+  UI does; settle that when building. Needs the live Postgres and MySQL
+  suites. After N-355. (UI/UX plan U-12, phase 2)
+
+- **N-357** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  Show the real transaction. The "session state" badge appears after any
+  statement that isn't a plain read (`db/manager.go:894`, `db/effect.go`),
+  so an autocommitted `INSERT` later triggers "may hold a transaction"
+  prompts. Replace it with `transaction open`, carrying **Commit** and
+  **Rollback**. Postgres reports the true state (`pgconn.TxStatus`). For
+  SQLite, MySQL and bytdb, find out what the drivers expose, and keep
+  today's cautious guess where they expose nothing. The close, switch,
+  disconnect and quit prompts then fire only when something would be lost.
+  Needs the live Postgres and MySQL suites. Stands alone. Badge seen,
+  prompts read. (UI/UX plan U-13, phase 2)
+
+- **N-358** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  One command table, one palette. The same keys are written by hand in
+  `tui/help.go`, `KEYS` in `web/static/js/app.js:5283`, the README and the
+  menus. Put them in one Go package: id, name, keys per UI, where it
+  applies, and why it can't run now. **Decided 2026-12-22: F1 becomes the
+  palette** in both UIs, and an empty box shows the keys list, so nothing is
+  lost. Type "transp", press Enter, it runs. Tables, connections, consoles
+  and scripts are findable in the same box. A test fails when a command has
+  no entry. Keep the keystroke budgets in the tests. Large: several commits.
+  N-359 builds on it. (UI/UX plan U-14, phase 3)
+
+- **N-359** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  A toolbar in groups. Web: eleven controls of equal weight become `Run ▾`
+  (run, run all, explain, analyze) with Stop, then `New ▾` (query, design,
+  script, pipeline, job), then History and Runs, then the Assistant and
+  Learn toggles at the right; below 1100 px the last groups fold into `⋯`
+  instead of wrapping. TUI: at 100 columns and below the bar is nine bare
+  glyphs, and hovering one doesn't name it (`toolbarSpecs`,
+  `tui/layout.go:116`); when labels don't fit, keep them on Run, Stop, Copy
+  and Ask, and move the rest behind `⋯ More`. Hovering any button names it
+  in the status bar. After N-358. Seen. (UI/UX plan U-15, phase 3)
+
+- **N-360** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  Short messages near the action. In dbc web, "copied…" and "downloaded…"
+  appear only in the log. One quiet line at the bottom right for "copied 3×4
+  cells" and "downloaded x.csv"; errors stay until dismissed. The TUI uses
+  its status bar. The log still gets every line. Seen. (UI/UX plan U-16,
+  phase 3)
+
+- **N-361** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  A first run that leads somewhere. Today it is an empty editor and one line
+  of grey text, and the web's Monaco has no prompt where the TUI's editor
+  does. With no saved history, the results pane offers four actions: run a
+  sample on the demo, add a connection, start Postgres in Docker, open Learn
+  SQL (dbc web only until N-340). The web editor gets the TUI's prompt text.
+  Empty states elsewhere name the next step. Seen. (UI/UX plan U-17, phase
+  3)
+
+- **N-362** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  Keyboard reach in the web. No key moves from the editor to the grid, and
+  the grid has no find (`/` does nothing). `F6` and `Shift+F6` cycle
+  sidebar, editor, results and log, with a visible focus ring. `/` in the
+  grid finds, as in the TUI, with `n` and `N`. Seen; read. (UI/UX plan U-18,
+  phase 3)
+
+- **N-363** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  Get the rest of a cut result. Next to N-346's notice: `fetch 10,000`,
+  `fetch all` and `export all`. Each reruns the statement with another cap,
+  and only when it is a plain read. "Export all" streams to the file, so
+  memory doesn't grow with the result. After N-346. (UI/UX plan U-19, phase
+  4)
+
+- **N-364** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  Filter the rows in hand. Type to keep matching rows, or right-click a cell
+  for "only this value" and "not this value". It works on rows already
+  fetched and says so when the result was cut. Both grids already draw
+  through a display order, so a filter is a shorter order. Copy and export
+  follow the view. Keep the frame budgets in the tests. (UI/UX plan U-20,
+  phase 4)
+
+- **N-365** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  Selection totals. Selecting numbers shows `12 cells · sum 1,204.50 · avg
+  100.38 · min · max` in the results bar, in both UIs. Keep the frame
+  budgets in the tests. (UI/UX plan U-21, phase 4)
+
+- **N-366** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  Copy as SQL: `IN ('a','b')` from a column, and `INSERT` statements from
+  rows, quoted by the connection's dialect. (UI/UX plan U-22, phase 4)
+
+- **N-367** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  Columns that explain themselves. `model.Result` carries no types; add
+  them. Show the type under or beside the name, and mark keys when the
+  result is one table's preview. On a foreign key's value, "go to customers
+  42" opens that row in a new result tab. (UI/UX plan U-23, phase 4)
+
+- **N-368** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  Zoom the results in the web: `z`, as in the TUI, and a double-click on the
+  results bar. (UI/UX plan U-24, phase 4)
+
+- **N-369** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  Columns in the sidebar. A `▸` on a table opens its columns with types and
+  keys, from the schema completion already reads. Click inserts a name.
+  "Show columns" stays for the full listing. (UI/UX plan U-25, phase 5)
+
+- **N-370** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  Point at the error. Postgres sends the character position; mark it in both
+  editors and put the caret there on click. Where an engine names only a
+  token (`near "x"`), mark it when it occurs once in the statement, and
+  otherwise mark the statement. Needs the live Postgres suite. (UI/UX plan
+  U-26, phase 5)
+
+- **N-371** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  Parameters. A statement with `:name` or `$1` asks for values before it
+  runs, remembers the last ones per console, and binds them rather than
+  pasting text. The scanner has to tell `:name` from `::type`, strings and a
+  slice, so `sqlsplit` finds them. (UI/UX plan U-27, phase 5)
+
+- **N-372** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  A history worth searching. Record outcome, duration and row count (new
+  optional fields on `userdata.Entry`, so old files still read). Show the
+  full statement beside the list, mark failures, star a statement to keep
+  it, and add "run again" in a new tab. Show the database's name, not its
+  key (`shop.db-938973a1`). (UI/UX plan U-28, phase 5)
+
+- **N-373** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  The log folds to one line. At 80×24 the log takes 7 of 24 rows and the
+  grid shows 6 rows of data. Its last message stays visible, and it opens by
+  itself on an error. Seen. (UI/UX plan U-29, phase 6)
+
+- **N-374** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  Small windows get a layout, not a squeeze. Web below 700 px: the sidebar
+  becomes a drawer, and the toolbar is one row (three today). TUI below 100
+  columns: the sidebar starts folded unless the user chose otherwise, and
+  the assistant takes the work column instead of leaving a 22-column editor.
+  After N-359. Seen. (UI/UX plan U-30, phase 6)
+
+- **N-375** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  The plan starts at the plan. In dbc web the title, buttons, facts and
+  statement take about 250 px before the graph, which had about 90 px at
+  1440×900. Use one header row and fold the statement. Seen. (UI/UX plan
+  U-31, phase 6)
+
+- **N-376** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  Targets you can hit. In dbc web the sidebar's `+` and `‹` are 17×14 px,
+  and the log's buttons 16 px tall. Make them at least 24×24. Offer
+  "comfortable" and "compact" rows in the grid. Seen. (UI/UX plan U-32,
+  phase 6)
 
 ## Validate
 
@@ -756,6 +996,22 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-343** · raised `2026-1222-0505-uiux-improvement-plan` · value medium
+  Decide on the UI/UX plan, `ai_docs/plans/opus5.6-uiux-improv.md`: 32 items
+  (U-1 … U-32) in six phases. Only U-6 (side panes clear the topbar) and the
+  Learn button's part of U-8 are built. It needs the author's answers to
+  its four questions: which writes ask first, F1 as a command palette, `s`
+  in the TUI's grid sorting instead of sharing, and cell editing left to a
+  plan of its own. On acceptance, raise each accepted item here under its own
+  N-number and close this one. Phase 1 (U-1 … U-9) holds the defects seen on
+  screen and needs only the `s` answer (U-8), so it can start first: a
+  result cut at `max_rows` that dbc web shows and exports as if whole, a
+  failed connect that reads "ready", the sideways-scrolling F1 dialog, and the
+  active tab out of sight.
+  Updated `2026-1222-1011-learn-sql-update-json-design-triggers`: U-6 and the
+  Learn button done.
+  closed 2026-12-22, `2026-1222-1227-n343-uiux-plan-accepted`: accepted by the author, all six phases, each question answered as the plan recommended. "Risky" writes ask on every connection (N-356). F1 becomes the palette (N-358). `s` sorts in the TUI's grid and only `S` shares (N-352). Cell editing stays out, for a plan of its own to be considered after phase 2. The 31 items not yet built are N-346 … N-376 in U order (U-6 was done already); the plan holds the map, the order and the decisions.
 
 - **N-344** · raised `2026-1222-1011-learn-sql-update-json-design-triggers` · value low
   `TRIGGER`, `AFTER`, `BEFORE`, `INSTEAD`, `EACH` and `RAISE` aren't in the

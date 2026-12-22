@@ -4,10 +4,19 @@ Raised 2026-12-22. The ask: take a deep look at dbc's UI/UX and plan its
 improvement, with ease of use, intuitiveness, convenience and responsiveness
 as the keys.
 
-This is a plan. Nothing in it is built. Items are numbered U-1 to U-32 here;
-when the plan is accepted, each goes on the living list
-(`ai_docs/todo/next-list.md`) under its own N-number. Until then N-343 stands
-for the decision.
+**Accepted 2026-12-22**, all six phases (N-343, now closed). Items are numbered
+U-1 to U-32 here, and each one not yet built is on the living list
+(`ai_docs/todo/next-list.md`) under its own N-number. The list says what is
+done; this file holds the order, the evidence and the decisions.
+
+| Phase | On the list as |
+|---|---|
+| 1 · fix what misleads | U-1 … U-5 = N-346 … N-350 · U-6 done · U-7 … U-9 = N-351 … N-353 |
+| 2 · make writes safe | U-10 … U-13 = N-354 … N-357 |
+| 3 · make features findable | U-14 … U-18 = N-358 … N-362 |
+| 4 · results easier to work with | U-19 … U-24 = N-363 … N-368 |
+| 5 · queries easier to write | U-25 … U-28 = N-369 … N-372 |
+| 6 · fit the window | U-29 … U-32 = N-373 … N-376 |
 
 ## The one-paragraph version
 
@@ -257,14 +266,16 @@ a container that is in use (N-160). Already on the Roadmap and not repeated: a
 light/dark switch in the TUI (N-117), renaming result tabs there (N-219), the
 designer there (N-230), Learn SQL there (N-340).
 
-## Decisions for you
+## Decisions
 
-| Question | Recommended | Otherwise |
+Answered by the author on 2026-12-22.
+
+| Question | Decided | Turned down |
 |---|---|---|
-| Which writes ask by default (U-12)? | "risky" on every connection | Ask only on connections labelled production |
+| Which writes ask by default (U-12)? | "risky" on every connection | Ask only on connections labelled production; ask nothing by default |
 | F1 becomes the palette (U-14)? | Yes, with the keys list as what an empty box shows | Keep F1 for keys and give the palette its own chord |
-| `s` in the TUI's grid sorts instead of sharing (U-8)? | Yes. Sharing by accident sends rows out | Remove `s` from both |
-| Is cell editing in scope? | Not in this plan | A separate plan after phase 2 |
+| `s` in the TUI's grid sorts instead of sharing (U-8)? | Yes. Sharing by accident sends rows out | Remove `s` from both; leave it |
+| Is cell editing in scope? | Not in this plan. A plan of its own, considered after phase 2 | Raise that plan now |
 
 ## Order, and what depends on what
 

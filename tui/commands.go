@@ -87,6 +87,8 @@ func (m *Model) give(id string) (cmd tea.Cmd, used bool) {
 		m.focusSide(focusConns)
 	case "sidebar":
 		m.toggleSidebar()
+	case "log-fold":
+		return m.toggleLog(), true
 	case "keys":
 		m.openHelp()
 	case "quit":
@@ -153,6 +155,8 @@ func (m *Model) perform(c commands.Command) tea.Cmd {
 			m.resTab = tabPlan
 		}
 	case commands.Log:
+		m.syncLog()
+		m.logp.peek = true // on screen while it is used, folded or not
 		m.focus = focusLog
 	case commands.Conns:
 		if !m.focusSide(focusConns) {

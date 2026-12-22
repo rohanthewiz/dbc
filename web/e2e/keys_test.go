@@ -179,7 +179,7 @@ func palette(t *testing.T, e *env, p *rod.Page) {
 		// And another result in place of the BEGIN's, which rerun would rerun
 		"commit": `await ended()`, "rollback": `await ended()`,
 		"counts":  `document.getElementById("row-counts").click(); await idle()`, // or every later run counts too
-		"sidebar": `dbc.cmd.showSidebar()`, "theme": `dbc.cmd.toggleTheme()`,
+		"sidebar": `dbc.cmd.showSidebar()`, "theme": `dbc.cmd.toggleTheme()`, "log-fold": `dbc.cmd.toggleLog()`,
 		"design": `await until(() => dbc.state.tab.design); dbc.cmd.closeTab(); await until(() => !dbc.state.tab.design)`,
 		// the list must be gone before the text under it is replaced: Monaco
 		// throws on a row it draws late

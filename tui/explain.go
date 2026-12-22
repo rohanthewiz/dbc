@@ -67,6 +67,7 @@ func (m *Model) explainDone(ev *workspace.ExplainDone) tea.Cmd {
 		}
 		return nil
 	}
+	m.logSettled(ev.Conn)
 	v := m.showPlanOn(ev.Conn, ev.Plan)
 	m.logPlan(ev.Conn, ev.Plan, v.prev, ev.Elapsed)
 	m.notesTo(ev.Conn, ev.Notes)

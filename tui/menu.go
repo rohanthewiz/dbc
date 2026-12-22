@@ -524,6 +524,9 @@ func (m *Model) openLogMenu(x, y int) {
 	m.openMenu(x, y, []menuItem{
 		{label: "Copy log", key: menuKeyOf("copy-log"), act: func(m *Model) tea.Cmd { return m.copyLog() }},
 		{label: "Clear log", key: menuKeyOf("clear-log"), act: func(m *Model) tea.Cmd { return m.clearLog() }},
+		heading(""),
+		{label: pick(m.logFolded(), "Open the log", "Fold the log to one line"), key: menuKeyOf("log-fold"),
+			act: func(m *Model) tea.Cmd { return m.toggleLog() }},
 	})
 }
 

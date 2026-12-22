@@ -170,6 +170,17 @@
     } else {
       trim(lines);
     }
+    logged(key, level);
+  };
+
+  // logged tells app.js that a log changed: key's got a line of this level,
+  // or, with neither, that the shown one is another or was emptied. It folds
+  // the pane, and an error opens it.
+  const logged = (key, level) => { if (dbc.onLog) dbc.onLog(key, level); };
+  // logLast is the shown log's newest line: {at, text, level}, or null.
+  dbc.logLast = () => {
+    const l = linesOf(shownLog).at(-1);
+    return l ? { at: l.firstChild.textContent, text: l.lastChild.textContent, level: l.lastChild.className } : null;
   };
 
   // showLog puts log key on screen, its header naming it (title: the
@@ -191,6 +202,7 @@
     log.scrollTop = log.scrollHeight;
     const h = $("log-conn");
     if (h) h.textContent = title ? "· " + title : "";
+    logged();
   };
 
   // logText is the shown log as plain text, a line each: "HH:MM:SS message".
@@ -200,6 +212,7 @@
   dbc.clearLog = function () {
     linesOf(shownLog).length = 0;
     $("log").replaceChildren();
+    logged();
   };
 
   // moveLog moves log from's lines to log to — a script's log following

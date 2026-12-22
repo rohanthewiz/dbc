@@ -144,8 +144,9 @@ const (
 // splitter row, so mouseClick asks them before it asks the splitters.
 func (m *Model) drawLogControls(c *Canvas, r Rect) {
 	m.lay.logCopy, m.lay.logClear = Rect{}, Rect{}
+	m.lay.logFold = Rect{r.X + 1, r.Y, 3, 1} // the title's ▾, and the spaces about it
 	need := width(logCopyLabel) + width(logClearLabel) + 1
-	if r.W < width(m.logTitle())+need+8 {
+	if r.W < width(logFoldLabel+m.logTitle())+need+8 {
 		return // a narrow log keeps its title; the right-click menu has both
 	}
 	st := onBg(m.st.muted, m.st.base)
@@ -159,6 +160,8 @@ func (m *Model) drawLogControls(c *Canvas, r Rect) {
 // logControlAt runs the log control at (x, y), if any.
 func (m *Model) logControlAt(x, y int) (tea.Cmd, bool) {
 	switch {
+	case m.lay.logFold.Contains(x, y):
+		return m.toggleLog(), true
 	case m.lay.logCopy.Contains(x, y):
 		m.focus = focusLog
 		return m.copyLog(), true

@@ -475,6 +475,7 @@ func (m *Model) runDone(ev *workspace.RunDone) tea.Cmd {
 		}
 		return recount
 	}
+	m.logSettled(ev.Conn)
 	if ev.Bare { // Commit or Rollback: what is on screen stays (tx.go)
 		m.notesTo(ev.Conn, ev.Notes)
 		if onScreen {

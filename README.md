@@ -552,7 +552,7 @@ with no database picker.
 | results title | click `Results` / `◈ Plan` | switches the results pane between the grid and the plan |
 | result tabs (the results pane's bottom border) | click · right-click | shows that result · rerun its query, copy its query, pin or unpin, share with the assistant, close, close the unpinned ones (see [Result tabs](#result-tabs-and-the-log-per-connection)) |
 | ↻ after the result tab on screen | click | reruns its query into that tab, as `r` does (a statement that writes asks first) |
-| log title | click `⧉ copy` / `✕ clear` | copies the connection's log to the clipboard / empties it |
+| log title | click `▾` · `⧉ copy` / `✕ clear` | folds the log to one line (a click on the line opens it) · copies the connection's log to the clipboard / empties it |
 | plan | click / double-click / right-click | select a step (fold it) / step menu: copy, zoom the flame graph, ask the assistant |
 | plan | `▸`/`▾` beside a step | folds or unfolds it |
 | plan | chips | Tree · Flame · Insights, size by time / cost / rows, ▶ Analyze, ↗ Browser, ⧉ Copy |
@@ -591,6 +591,7 @@ dragging.
 | `Ctrl+T` | List the tables and views on the active connection |
 | `Ctrl+L` | Jump to the connections list |
 | `Ctrl+B` | Fold the sidebar away / bring it back (also the `‹` on the Connections box and the `›` left on the edge). Under 100 columns it starts folded; each choice is kept for windows of that size |
+| `Alt+M` | Fold the log to one line, its newest message / open it (also the `▾` on its title, and a click on the line). In a window under 30 rows it starts folded; each choice is kept for windows of that height. An error opens it until a run succeeds |
 | `F1` · `?` | The palette (`?` outside the editor and the assistant's input): type what to do — `transp`, `commit`, `csv` — or the name of a table, a connection, a console or a script, and `Enter` does it. What cannot run now is dim and says why. With nothing typed it is the list of every key; typing also finds the keys whose description holds the text (`Esc` clears, then closes). The status bar's hints follow the focused pane |
 | `x` | *(connections)* Disconnect without picking another connection. If the session has a transaction open, or settings or temp tables of its own, dbc asks first, because disconnecting loses them |
 | `r` | *(connections)* Refresh the active connection: read its databases, schemas and tables again, on the schema the list shows now. The session, and any transaction open on it, stays; if the tables cannot be read, the old list stays up |
@@ -2130,6 +2131,7 @@ file's connections are changed in the file. The TUI has the same form —
 | `e` · `a` · `y` · `Y` · `m` · `s` · `b` · `A` · `p` | in the plan: explain again · analyze · copy as text · the engine's own output · as Mermaid · save as an image or PDF · open as a page · ask the assistant · back to the results |
 | `Ctrl+Z` · `Ctrl+Shift+Z` · `Ctrl+A` | in the editor: undo · redo · select all |
 | `Alt+L` · `Ctrl+B` | the Learn SQL pane · hide the sidebar, and back |
+| `Alt+M` | fold the log to one line, its newest message, and back. In a window 600 px tall or less it starts folded, and an error opens it until a run succeeds |
 | `F1` or `?` | the palette, as in the TUI: type what to do (`transp`, `docker`, `light`) or the name of a table, a connection, a console or a script, and `Enter` does it; what cannot run now is dim and says why. With nothing typed it is every key, and typing finds those too: what a key does (`copy`), the key itself (`ctrl+e`) or a heading (`plan`) |
 
 On a Mac, `⌘` works wherever `Ctrl` is listed.

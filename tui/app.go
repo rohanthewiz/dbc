@@ -199,6 +199,10 @@ type Model struct {
 	// one. See sideFolded and foldSide.
 	sideHidden bool // roomy: folded away
 	sideShown  bool // narrow: brought back
+	// and the log folds to a line, by the same rule for a tall window and a
+	// short one (logfold.go)
+	logHidden bool // tall: folded
+	logShown  bool // short: opened
 	// layoutFile is where the pane sizes and the fold persist ("" under
 	// Options.NoPersist); see restoreLayout.
 	layoutFile string
@@ -972,6 +976,9 @@ func (m *Model) cycleFocus(d int) {
 			continue
 		}
 		if (f == focusConns || f == focusTables) && m.lay.conns.Empty() {
+			continue
+		}
+		if f == focusLog && m.lay.logR.Empty() { // folded, or no room for it
 			continue
 		}
 		m.focus = f

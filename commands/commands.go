@@ -128,6 +128,7 @@ var All = []Command{
 	{ID: "find", Name: "Find in the pane", Also: "search", TUI: "ctrl+f"},
 	{ID: "list-tables", Name: "List the tables and views as a result", TUI: "ctrl+t", Needs: needs(NeedConn)},
 	{ID: "sidebar", Name: "Hide or show the sidebar", Also: "toggle fold connections tables", TUI: "ctrl+b", Web: "ctrl+b"},
+	{ID: "log-fold", Name: "Fold the log to one line, or open it", Also: "messages hide show collapse toggle", TUI: "alt+m", Web: "alt+m"},
 	{ID: "theme", Name: "Switch between light and dark", Also: "theme colour color mode", Web: NoKey},
 	{ID: "keys", Name: "Every key", Also: "help shortcuts commands palette", TUI: "f1 ?", Web: "f1 ?"},
 	{ID: "quit", Name: "Quit dbc", Also: "exit close", TUI: "ctrl+q"},

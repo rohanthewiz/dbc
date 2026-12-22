@@ -1411,6 +1411,7 @@
   // server's.
   let logSeq = 0;       // the newest numbered line drawn
   let logHeld = null;   // live log events held while a catch-up is fetched
+  let logOld = false;   // the lines being drawn are a reload's: old news (foldLog)
 
   async function catchUpLog() {
     if (logHeld || !state.win) return; // one at a time; a second open finds the first's
@@ -1423,7 +1424,10 @@
       if (from > 0 && r.first > from + 1) {
         log("muted", "some log lines were missed while the stream was down (older than dbc web keeps)");
       }
-      for (const e of r.lines) drawLog({ type: "log", ws: e.ws, seq: e.seq, data: e.data });
+      logOld = from === 0;
+      try {
+        for (const e of r.lines) drawLog({ type: "log", ws: e.ws, seq: e.seq, data: e.data });
+      } finally { logOld = false; }
     } catch (_) { /* the stream's onerror says why; the next open tries again */ }
     const held = logHeld;
     logHeld = null;
@@ -1521,6 +1525,7 @@
         // is on no connection the page tracks, and never switches: its
         // runs are always its own.
         const here = sameConn(t, d);
+        if (d.ok) logSettled(logRoute(t, d));
         if (here) setStatus(d.status || (d.ok ? "done" : "failed"), d.ok ? "" : d.stopped ? "warn" : "err");
         else offScreen("run", d);
         if (here && d.hasResult) {
@@ -1546,6 +1551,7 @@
         setBusy(false);
         // its plan went to its own connection's (see "run"): loading "the
         // plan" now would fetch the one of the connection on screen
+        if (d.ok) logSettled(logRoute(t, d));
         if (!sameConn(t, d)) { offScreen("explain", d); break; }
         if (dbc.cmd.onExplain) dbc.cmd.onExplain(d);
         break;
@@ -4336,6 +4342,63 @@
     dbc.showLog(logKeyOf(t), !t ? "" : t.script || t.pipeline || t.job ? t.title : t.conn || "");
   }
 
+  // ── the log folded to one line ─────────────────────────────────────────
+  // Folded, the log is its header alone, with its newest message in it:
+  //
+  //   ▸ LOG · lite   15:24:10 connected to lite
+  //
+  // The TUI's rules (tui/logfold.go): what the user chose is kept apart for
+  // a tall window, which starts with the log open ("logFolded" in the
+  // layout), and a short one, which starts with it folded ("logOpen"). An
+  // error opens a folded log until a run on its connection succeeds; that
+  // changes neither.
+  const shortWin = matchMedia("(max-height: 600px)");
+  const logPick = { folded: false, open: false }; // the saved two
+  const logPeek = new Set(); // the logs an error has opened, by key
+
+  const logFolded = () => !logPeek.has(dbc.logKey()) && (shortWin.matches ? !logPick.open : logPick.folded);
+
+  let logDrawn = false; // drawLogFold is due at the next frame
+  function drawLogFold() {
+    if (logDrawn) return; // a burst of lines is drawn once
+    logDrawn = true;
+    requestAnimationFrame(() => {
+      logDrawn = false;
+      const fold = logFolded(), btn = $("log-fold"), last = $("log-last"), was = els.app.classList.contains("log-folded");
+      els.app.classList.toggle("log-folded", fold);
+      btn.setAttribute("aria-expanded", fold ? "false" : "true");
+      btn.title = (fold ? "Open the log (" : "Fold the log to one line (") + keyOf("log-fold") + ")";
+      const l = fold ? dbc.logLast() : null;
+      last.replaceChildren(...(l ? [el("span", "t", l.at), el("span", l.level, l.text)] : []));
+      last.title = l ? l.text : "";
+      if (was && !fold) els.log.scrollTop = els.log.scrollHeight;
+    });
+  }
+
+  function foldLog(fold) {
+    logPeek.delete(dbc.logKey()); // the user has decided
+    if (shortWin.matches) { logPick.open = !fold; saveLayout({ logOpen: fold ? "" : "1" }); }
+    else { logPick.folded = fold; saveLayout({ logFolded: fold ? "1" : "" }); }
+    drawLogFold();
+  }
+  dbc.cmd.toggleLog = () => foldLog(!logFolded());
+  // logSettled: a run on log key's connection has succeeded, so the error
+  // that opened the log is old news
+  const logSettled = (key) => { if (logPeek.delete(key)) drawLogFold(); };
+
+  dbc.onLog = (key, level) => {
+    // not the lines a reload brings back: those errors were seen
+    if (level === "err" && !logOld) logPeek.add(key);
+    // the holding log's lines went to this one (core.js showLog), and so did
+    // the error among them
+    if (dbc.logKey() !== "" && logPeek.delete("")) logPeek.add(dbc.logKey());
+    drawLogFold();
+  };
+  shortWin.addEventListener("change", drawLogFold);
+  $("log-fold").addEventListener("click", () => dbc.cmd.toggleLog());
+  // folded, the whole line opens it
+  els.logBox.addEventListener("click", (e) => { if (logFolded() && !e.target.closest("button")) foldLog(false); });
+
   $("log-copy").addEventListener("click", () => dbc.clip.copyText(dbc.logText(), "the log"));
   $("log-clear").addEventListener("click", () => dbc.clearLog());
 
@@ -5574,6 +5637,9 @@
     try {
       const layout = await api("GET", "/api/v1/layout");
       // the log first: the editor's ceiling is measured against it
+      logPick.folded = layout.logFolded === "1";
+      logPick.open = layout.logOpen === "1";
+      drawLogFold();
       if (Number(layout.logHeight) > 0) setLogHeight(Number(layout.logHeight));
       if (layout.editorHeight) setEditorHeight(Number(layout.editorHeight));
       if (Number(layout.sideWidth) > 0) setSideWidth(Number(layout.sideWidth));

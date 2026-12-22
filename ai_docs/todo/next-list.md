@@ -123,11 +123,6 @@ ten session docs in `ai_docs/claude_sessions/`
   it, and add "run again" in a new tab. Show the database's name, not its
   key (`shop.db-938973a1`). (UI/UX plan U-28, phase 5)
 
-- **N-373** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
-  The log folds to one line. At 80×24 the log takes 7 of 24 rows and the
-  grid shows 6 rows of data. Its last message stays visible, and it opens by
-  itself on an error. Seen. (UI/UX plan U-29, phase 6)
-
 - **N-375** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   The plan starts at the plan. In dbc web the title, buttons, facts and
   statement take about 250 px before the graph, which had about 90 px at
@@ -845,6 +840,12 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-373** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  The log folds to one line. At 80×24 the log takes 7 of 24 rows and the
+  grid shows 6 rows of data. Its last message stays visible, and it opens by
+  itself on an error. Seen. (UI/UX plan U-29, phase 6)
+  closed 2026-12-22, `SESSION`: the log folds to one line with its newest message, in both UIs: `Alt+M` (a command of the table, so F1 has it), the `▾` on its title, or a click on the line. A tall window starts with it open, a short one folded (under 30 rows in the TUI, 600 px and under in dbc web), and each choice is saved for windows of that height. An error opens a folded log until a run on its connection succeeds, changing neither choice; in a short terminal it then takes a quarter of the column, not its full height. A folded log is out of Tab's round, and its commands from the palette open it while they are used. At 80×24 the grid has 10 rows of data where it had 6. Also: a long unbroken word in the web log (a file path) is broken onto the next line instead of running past the edge. Checked: `tui/logfold_test.go`, the browser step "the log folds to one line" (1400×900, 1400×560, 420×560), screenshots in the dark theme, and all the suites but the live ones.
 
 - **N-374** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   Small windows get a layout, not a squeeze. Web below 700 px: the sidebar

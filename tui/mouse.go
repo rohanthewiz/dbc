@@ -266,6 +266,8 @@ func (m *Model) mouseClick(msg tea.MouseClickMsg) tea.Cmd {
 		}
 	case l.logR.Contains(x, y):
 		m.focus = focusLog
+	case l.logLine.Contains(x, y):
+		return m.toggleLog()
 	case l.chat.Contains(x, y):
 		m.focus = focusChat
 		return m.chatClick(x, y, n, shift)
@@ -385,6 +387,9 @@ func (m *Model) mouseMotion(msg tea.MouseMotionMsg) tea.Cmd {
 		}
 		return nil
 	}
+	if m.lay.logLine.Contains(x, y) {
+		m.hover.onBtn = btnLog
+	}
 	if _, ok := m.tabChipAt(x, y); ok {
 		m.hover.strip, m.hover.onStrip = [2]int{x, y}, true
 	}
@@ -424,6 +429,9 @@ func (m *Model) dragTo(x, y int) {
 			m.edFrac = max(0.1, min(float64(y-top+1)/float64(above), 0.9))
 		}
 	case dragSplitLog:
+		if m.logp.peek {
+			m.foldLog(false) // sized by hand: the user wants it open
+		}
 		m.logH = max(minLog, m.lay.status.Y-y)
 	case dragEditor:
 		m.editor.Drag(x, y)
@@ -614,6 +622,8 @@ func (m *Model) rightClick(x, y int) tea.Cmd {
 		m.openConnMenu(x, y, target)
 	case l.logR.Contains(x, y):
 		m.focus = focusLog
+		m.openLogMenu(x, y)
+	case l.logLine.Contains(x, y):
 		m.openLogMenu(x, y)
 	case l.chat.Contains(x, y):
 		m.focus = focusChat

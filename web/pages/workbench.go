@@ -178,8 +178,12 @@ func (p Workbench) Render() string {
 					// or clears it; #log holds its lines
 					b.SectionClass("logbox", "id", "logbox", "aria-label", "Log").R(
 						b.DivClass("loghead").R(
-							b.SpanClass("logtitle").T("Log"),
+							// folds the box to this one row, which then has the
+							// newest message in it (app.js foldLog)
+							b.ButtonClass("logbtn logtitle", "id", "log-fold", "type", "button", "aria-expanded", "true", "aria-controls", "log",
+								"title", tip("Fold the log to one line", "log-fold")).T("Log"),
 							b.SpanClass("logconn", "id", "log-conn").R(),
+							b.SpanClass("loglast", "id", "log-last", "aria-hidden", "true").R(), // #log says it aloud
 							b.ButtonClass("logbtn", "id", "log-copy", "type", "button",
 								"title", "Copy this connection's log").T("⧉ Copy"),
 							b.ButtonClass("logbtn", "id", "log-clear", "type", "button",

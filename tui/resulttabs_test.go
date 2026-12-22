@@ -352,7 +352,7 @@ func TestLogPerConnection(t *testing.T) {
 	if m.logFor != "" || !strings.Contains(logText(m), "disconnected from demo-sqlite") {
 		t.Fatalf("disconnected: log %q: %s", m.logFor, logText(m))
 	}
-	if line := frame(m).Line(m.lay.logR.Y); !strings.Contains(line, "─ Log ─") {
+	if line := frame(m).Line(m.lay.logR.Y); !strings.Contains(line, "─ ▾ Log ─") {
 		t.Error("the holding log should be titled plain Log")
 	}
 	m.log(logWarn, "said while on nothing")

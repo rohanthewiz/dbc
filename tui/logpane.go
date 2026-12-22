@@ -21,6 +21,10 @@ type logPane struct {
 	follow bool // pinned to the newest line
 	view   Rect
 	total  int // visual rows at the last draw
+	// peek: opened by an error, or by a command of its own, though the log
+	// is folded (logfold.go). It lasts until the next run that succeeds, or
+	// until the user folds or opens the log
+	peek bool
 
 	// rows is lines[:len(nrows)] wrapped at width rowsW, and nrows how
 	// many rows each of those lines wrapped to. The frame is redrawn on
@@ -69,6 +73,9 @@ const logMaxLines = 2000
 func newLogPane() *logPane { return &logPane{follow: true, mark: -1} }
 
 func (l *logPane) add(kind logKind, text string) {
+	if kind == logErr {
+		l.peek = true
+	}
 	// one message per line: a multi-line error keeps its shape
 	for i, part := range strings.Split(strings.TrimRight(text, "\n"), "\n") {
 		k := kind
@@ -106,6 +113,7 @@ func (l *logPane) trim() {
 // clear empties the log and pins the view back to the newest line.
 func (l *logPane) clear() {
 	l.lines, l.top, l.follow, l.total = nil, 0, true, 0
+	l.peek = false
 	l.rows, l.nrows = nil, nil
 	l.mark = -1
 }
@@ -115,6 +123,7 @@ func (l *logPane) clear() {
 func (l *logPane) take(from *logPane) {
 	l.lines = append(l.lines, from.lines...)
 	l.trim()
+	l.peek, from.peek = l.peek || from.peek, false
 	from.lines, from.rows, from.nrows = nil, nil, nil
 }
 

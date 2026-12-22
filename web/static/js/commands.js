@@ -78,6 +78,7 @@
     counts: side(() => $("row-counts").click()),
     "show-plan": () => dbc.cmd.showPlan(),
     "copy-log": () => dbc.clip.copyText(dbc.logText(), "the log"),
+    "log-fold": () => dbc.cmd.toggleLog(),
     "clear-log": () => dbc.clearLog(),
   };
 

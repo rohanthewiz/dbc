@@ -24,6 +24,10 @@ type Layout struct {
 	SideHidden bool    `json:"side_hidden,omitempty"`
 	// SideShown: brought back in a narrow window, which starts without it
 	SideShown bool `json:"side_shown,omitempty"`
+	// LogFolded: the log folded to one line in a tall window, which starts
+	// with it open. LogShown: opened in a short one, which starts without
+	LogFolded bool `json:"log_folded,omitempty"`
+	LogShown  bool `json:"log_shown,omitempty"`
 
 	// ChatRecentFolded folds the assistant's empty-pane list of recent
 	// conversations down to its header.

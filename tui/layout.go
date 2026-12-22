@@ -40,6 +40,7 @@ type layout struct {
 	editor        Rect
 	results       Rect
 	logR          Rect
+	logLine       Rect // the log folded to one line: one of the two is empty
 	chat          Rect // zero when the assistant is closed
 	status        Rect
 
@@ -65,6 +66,7 @@ type layout struct {
 	rtabChips         []rtabChip
 	rtabRerun         Rect
 	logCopy, logClear Rect
+	logFold           Rect // the ▾ of the open log's title
 
 	// noteAct is the control of the note over the results grid: ■ Stop
 	// while a run is going, ✕ on a failure (runnote.go). Zero without one.
@@ -115,6 +117,7 @@ const (
 	btnAssistant
 	btnMore
 	btnConn
+	btnLog // not on the toolbar: the folded log's line, named on hover like the buttons
 )
 
 // buttonSpec is a toolbar button. Its label is as long as the terminal has
@@ -197,10 +200,10 @@ func (m *Model) foldSide(fold bool) bool {
 	return !m.sideFolded()
 }
 
-// leaveFolded moves the keyboard to the editor when the sidebar that had it
-// is folded, so it never sits on a pane that is not drawn.
+// leaveFolded moves the keyboard to the editor when the sidebar, or the log,
+// that had it is folded, so it never sits on a pane that is not drawn.
 func (m *Model) leaveFolded() {
-	if m.sideFolded() && (m.focus == focusConns || m.focus == focusTables) {
+	if m.sideFolded() && (m.focus == focusConns || m.focus == focusTables) || m.logFolded() && m.focus == focusLog {
 		m.focus = focusEditor
 	}
 }
@@ -298,21 +301,18 @@ func (m *Model) computeLayout() layout {
 	}
 	cw := x1 - x0
 
-	logH := m.logH
-	if mainH < 16 {
-		logH = 0 // a short terminal gives the log's rows to the grid
-	}
-	logH = max(0, min(logH, mainH-2*minPaneH))
-	if logH > 0 {
-		logH = max(logH, minLog)
-		l.logR = Rect{x0, mainY + mainH - logH, cw, logH}
-		l.splitLog = Rect{x0, l.logR.Y, cw, 1}
-	}
-	if m.resZoom {
+	logH := m.logRows(mainH)
+	switch {
+	case m.resZoom:
 		// z: the results pane takes the column; the editor keeps a few
 		// lines so the statement being studied stays in sight
 		logH = 0
-		l.logR, l.splitLog = Rect{}, Rect{}
+	case logH > 0:
+		l.logR = Rect{x0, mainY + mainH - logH, cw, logH}
+		l.splitLog = Rect{x0, l.logR.Y, cw, 1}
+	case mainH > 2*minPaneH:
+		logH = 1
+		l.logLine = Rect{x0, mainY + mainH - 1, cw, 1}
 	}
 	above := mainH - logH
 	edH := int(m.edFrac * float64(above))
@@ -413,6 +413,8 @@ func (m *Model) buttonTip(id btnID) string {
 		return "Explain, export, history, scripts, tables, and every other command"
 	case btnConn:
 		return "The tab's connection: switch it, refresh it, leave it"
+	case btnLog:
+		return "Open the log  " + menuKeyOf("log-fold")
 	}
 	for _, s := range toolbarSpecs {
 		if s.id != id {
@@ -629,9 +631,9 @@ func (m *Model) drawWork(c *Canvas) (cur, complAt *caret) {
 	m.drawResultsTabs(c, l.results, partsWidth(sets))
 	m.drawResultSets(c, l.results, sets)
 	m.drawResultTabs(c, l.results)
-	m.lay.logCopy, m.lay.logClear = Rect{}, Rect{}
+	m.lay.logCopy, m.lay.logClear, m.lay.logFold = Rect{}, Rect{}, Rect{}
 	if !l.logR.Empty() {
-		m.drawPane(c, l.logR, m.logTitle(), focusLog, m.st.base, func(s Surface) {
+		m.drawPane(c, l.logR, logFoldLabel+m.logTitle(), focusLog, m.st.base, func(s Surface) {
 			p := m.withFind(m.lfind, s, m.focus == focusLog, func(s Surface) {
 				m.logp.draw(s, m.st, m.st.base)
 			})
@@ -640,6 +642,9 @@ func (m *Model) drawWork(c *Canvas) (cur, complAt *caret) {
 			}
 		})
 		m.drawLogControls(c, l.logR)
+	}
+	if !l.logLine.Empty() {
+		m.drawLogLine(c.Sub(l.logLine))
 	}
 	return cur, complAt
 }
@@ -978,6 +983,7 @@ func (m *Model) restoreLayout(l userdata.Layout) {
 		m.edFrac = l.EdFrac
 	}
 	m.sideHidden, m.sideShown = l.SideHidden, l.SideShown
+	m.logHidden, m.logShown = l.LogFolded, l.LogShown
 	m.chat.recentFolded = l.ChatRecentFolded
 	m.savedLayoutTabs, m.savedActiveTab, m.savedLayoutGroups = l.Tabs, l.ActiveTab, l.Groups
 	for _, c := range l.NoAutoGroup {
@@ -992,6 +998,7 @@ func (m *Model) restoreLayout(l userdata.Layout) {
 func (m *Model) saveLayout() {
 	_ = userdata.SaveLayout(m.layoutFile, userdata.Layout{
 		SideW: m.sideW, ChatW: m.chatW, LogH: m.logH, EdFrac: m.edFrac, SideHidden: m.sideHidden, SideShown: m.sideShown,
+		LogFolded: m.logHidden, LogShown: m.logShown,
 		ChatRecentFolded: m.chat.recentFolded, Tabs: m.savedTabs(), ActiveTab: m.curTab,
 		Groups: m.savedGroups(), NoAutoGroup: m.savedNoAutoGroup(),
 	})

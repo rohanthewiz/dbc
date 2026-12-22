@@ -846,7 +846,22 @@ button.primary { border-color: var(--accent); }
   color: var(--muted);
   border-bottom: 1px solid var(--line);
 }
-.logtitle { text-transform: uppercase; letter-spacing: .04em; }
+.logtitle { text-transform: uppercase; letter-spacing: .04em; margin-left: -6px; }
+.logtitle::before { content: "▾ "; }
+/* folded to its header, with the newest message in it (app.js foldLog). The
+   lines are clipped away rather than display: none, as .sr-only is: #log is
+   the live region that says them */
+.loglast { display: none; }
+.app.log-folded .logbox { flex: 0 0 auto; position: relative; cursor: pointer; }
+.app.log-folded .logtitle::before { content: "▸ "; }
+.app.log-folded .loghead { border-bottom: 0; padding: 3px 8px 3px 12px; }
+.app.log-folded .logconn { flex: none; max-width: 30%; }
+.app.log-folded .loglast {
+  display: block; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--fg);
+}
+.app.log-folded #log-copy, .app.log-folded #log-clear, .app.log-folded #log-split { display: none; }
+.app.log-folded .log { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .logconn { color: var(--accent); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .logbtn { font-size: 11px; padding: 0 6px; border: 0; background: none; color: var(--muted); border-radius: 3px; }
 .logbtn:hover { color: var(--fg); background: var(--sel); }
@@ -857,13 +872,13 @@ button.primary { border-color: var(--accent); }
   padding: 4px 12px;
   font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-.log div { white-space: pre-wrap; }
-.log .t { color: var(--muted); margin-right: 8px; }
-.log .ok { color: var(--accent); }
-.log .warn { color: var(--warn); }
-.log .err { color: var(--err); }
-.log .accent { color: var(--accent); }
-.log .muted { color: var(--muted); }
+.log div { white-space: pre-wrap; overflow-wrap: anywhere; } /* a long path is broken, not cut */
+.log .t, .loglast .t { color: var(--muted); margin-right: 8px; }
+.log .ok, .loglast .ok { color: var(--accent); }
+.log .warn, .loglast .warn { color: var(--warn); }
+.log .err, .loglast .err { color: var(--err); }
+.log .accent, .loglast .accent { color: var(--accent); }
+.log .muted, .loglast .muted { color: var(--muted); }
 
 .statusbar {
   grid-area: foot;

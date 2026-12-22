@@ -124,6 +124,7 @@ var Sections = []Section{
 		{UI: Web, Keys: "{learn}", What: "Learn SQL: the interactive SQL course, in a pane beside the editor — and back"},
 		{UI: TUI, Keys: "{sidebar}", What: "hide the sidebar — and back (or click ‹ / ›)"},
 		{UI: Web, Keys: "{sidebar}", What: "hide the sidebar — and back"},
+		{Keys: "{log-fold}", What: "fold the log to one line — and back"},
 		{UI: TUI, Keys: "{connections}", What: "the connections list"},
 		{UI: TUI, Keys: "{agents}", What: "(inside Cats) hand the statement to an agent pane"},
 		{UI: TUI, Keys: "Tab · ⇧Tab", What: "next · previous pane"},

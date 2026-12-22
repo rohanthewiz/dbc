@@ -395,13 +395,20 @@ func (s *S) WithCSV(o export.CSVOptions) *S {
 //		err := s.Export(set, "csv", fmt.Sprintf("report-%d.csv", i+1))
 //		…
 //	}
+//
+// A result cut at max_rows (r.Truncated) is written as it is, and the
+// script output then says that the file is incomplete. s.Reader reads
+// every row.
 func (s *S) Export(r *Result, format, path string) error {
 	f, err := export.ParseFormat(format)
 	if err != nil {
 		return err
 	}
 	if strings.TrimSpace(path) == "" {
-		return export.ToClipboard(r, f)
+		if err = export.ToClipboard(r, f); err == nil {
+			s.noteCut(r, "the copy on the clipboard")
+		}
+		return err
 	}
 	// through s.Path, as csv.write's path goes through Env.Path: dbc's own
 	// file writers follow files_dir, so an export a script names relatively
@@ -421,5 +428,16 @@ func (s *S) Export(r *Result, format, path string) error {
 	if err = export.ToFileWith(r, f, path, s.csv); err != nil {
 		return serr.Wrap(err, "format", format)
 	}
+	s.noteCut(r, path)
 	return nil
+}
+
+// noteCut says in the script output that what was just exported is not all
+// of its query's rows, when r was cut at max_rows. A CSV has nowhere to say
+// it, and a script's own "wrote report.csv (1000 rows)" reads as the whole
+// report; the UIs say as much of their exports (export.CutNote).
+func (s *S) noteCut(r *Result, what string) {
+	if r != nil && r.Truncated {
+		s.Print("note: %s is %s of its query, cut at max_rows (s.Reader reads them all)", what, export.CutNote(len(r.Rows)))
+	}
 }

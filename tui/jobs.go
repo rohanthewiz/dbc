@@ -13,6 +13,7 @@ import (
 	"github.com/rohanthewiz/serr"
 
 	"github.com/rohanthewiz/dbc/config"
+	"github.com/rohanthewiz/dbc/export"
 	"github.com/rohanthewiz/dbc/jobs"
 	"github.com/rohanthewiz/dbc/pipeline"
 	"github.com/rohanthewiz/dbc/script"
@@ -300,7 +301,11 @@ func (m *Model) landPreview(e *jobs.Preview) {
 		return
 	}
 	t.done = true
-	m.logf(logInfo, "%s: %s in %s (⌥%d goes there)", title, plural(r.RowCount(), "row"), t.title, slices.Index(m.tabs, t)+1)
+	rows := plural(r.RowCount(), "row")
+	if r.Truncated {
+		rows = export.CutRows(r.RowCount()) // the preview's limit: the source sent more
+	}
+	m.logf(logInfo, "%s: %s in %s (⌥%d goes there)", title, rows, t.title, slices.Index(m.tabs, t)+1)
 }
 
 // ---------------------------------------------------------------------------

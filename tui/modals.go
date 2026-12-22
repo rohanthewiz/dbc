@@ -162,6 +162,12 @@ func (e *exportModal) draw(m *Model, s Surface) *caret {
 	e.pathRect = field.Rect()
 	fb := m.st.raised
 	cx, cy, ok := e.path.Draw(field, m.st, fb, [2]int{}, true)
+	// said before the file is written, not only in the log after: a cut
+	// result is the one thing here the user may want to go back and fix
+	// (raise max_rows, narrow the query) rather than save
+	if r := m.grid.res; r != nil && r.Truncated {
+		s.Put(1, 6, "▲ "+export.CutNote(len(r.Rows))+" — "+export.CutRest(r), onBg(m.st.warn, bg))
+	}
 
 	y := s.H() - 1
 	e.copyBtn = chip(s, 1, y, " ⧉ Copy to clipboard ", pick(e.hoverBtn == 0, m.st.buttonHover, m.st.buttonHot))

@@ -583,18 +583,26 @@ func (g *grid) Selected(whole bool) (r *model.Result, what string) {
 
 // selectedPiece is Selected, taken but not yet built: what a copy or an
 // export carries off the event loop (piece).
+//
+// Of a result cut at max_rows, a piece with every row says it is not all
+// of them: "the result (incomplete: the first 1,000 rows)", and the same
+// after the size of a range over every row the grid shows, which is the
+// whole result picked by hand. A smaller range is just what was picked.
 func (g *grid) selectedPiece(whole bool) *piece {
 	if g.res == nil || g.Cols() == 0 {
 		return nil
 	}
 	if whole || g.Rows() == 0 {
-		what := fmt.Sprintf("the result (%d rows)", len(g.order))
+		size := fmt.Sprintf("%d rows", len(g.order))
+		if g.res.Truncated {
+			size = export.CutNote(len(g.order))
+		}
 		if n := g.HiddenCount(); n > 0 {
 			// said out loud, so a shared table missing a column is never a
 			// surprise to the person who hid it last week
-			what = fmt.Sprintf("the result (%d rows, %s hidden)", len(g.order), plural(n, "column"))
+			size += ", " + plural(n, "column") + " hidden"
 		}
-		return g.piece(0, 0, max(len(g.order)-1, 0), g.Cols()-1, what)
+		return g.piece(0, 0, max(len(g.order)-1, 0), g.Cols()-1, "the result ("+size+")")
 	}
 	r0, c0, r1, c1 := g.bounds()
 	rows, cols := r1-r0+1, c1-c0+1
@@ -602,7 +610,11 @@ func (g *grid) selectedPiece(whole bool) *piece {
 	case rows == 1 && cols == 1:
 		return g.piece(r0, c0, r1, c1, fmt.Sprintf("%s of row %d", g.colName(c0), r0+1))
 	default:
-		return g.piece(r0, c0, r1, c1, fmt.Sprintf("%d×%d cells", rows, cols))
+		what := fmt.Sprintf("%d×%d cells", rows, cols)
+		if g.res.Truncated && rows == g.Rows() {
+			what += " (" + export.CutNote(rows) + ")"
+		}
+		return g.piece(r0, c0, r1, c1, what)
 	}
 }
 

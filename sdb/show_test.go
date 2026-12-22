@@ -1,6 +1,8 @@
 package sdb
 
 import (
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/rohanthewiz/dbc/model"
@@ -87,5 +89,30 @@ func TestShowEverySet(t *testing.T) {
 	s.Show(&one)
 	if len(got) != 1 || got[0].Columns[0] != "a" {
 		t.Errorf("the first set alone gave %d results", len(got))
+	}
+}
+
+// TestExportSaysCut is N-346 for scripts: s.Export of a result cut at
+// max_rows writes it and says in the script output that the file is not all
+// of the query's rows. A whole result's export says nothing.
+func TestExportSaysCut(t *testing.T) {
+	var out []string
+	s := New(nil, nil, func(m string) { out = append(out, m) })
+	r := &model.Result{Columns: []string{"a"}, Rows: [][]string{{"1"}, {"2"}}}
+	path := filepath.Join(t.TempDir(), "r.csv")
+	if err := s.Export(r, "csv", path); err != nil || len(out) != 0 {
+		t.Fatalf("a whole result: %v, said %q", err, out)
+	}
+	r.Truncated = true
+	if err := s.Export(r, "csv", path); err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 1 || !strings.Contains(out[0], path+" is incomplete: the first 2 rows of its query") {
+		t.Errorf("a cut result: said %q", out)
+	}
+	// nothing was written, so there is nothing to call incomplete
+	out = nil
+	if err := s.Export(r, "nope", path); err == nil || len(out) != 0 {
+		t.Errorf("a failed export: %v, said %q", err, out)
 	}
 }

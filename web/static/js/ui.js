@@ -12,7 +12,8 @@
   //   {label, key, act}     a row; key is the shortcut shown on the right
   //   {label, why}          a row that cannot run now; clicking it says why
   //                         in the log instead of silently doing nothing
-  //   {head: "copy as"}     a heading ("" draws a separator)
+  //   {head: "copy as"}     a heading ("" draws a separator); with
+  //                         warn: true, a caution about the rows under it
   //
   // One menu is open at a time. It closes on a pick, Esc, a click outside,
   // a scroll or a resize. ↑↓ and Enter drive it from the keyboard.
@@ -35,7 +36,7 @@
     const rows = [];
     for (const it of items) {
       if (it.head !== undefined) {
-        node.append(it.head ? el("div", "mhead", it.head) : el("div", "msep"));
+        node.append(it.head ? el("div", "mhead" + (it.warn ? " warn" : ""), it.head) : el("div", "msep"));
         continue;
       }
       const b = el("button", { class: "mitem" + (it.why ? " off" : ""), type: "button", role: "menuitem" },

@@ -90,6 +90,7 @@ func TestWeb(t *testing.T) {
 		{"a page on another port is refused", otherPortRefused},
 		{"a stale completion request is aborted", staleCompletionAborted},
 		{"long values: heads in the grid, whole in Inspect", longValues},
+		{"a cut result says so", cutResult},
 		{"a11y: dialogs keep Tab, the grid's roles, the status spoken, contrast, topbar, retried pages", a11yBasics},
 		{"completion docs on demand", completionDocs},
 		{"learn sql: the course pane", learnSQL},

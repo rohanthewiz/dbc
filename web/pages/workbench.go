@@ -119,14 +119,19 @@ func (p Workbench) Render() string {
 							// a script run's results, when it showed more than one:
 							// "Result 1 · 2 · 3" (app.js drawSets)
 							b.SpanClass("rsets", "id", "rsets", "hidden", "hidden", "role", "group", "aria-label", "The script's results").R(),
-							b.SpanClass("grid-info", "id", "grid-info", "aria-live", "polite").R(),
-							b.DivClass("ractions").R(
-								// a toggle: aria-pressed carries its state, for the
-								// CSS that lights it and for a screen reader
-								b.Button("id", "flip-btn", "type", "button", "aria-pressed", "false",
-									"title", "Transpose: each row becomes a column — copies and exports follow (t)").T("⇄ Transpose"),
-								b.Button("id", "copy-btn", "type", "button", "title", "Copy the result or the selection").T("⧉ Copy ▾"),
-								b.Button("id", "export-btn", "type", "button", "title", "Download the result (Ctrl+E)").T("⤓ Export ▾"),
+							// what the grid holds, and what can be done with it: one
+							// item of the bar, so that when a cut result's notice
+							// needs a second line the two go there together (app.css)
+							b.DivClass("rend").R(
+								b.SpanClass("grid-info", "id", "grid-info", "aria-live", "polite").R(),
+								b.DivClass("ractions").R(
+									// a toggle: aria-pressed carries its state, for the
+									// CSS that lights it and for a screen reader
+									b.Button("id", "flip-btn", "type", "button", "aria-pressed", "false",
+										"title", "Transpose: each row becomes a column — copies and exports follow (t)").T("⇄ Transpose"),
+									b.Button("id", "copy-btn", "type", "button", "title", "Copy the result or the selection").T("⧉ Copy ▾"),
+									b.Button("id", "export-btn", "type", "button", "title", "Download the result (Ctrl+E)").T("⤓ Export ▾"),
+								),
 							),
 						),
 						b.DivClass("rpane", "id", "rpane-results").R(

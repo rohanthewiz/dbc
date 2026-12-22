@@ -64,6 +64,27 @@ func TestProject(t *testing.T) {
 	}
 }
 
+// A copy of every row of a cut result is cut too, in any order and with
+// columns left out, so that its export can say so (N-346). A part of it is
+// what was picked, not a cut; and a whole result stays whole.
+func TestProjectCarriesTheCut(t *testing.T) {
+	all := make([]int, len(pets().Rows))
+	for i := range all {
+		all[i] = len(all) - 1 - i
+	}
+	cut := pets()
+	cut.Truncated = true
+	if !Project(cut, all, []int{1}).Truncated {
+		t.Error("every row of a cut result should be marked cut")
+	}
+	if Project(cut, all[1:], []int{1}).Truncated {
+		t.Error("a part of a cut result is not itself cut")
+	}
+	if Project(pets(), all, []int{1}).Truncated {
+		t.Error("a whole result came out marked cut")
+	}
+}
+
 // A multi-statement run reports which statement it is on.
 func TestRunProgress(t *testing.T) {
 	w := newTestWorkspace(t)

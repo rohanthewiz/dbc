@@ -667,3 +667,62 @@ func TestTabHistoryScopedToTheDatabase(t *testing.T) {
 	}
 	e.api("GET", "/api/v1/ws/nope/history", "", 404)
 }
+
+// A result cut at max_rows says so wherever it is shown or leaves (N-346):
+// the page is told, with where the rest is; a copy of every row, whole or
+// picked by hand, says "incomplete" in place of its count, and an exported
+// HTML page says so in its summary. A smaller range is what was picked.
+func TestGridSaysCut(t *testing.T) {
+	e := newTestEnv(t)
+	e.srv.cfg.MaxRows = 5
+	id, s := e.connected()
+	run := e.runAndWait(id, s, "SELECT id, name FROM cats ORDER BY id") // 8 cats
+	if len(run.ResultTabs) != 1 || !run.ResultTabs[0].Truncated {
+		t.Errorf("the result tab should be marked cut: %+v", run.ResultTabs)
+	}
+	pg := e.page(id, "")
+	if !pg.Truncated || pg.More != "more on the server" || pg.Rows != 5 {
+		t.Fatalf("page: truncated %v, more %q, %d rows", pg.Truncated, pg.More, pg.Rows)
+	}
+
+	what := func(rest string) string {
+		t.Helper()
+		return decodeData[copyOut](t, e.api("POST", "/api/v1/ws/"+id+"/copy",
+			`{"seq":`+itoa(pg.Seq)+`,"sort":-1,`+rest+`}`, 200)).What
+	}
+	for _, c := range []struct{ req, want string }{
+		{`"cols":[0,1],"format":"csv"`, "the result (incomplete: the first 5 rows) as CSV"},
+		{`"cols":[1],"hidden":1,"format":"html"`, "the result (incomplete: the first 5 rows, 1 column hidden) as a table"},
+		{`"cols":[0,1],"rows":[0,4],"format":"plain"`, "5×2 cells (incomplete: the first 5 rows)"},
+		{`"cols":[0,1],"rows":[0,3],"format":"plain"`, "4×2 cells"},
+		{`"cols":[0,1],"rows":[2,2],"row":true,"format":"plain"`, "row 3"},
+	} {
+		if got := what(c.req); got != c.want {
+			t.Errorf("copy {%s}: %q, want %q", c.req, got, c.want)
+		}
+	}
+
+	// every row SHOWN is every row the user can pick, under a display cap too
+	e.srv.cfg.MaxDisplayRows = 3
+	if got := what(`"cols":[0,1],"rows":[0,2],"format":"plain"`); got != "3×2 cells (incomplete: the first 3 rows)" {
+		t.Errorf("every shown row: %q", got)
+	}
+
+	tb, _ := e.srv.hub.get(id)
+	r, _, err := e.srv.slice(tb, viewReq{Seq: pg.Seq, Sort: -1, Cols: []int{0, 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if html, err := export.Render(r, export.HTML); err != nil || !strings.Contains(html, "(truncated)") {
+		t.Errorf("the exported page should say it is cut (%v)", err)
+	}
+
+	// a whole result has none of it
+	e.runAndWait(id, s, "SELECT id FROM cats WHERE id < 4")
+	if pg = e.page(id, ""); pg.Truncated || pg.More != "" {
+		t.Errorf("a whole result: truncated %v, more %q", pg.Truncated, pg.More)
+	}
+	if got := what(`"cols":[0],"format":"csv"`); got != "the result (3 rows) as CSV" {
+		t.Errorf("a whole result's copy: %q", got)
+	}
+}

@@ -1304,7 +1304,12 @@ Two cases are read to the end as before:
 - a statement that writes or leaves state, such as `DELETE … RETURNING` or
   `SELECT set_config(…)` per row, so all of its work still happens.
 
-The log line says `1000 rows (truncated at max_rows)`.
+A cut result says so wherever it is shown or leaves dbc. The results bar (the
+pane's title in the TUI) reads `first 1,000 rows · more on the server`, in the
+warning colour, and the log `1000 rows (truncated at max_rows)`. The export
+dialog says `incomplete: the first 1,000 rows` before the file is written, and
+the log line of an export or a whole-result copy says it after. A script's
+`s.Export` of one says it in the script output.
 
 Hidden columns are a view of the result, and copies and exports take that
 view (so does the assistant): hide the noisy columns, then copy the table

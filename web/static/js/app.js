@@ -3972,12 +3972,13 @@
   const CARD_LINES = 12;   // the statement's lines shown before "… N more lines"
   const CARD_CHARS = 1600; // and its characters: a one-line 10 KB INSERT wraps into a wall
 
-  // resultWhat is what a tab holds, in words: "19 rows", "3 rows
-  // affected", "2 results shown".
+  // resultWhat is what a tab holds, in words: "19 rows", "first 1,000
+  // rows" (cut at max_rows), "3 rows affected", "2 results shown".
   function resultWhat(r) {
     if (r.released) return "released"; // its rows went while the browser tab was closed (N-335)
     return r.exec ? dbc.plural(r.affected || 0, "row") + " affected"
-      : r.shows ? dbc.plural(r.shows, "result") + " shown" : dbc.plural(r.rows, "row");
+      : r.shows ? dbc.plural(r.shows, "result") + " shown"
+        : r.truncated ? dbc.firstRows(r.rows) : dbc.plural(r.rows, "row");
   }
 
   // stmtPreview is workspace.Preview: the statement's whitespace

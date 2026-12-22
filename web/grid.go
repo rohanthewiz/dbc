@@ -151,10 +151,18 @@ type resultPage struct {
 	Widths  []int    `json:"widths"`  // auto widths, in characters, capped
 	Content []int    `json:"content"` // content widths for "fit", up to cellClip (past the page's MAX_CH)
 
-	Total int  `json:"total"` // display rows: the result's rows, max_display_rows applied
-	Rows  int  `json:"rows"`  // the result's rows
-	Sort  int  `json:"sort"`  // the result column sorted on, -1 for none
-	Desc  bool `json:"desc"`
+	Total int `json:"total"` // display rows: the result's rows, max_display_rows applied
+	Rows  int `json:"rows"`  // the result's rows
+	// Truncated: the result was cut (at max_rows), so Rows is not all there
+	// is, and the page says so in the results bar, before an export and in
+	// what it logs of one. More is where the rest is, in words
+	// (export.CutRest). Not to be confused with Cut below, which is about
+	// long values.
+	Truncated bool   `json:"truncated,omitempty"`
+	More      string `json:"more,omitempty"`
+
+	Sort int  `json:"sort"` // the result column sorted on, -1 for none
+	Desc bool `json:"desc"`
 	// RerunOf is the seq of the result this one replaced as a rerun of its
 	// tab's statement, 0 otherwise: the grid keeps its sort across a rerun
 	// of the result it was showing, and starts any other new result
@@ -193,6 +201,9 @@ func (s *Server) handleResult(ctx rweb.Context) error {
 		From: from, Cells: make([][]*string, 0, to-from),
 	}
 	pg.Widths, pg.Content = v.widths, v.content
+	if r.Truncated {
+		pg.Truncated, pg.More = true, export.CutRest(r)
+	}
 	for d := from; d < to; d++ {
 		ri := v.order[d]
 		row := make([]*string, len(r.Columns))
@@ -342,7 +353,12 @@ func (req viewReq) firstRow() int {
 // slice resolves a viewReq to the Result it names and the words for the
 // log — the TUI's words (grid.Selected), so the two logs read alike:
 // "the result (8 rows, 1 column hidden)", "name of row 3", "2×3 cells".
-func (t *tab) slice(req viewReq) (*model.Result, string, error) {
+//
+// Of a result cut at max_rows, a piece with every row says it is not all
+// of them: "the result (incomplete: the first 1,000 rows)", and the same
+// after the size of a range over every row the grid shows, which is the
+// whole result picked by hand. A smaller range is just what was picked.
+func (s *Server) slice(t *tab, req viewReq) (*model.Result, string, error) {
 	v := t.view(req.Sort, req.Desc)
 	if v == nil {
 		return nil, "", badRequest("nothing to copy yet — run a query first")
@@ -360,13 +376,16 @@ func (t *tab) slice(req viewReq) (*model.Result, string, error) {
 		}
 	}
 	if req.Rows == nil {
-		what := fmt.Sprintf("the result (%d rows)", len(v.order))
+		size := fmt.Sprintf("%d rows", len(v.order))
+		if v.res.Truncated {
+			size = export.CutNote(len(v.order))
+		}
 		if req.Hidden > 0 {
 			// said out loud, so a shared table missing a column is never a
 			// surprise to the person who hid it last week
-			what = fmt.Sprintf("the result (%d rows, %s hidden)", len(v.order), plural(req.Hidden, "column"))
+			size += ", " + plural(req.Hidden, "column") + " hidden"
 		}
-		return workspace.Project(v.res, v.order, req.Cols), what, nil
+		return workspace.Project(v.res, v.order, req.Cols), "the result (" + size + ")", nil
 	}
 	r0, r1 := req.Rows[0], req.Rows[1]
 	if r0 < 0 || r1 < r0 || r1 >= len(v.order) {
@@ -380,7 +399,11 @@ func (t *tab) slice(req viewReq) (*model.Result, string, error) {
 	case rows == 1 && cols == 1:
 		return out, fmt.Sprintf("%s of row %d", v.res.Columns[req.Cols[0]], r0+1), nil
 	}
-	return out, fmt.Sprintf("%d×%d cells", rows, cols), nil
+	what := fmt.Sprintf("%d×%d cells", rows, cols)
+	if v.res.Truncated && rows == s.shown(v.res) {
+		what += " (" + export.CutNote(rows) + ")"
+	}
+	return out, what, nil
 }
 
 // formatNames are how a copy's format reads in the log — the TUI's words.
@@ -410,7 +433,7 @@ func (s *Server) handleCopy(ctx rweb.Context) error {
 	if err = decode(ctx, &req); err != nil {
 		return fail(ctx, err)
 	}
-	r, what, err := t.slice(req)
+	r, what, err := s.slice(t, req)
 	if err != nil {
 		return fail(ctx, err)
 	}
@@ -464,7 +487,7 @@ func (s *Server) handleExport(ctx rweb.Context) error {
 		Desc: q.QueryParam("desc") == "1", Cols: intList(q.QueryParam("cols")),
 		Transpose: q.QueryParam("t") == "1",
 	}
-	r, _, err := t.slice(req)
+	r, _, err := s.slice(t, req)
 	if err != nil {
 		return fail(ctx, err)
 	}

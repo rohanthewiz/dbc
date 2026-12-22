@@ -271,5 +271,10 @@
     return e;
   };
 
+  // firstRows counts the rows of a result cut at max_rows, where a plain
+  // "1000 rows" would read as all of them; cutNote is what a copy or an
+  // export of one says of itself. export/cut.go's CutRows and CutNote.
+  dbc.firstRows = (n) => n === 1 ? "first row" : "first " + n.toLocaleString("en-US") + " rows";
+  dbc.cutNote = (n) => "incomplete: the " + dbc.firstRows(n);
   dbc.plural = (n, word) => n === 1 ? "1 " + word : n + " " + word + "s";
 })();

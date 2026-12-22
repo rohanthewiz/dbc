@@ -47,18 +47,19 @@ import (
 
 // resultTabRef is one result tab as the strip draws it.
 type resultTabRef struct {
-	ID       int    `json:"id"`
-	Seq      int    `json:"seq"`
-	Title    string `json:"title"`
-	Named    bool   `json:"named,omitempty"` // Title is the user's name for it (op rename)
-	Stmt     string `json:"stmt,omitempty"`  // the whole statement, for the tooltip
-	Pinned   bool   `json:"pinned"`
-	Rows     int    `json:"rows"`               // the result's rows (fetched, not shown)
-	Exec     bool   `json:"exec"`               // a statement that returns no rows…
-	Affected int64  `json:"affected,omitempty"` // …and how many it changed
-	Shows    int    `json:"shows,omitempty"`    // a script's s.Show results it holds
-	Shared   bool   `json:"shared,omitempty"`   // shared with the assistant
-	Writes   bool   `json:"writes,omitempty"`   // rerunning it may change the database: the page asks first
+	ID        int    `json:"id"`
+	Seq       int    `json:"seq"`
+	Title     string `json:"title"`
+	Named     bool   `json:"named,omitempty"` // Title is the user's name for it (op rename)
+	Stmt      string `json:"stmt,omitempty"`  // the whole statement, for the tooltip
+	Pinned    bool   `json:"pinned"`
+	Rows      int    `json:"rows"`                // the result's rows (fetched, not shown)
+	Truncated bool   `json:"truncated,omitempty"` // … and there were more: cut at max_rows
+	Exec      bool   `json:"exec"`                // a statement that returns no rows…
+	Affected  int64  `json:"affected,omitempty"`  // …and how many it changed
+	Shows     int    `json:"shows,omitempty"`     // a script's s.Show results it holds
+	Shared    bool   `json:"shared,omitempty"`    // shared with the assistant
+	Writes    bool   `json:"writes,omitempty"`    // rerunning it may change the database: the page asks first
 	// RerunOf: the seq of the result a rerun of the tab replaced (0: not
 	// a rerun's). A rerun that lands while the page is looking elsewhere
 	// has no view kept under its own seq; the page then restores the
@@ -93,6 +94,7 @@ func resultTabsOf(ws *workspace.Workspace) resultTabsState {
 			Shared: t.Shared, Writes: t.Writes, RerunOf: t.RerunOf, Released: t.Released}
 		if r := t.Result; r != nil {
 			ref.Rows, ref.Exec, ref.Affected = len(r.Rows), r.IsExec, r.Affected
+			ref.Truncated = r.Truncated
 		}
 		out.ResultTabs[i] = ref
 		if i == cur {

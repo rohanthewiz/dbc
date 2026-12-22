@@ -78,6 +78,7 @@
     cols: [], numeric: [], auto: [], content: [],
     total: 0,          // display rows (max_display_rows applied)
     rows: 0,           // the result's rows
+    more: "",          // cut at max_rows: where the rest is ("more on the server"); "" = rows is all of them
     sort: -1, desc: false,
     hidden: new Set(), // result columns
     userW: new Map(),  // result column → width set by hand, in px
@@ -188,7 +189,7 @@
     const same = sameCols(g.cols, d.columns);
     Object.assign(g, {
       seq: d.seq, conn: d.conn, cols: d.columns, numeric: d.numeric, auto: d.widths, content: d.content,
-      total: d.total, rows: d.rows, sort: d.sort, desc: d.desc,
+      total: d.total, rows: d.rows, more: d.truncated ? d.more : "", sort: d.sort, desc: d.desc,
       cur: { row: 0, col: 0 }, anc: { row: 0, col: 0 }, sel: false,
     });
     if (!same) { g.hidden = new Set(); g.userW = new Map(); g.recFit = 0; g.fnFit = 0; }
@@ -198,7 +199,7 @@
       // affected is omitempty on the wire (web/grid.go): a DDL, or a write
       // that matched nothing, arrives without it, which is 0 rows
       showMsg((d.affected || 0) + " rows affected", "exec");
-      info.textContent = "";
+      setInfo("", "");
       return;
     }
     if (!d.columns.length) {
@@ -277,11 +278,11 @@
   // instead of the "how to run" hint: a result tab whose rows were
   // released (app.js showResultOf, N-335) says so and how to get them back.
   function clear(note) {
-    Object.assign(g, { seq: 0, cols: [], vis: [], total: 0, rows: 0, pages: new Map() });
+    Object.assign(g, { seq: 0, cols: [], vis: [], total: 0, rows: 0, more: "", pages: new Map() });
     viewChanged();
     if (typeof note === "string" && note) {
       showMsg(note, "released");
-      info.textContent = "";
+      setInfo("", "");
       return;
     }
     // the hint follows the tab: a script tab's editor holds Go, not SQL,
@@ -292,7 +293,7 @@
       : dbc.editor.isScript()
         ? "Ctrl+Enter saves the script and runs it: its s.Show results land here, its s.Print lines in the log."
         : "Ctrl+Enter runs the statement under the caret; Ctrl+Shift+Enter runs them all.", "");
-    info.textContent = "";
+    setInfo("", "");
   }
 
   function showMsg(text, cls) {
@@ -603,8 +604,29 @@
     return next - g.vis[c] > 1;
   }
 
+  // setInfo writes the results bar's line: cut, a cut result's notice, in
+  // the warning colour, then rest. Only when it changed: drawInfo runs on
+  // every frame of a scroll, and the line is an aria-live region, where a
+  // node replaced by its equal can be read out again.
+  let lastInfo = "\n";
+  function setInfo(cut, rest) {
+    const now = cut + "\n" + rest;
+    if (now === lastInfo) return;
+    lastInfo = now;
+    const c = cut ? el("span", { class: "cut", title: "The statement had more rows than max_rows (in the config) lets dbc fetch. " +
+      "Copies and exports hold only the rows fetched." }, cut) : "";
+    info.replaceChildren(c, (cut && rest ? " · " : "") + rest);
+  }
+
+  // drawInfo says what the grid holds. The row count comes first, so it is
+  // the last thing the line's ellipsis takes, and a result cut at max_rows
+  // says so there, not only in the status bar, whose next message replaces
+  // it: "first 1,000 rows · more on the server".
   function drawInfo() {
-    const parts = [g.total < g.rows ? "showing " + g.total + " of " + g.rows + " rows" : dbc.plural(g.rows, "row")];
+    const parts = [];
+    let cut = "";
+    if (g.more) cut = (g.total < g.rows ? "showing " + g.total + " of the " : "") + dbc.firstRows(g.rows) + " · " + g.more;
+    else parts.push(g.total < g.rows ? "showing " + g.total + " of " + g.rows + " rows" : dbc.plural(g.rows, "row"));
     if (g.sort >= 0) parts.push("sorted by " + g.cols[g.sort] + (g.desc ? " desc" : " asc"));
     if (g.hidden.size) parts.push(g.hidden.size + " hidden");
     if (g.flip) parts.push("transposed");
@@ -612,7 +634,7 @@
       const [r0, c0, r1, c1] = bounds();
       parts.push((r1 - r0 + 1) + "×" + (c1 - c0 + 1) + " selected");
     }
-    info.textContent = parts.join(" · ");
+    setInfo(cut, parts.join(" · "));
   }
 
   root.addEventListener("scroll", render, { passive: true });
@@ -837,6 +859,11 @@
     if (!g.seq) { dbc.log("warn", "no result to export — run a query first"); return; }
     const url = dbc.wsPath("/export?format=" + format + "&seq=" + g.seq + "&sort=" + g.sort +
       "&desc=" + (g.desc ? 1 : 0) + "&cols=" + g.vis.join(",") + (g.flip ? "&t=1" : ""));
+    // the words for the log, taken with the request: another result may be
+    // on the grid by the time the file is here
+    let what = "the result (" + (g.more ? dbc.cutNote(g.rows) : dbc.plural(g.rows, "row"));
+    if (g.hidden.size) what += ", " + dbc.plural(g.hidden.size, "column") + " hidden";
+    if (g.flip) what += ", transposed";
     try {
       const res = await fetch(url);
       if (!res.ok) {
@@ -851,9 +878,6 @@
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-      let what = "the result (" + dbc.plural(g.rows, "row");
-      if (g.hidden.size) what += ", " + dbc.plural(g.hidden.size, "column") + " hidden";
-      if (g.flip) what += ", transposed";
       dbc.log("ok", "downloaded " + name + " — " + what + ") as " + label);
     } catch (e) {
       dbc.log("err", "export failed: " + e.message);
@@ -979,8 +1003,11 @@
     dbc.menu.open(x, y, items);
   }
 
+  // exportMenuAt is the export's one dialog, so it is where a cut result
+  // says so before the file is written (the TUI's export dialog does too).
   function exportMenuAt(x, y) {
-    dbc.menu.open(x, y, [{ head: g.flip ? "download the result, transposed, as" : "download the result as" },
+    dbc.menu.open(x, y, [...(g.more ? [{ head: "▲ " + dbc.cutNote(g.rows) + " — " + g.more, warn: true }] : []),
+      { head: g.flip ? "download the result, transposed, as" : "download the result as" },
       ...EXPORTS.map(([label, f]) => ({ label, why: g.seq ? "" : "no result to export — run a query first", act: () => exportAs(f, label) }))]);
   }
 

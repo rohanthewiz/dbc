@@ -8,6 +8,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/rohanthewiz/dbc/explain"
+	"github.com/rohanthewiz/dbc/export"
+	"github.com/rohanthewiz/dbc/model"
 	"github.com/rohanthewiz/dbc/theme"
 	"github.com/rohanthewiz/dbc/userdata"
 )
@@ -397,6 +399,7 @@ func (m *Model) render() (*Canvas, *caret) {
 			cur = p
 		}
 	})
+	m.warnCut(c, l.results, resTitle)
 	m.drawTabs(c)
 	m.drawResultsTabs(c, l.results, partsWidth(sets))
 	m.drawResultSets(c, l.results, sets)
@@ -463,6 +466,41 @@ func (m *Model) editorTitle() string {
 	return title
 }
 
+// resultsLead opens the title of a result with rows; a cut result's notice
+// (cutTitle) comes straight after it, so that it is the last thing lost
+// when the title is shortened, and so that warnCut knows where it is.
+const resultsLead = "Results · "
+
+// cutTitle is what the results title says of a result cut at max_rows, in
+// place of its row count, which alone would read as all of them: "first
+// 1,000 rows · more on the server". "" for any other result, and for none.
+func cutTitle(r *model.Result) string {
+	if r == nil || r.IsExec || !r.Truncated {
+		return ""
+	}
+	return export.CutRows(len(r.Rows)) + " · " + export.CutRest(r)
+}
+
+// warnCut puts the cut notice in the results title in the warning colour.
+// title is the title as it was drawn, perhaps shortened. A pane's title is
+// drawn in one style (drawPane), so this recolours the notice's cells after:
+//
+//	╭─ Results · first 1,000 rows · more on the server · 1.2ms · … ─╮
+//	  ↑x=3       └────────────── warn ───────────────┘
+//
+// Both forms of the title start at the same cell, the pane's own and the
+// Results tab beside ◈ Plan (drawResultsTabs). Only the foreground
+// changes, so the focus cue and the tab's underline stay.
+func (m *Model) warnCut(c *Canvas, r Rect, title string) {
+	const at = 3 // the corner, a ─ and the title's own space
+	x := at + width(resultsLead)
+	w := min(width(cutTitle(m.ws.LastResult())), width(title)-width(resultsLead), r.W-1-x)
+	if w <= 0 {
+		return
+	}
+	c.Sub(Rect{r.X + x, r.Y, w, 1}).Restyle(func(st Style) Style { return st.WithFg(m.st.warn.Fg) })
+}
+
 func (m *Model) resultsTitle() string {
 	r := m.ws.LastResult()
 	if r == nil {
@@ -471,11 +509,11 @@ func (m *Model) resultsTitle() string {
 	if r.IsExec {
 		return fmt.Sprintf("Results · %d affected · %s", r.Affected, r.Duration.Round(10_000))
 	}
-	t := fmt.Sprintf("Results · %s · %s", plural(len(r.Rows), "row"), r.Duration.Round(10_000))
-	if r.Truncated {
-		t += " · truncated"
+	rows := cutTitle(r)
+	if rows == "" {
+		rows = plural(len(r.Rows), "row")
 	}
-	return t + " · right-click to copy"
+	return fmt.Sprintf("%s%s · %s · right-click to copy", resultsLead, rows, r.Duration.Round(10_000))
 }
 
 // drawResultsTabs turns the results pane's title into two tabs once there is
@@ -524,6 +562,7 @@ func (m *Model) drawResultsTabs(c *Canvas, r Rect, setsW int) {
 		return Rect{r.X + start, r.Y, x - start, 1}
 	}
 	m.lay.tabResults = tab(resLabel, m.resTab == tabResults)
+	m.warnCut(c, r, resLabel)
 	x = s.Put(x, 0, "│", border)
 	m.lay.tabPlan = tab(planLabel, m.resTab == tabPlan)
 	if hint := " p switches "; x+width(hint)+2 < r.W-setsW {

@@ -147,8 +147,14 @@ func toFloat(v any) float64 {
 // by not listing it: a copy takes what the user sees. That is what makes
 // hiding useful for sharing — hide the noisy columns, then copy the table
 // for Teams.
+//
+// Truncated is carried only when rows are all of src's: a copy of a whole
+// cut result is as incomplete as its source, and the renderings that have a
+// place to say so (the HTML page's summary line) then do. A part the user
+// picked out is exactly what they picked, whatever lies past the cut.
 func Project(src *model.Result, rows, cols []int) *model.Result {
-	out := &model.Result{Conn: src.Conn, Query: src.Query, Duration: src.Duration}
+	out := &model.Result{Conn: src.Conn, Query: src.Query, Duration: src.Duration,
+		Truncated: src.Truncated && len(rows) == len(src.Rows)}
 	for _, rc := range cols {
 		out.Columns = append(out.Columns, src.Columns[rc])
 	}

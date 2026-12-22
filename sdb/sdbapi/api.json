@@ -1702,7 +1702,7 @@
         {
           "name": "Export",
           "sig": "func (s *S) Export(r *Result, format, path string) error",
-          "doc": "Export writes a result in the named format (csv|tsv|markdown|html|json|text)\nto path, or to the clipboard when path is empty. A relative path is in\nfiles_dir, as s.Path has it: \"report.csv\" is one file whether a shell,\ndbc web or a schedule runs the script. Missing directories are created,\nas csv.write creates them.\n\nIt writes r alone, not the further result sets of its statement\n(r.More): a CSV file holds one table, and a file per set is the\nscript's to name. So unlike Show, a statement's sets are exported in a\nloop:\n\n\tfor i, set := range r.Sets() {\n\t\terr := s.Export(set, \"csv\", fmt.Sprintf(\"report-%d.csv\", i+1))\n\t\t…\n\t}",
+          "doc": "Export writes a result in the named format (csv|tsv|markdown|html|json|text)\nto path, or to the clipboard when path is empty. A relative path is in\nfiles_dir, as s.Path has it: \"report.csv\" is one file whether a shell,\ndbc web or a schedule runs the script. Missing directories are created,\nas csv.write creates them.\n\nIt writes r alone, not the further result sets of its statement\n(r.More): a CSV file holds one table, and a file per set is the\nscript's to name. So unlike Show, a statement's sets are exported in a\nloop:\n\n\tfor i, set := range r.Sets() {\n\t\terr := s.Export(set, \"csv\", fmt.Sprintf(\"report-%d.csv\", i+1))\n\t\t…\n\t}\n\nA result cut at max_rows (r.Truncated) is written as it is, and the\nscript output then says that the file is incomplete. s.Reader reads\nevery row.",
           "params": [
             {
               "name": "r",

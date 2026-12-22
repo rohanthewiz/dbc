@@ -1467,6 +1467,17 @@
     dispatch(ev);
   }
 
+  // save has the browser download a file that is ready on the server
+  // (web/download.go): a link, not a fetch, so that it goes to the disk as it
+  // comes, with the browser's own progress, and never into the page's memory.
+  // The run's own line in the log and the status bar says what it is.
+  function save(f) {
+    const a = el("a", { href: "/api/v1/download/" + encodeURIComponent(f.token), download: f.name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+  }
+
   function dispatch(ev) {
     const d = ev.data;
     if (!ev.ws) {
@@ -1523,6 +1534,8 @@
     if (!t) return; // a tab closed since
     // the first thing ever run, in whichever tab: no more ways to start
     if (ev.type === "busy" && side.starters) { side.starters = null; dbc.grid.hint(); }
+    // an export of every row has its file ready, whichever tab it ran in
+    if (ev.type === "run" && d.download) save(d.download);
     if (t !== state.tab) { onBackground(t, ev.type, d); return; }
     switch (ev.type) {
       case "log":

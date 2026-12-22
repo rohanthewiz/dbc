@@ -472,3 +472,72 @@ func assertNotRunning(t *testing.T, dbh *sql.DB, q string) {
 		t.Errorf("%s sessions still running the cut read", n)
 	}
 }
+
+// liveCounter is a RowSink that counts.
+type liveCounter struct{ rows int }
+
+func (c *liveCounter) Set([]string) error        { return nil }
+func (c *liveCounter) Row([]string, []any) error { c.rows++; return nil }
+
+// TestLiveCapRows: a statement with a cap of its own (N-363) is cut there and
+// not at max_rows, inside the user's transaction too, which goes on; with none
+// it is read whole, held or through a sink.
+func TestLiveCapRows(t *testing.T) {
+	old := stmtcut.Grace
+	stmtcut.Grace = 0
+	t.Cleanup(func() { stmtcut.Grace = old })
+	for _, e := range cutEngines() {
+		t.Run(e.driver, func(t *testing.T) {
+			mgr := liveMgr(t, e.env, e.driver)
+			mgr.cfg.MaxRows = 3
+			ctx := context.Background()
+			liveExec(t, mgr, e.drop, e.table)
+			t.Cleanup(func() { _, _ = mgr.Run("live", e.drop) })
+			s, err := mgr.Session(ctx, "live")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+			for _, q := range []string{"BEGIN", "INSERT INTO dbc_cut_t VALUES (1)"} {
+				if _, err = s.Run(ctx, q); err != nil {
+					t.Fatalf("%s: %v", q, err)
+				}
+			}
+			for _, c := range []struct {
+				what    string
+				cap     int
+				stmt    string
+				rows    int
+				cut, on bool
+			}{
+				{"max_rows", -1, e.big, 3, true, false},
+				{"a cap of its own", 40, e.big, 40, true, true},
+				{"a LIMIT past max_rows, under the cap", 40, "SELECT * FROM (" + e.big + ") b LIMIT 20", 20, false, true},
+				{"a LIMIT past both", 40, "SELECT * FROM (" + e.big + ") b LIMIT 60", 40, true, true},
+				{"no cap", 0, "SELECT * FROM (" + e.big + ") b LIMIT 5000", 5000, false, true},
+			} {
+				run := ctx
+				if c.cap >= 0 {
+					run = CapRows(ctx, c.cap)
+				}
+				r, err := s.Run(run, c.stmt)
+				if err != nil {
+					t.Fatalf("%s: %v", c.what, err)
+				}
+				if len(r.Rows) != c.rows || r.Truncated != c.cut || r.Asked != c.on {
+					t.Errorf("%s: %d rows, truncated %v, asked %v; want %d, %v, %v", c.what, len(r.Rows), r.Truncated, r.Asked, c.rows, c.cut, c.on)
+				}
+				if got := one(t, s, "SELECT count(*) FROM dbc_cut_t"); got != "1" {
+					t.Fatalf("%s: the transaction holds %s rows, want its 1", c.what, got)
+				}
+			}
+			var n liveCounter
+			if _, err = s.Run(StreamRows(CapRows(ctx, 0), &n), "SELECT * FROM ("+e.big+") b LIMIT 7000"); err != nil || n.rows != 7000 {
+				t.Errorf("streamed with no cap: %d rows, %v", n.rows, err)
+			}
+			if _, err = s.Run(ctx, "ROLLBACK"); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}

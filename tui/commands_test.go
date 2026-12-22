@@ -124,7 +124,11 @@ func TestEveryCommandWorks(t *testing.T) {
 			continue
 		}
 		t.Run(c.ID, func(t *testing.T) {
-			m := newTestModel(t)
+			m := newTestModelCfg(t, func(cfg *config.Config) {
+				if slices.Contains(c.Needs, commands.NeedCut) {
+					cfg.MaxRows = 2
+				}
+			})
 			m.focus = focusEditor
 			m.editor.SetText("SELECT id, name AS n FROM cats c WHERE c.age > 1")
 			key(t, m, "ctrl+r")

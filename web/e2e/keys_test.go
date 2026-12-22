@@ -173,6 +173,7 @@ func palette(t *testing.T, e *env, p *rod.Page) {
 		"show-cols":    `press("-")`,
 		"unfold":       `dbc.editor.trigger("editor.fold")`,
 		"plan-back":    `dbc.cmd.showPlan()`,
+		"fetch-more":   `await done(cut)`, "fetch-all": `await done(cut)`, "export-all": `await done(cut)`,
 	}
 	after := map[string]string{
 		// ended, not only asked for: the next command would find the tab busy.
@@ -185,6 +186,7 @@ func palette(t *testing.T, e *env, p *rod.Page) {
 		// throws on a row it draws late
 		"suggest":    `await until(() => document.querySelector(".suggest-widget.visible .monaco-list-row")); dbc.editor.trigger("hideSuggestWidget"); await sleep(100)`,
 		"disconnect": `document.querySelector('#conns .conn-item[data-conn="lite"]').click()`,
+		"fetch-more": `await done(rows)`, "fetch-all": `await done(rows)`, "export-all": `await done(rows)`,
 	}
 	var ids []string
 	if err := json.Unmarshal([]byte(evalStr(t, p, `() => JSON.stringify(dbc.commands.all.map((c) => c.id))`)), &ids); err != nil || len(ids) < 50 {
@@ -208,6 +210,7 @@ func palette(t *testing.T, e *env, p *rod.Page) {
 		  const done = async (sql) => { const n = dbc.grid.view().seq; dbc.editor.setText(sql); dbc.cmd.run(true); await until(() => dbc.grid.view().seq !== n && dbc.grid.hasResult()); await idle(); };
 		  const tx = async () => { dbc.editor.setText("BEGIN"); dbc.cmd.run(false); await until(() => dbc.state.tab.held && dbc.state.tab.held.tx); await idle(); };
 		  const rows = "SELECT 1 AS n, 2 AS m UNION ALL SELECT 3, 4";
+		  const cut = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1100) SELECT i, i AS j FROM n";
 		  const ended = async () => { await until(() => !dbc.state.tab.held); await done(rows); };
 		  const shows = () => [document.documentElement.outerHTML, dbc.editor.text(), JSON.stringify(dbc.grid.view()), dbc.logText(), dbc.editor.selection(),
 		    document.activeElement && document.activeElement.id].join("\n");

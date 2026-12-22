@@ -10,6 +10,7 @@ import (
 	"github.com/rohanthewiz/dbc/db"
 	"github.com/rohanthewiz/dbc/erd"
 	"github.com/rohanthewiz/dbc/userdata"
+	"github.com/rohanthewiz/dbc/workspace"
 )
 
 // The commands table (package commands) in the TUI: carrying a command out,
@@ -68,6 +69,8 @@ func (m *Model) give(id string) (cmd tea.Cmd, used bool) {
 		m.openHistory()
 	case "export":
 		m.openExport()
+	case workspace.FetchMore, workspace.FetchAll, workspace.ExportAll:
+		return m.giveRest(id), true
 	case "scripts":
 		m.openScripts("")
 	case "pipes":
@@ -132,6 +135,8 @@ func (m *Model) lacks(c commands.Command) string {
 			has = len(m.tabs) > 1
 		case commands.NeedCats:
 			has = m.catsTier1()
+		case commands.NeedCut:
+			_, has = m.ws.ResultRest()
 		}
 		if !has {
 			return n.Why()

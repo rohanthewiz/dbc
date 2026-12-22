@@ -112,10 +112,12 @@ type exportModal struct {
 	fmtIdx  int
 	path    *editor
 	onPath  bool // keyboard is in the path field (else on the format row)
+	all     bool // every row past the cut, straight to the file (setAll)
 
 	fmtRects         []Rect
 	pathRect         Rect
 	copyBtn, saveBtn Rect
+	allBtn           Rect // "All rows…", on a cut result
 	hoverBtn         int
 }
 
@@ -129,7 +131,9 @@ func (m *Model) openExport() {
 	m.openModal(md)
 }
 
-func (e *exportModal) title() string            { return "Export result" }
+func (e *exportModal) title() string {
+	return pick(e.all, "Export all rows", "Export result")
+}
 func (e *exportModal) size(w, h int) (int, int) { return 70, 11 }
 
 func (e *exportModal) format() export.Format {
@@ -154,10 +158,17 @@ func (e *exportModal) draw(m *Model, s Surface) *caret {
 		e.fmtRects = append(e.fmtRects, r)
 		x += r.W + 1
 	}
+	muted := onBg(m.st.muted, bg).Italic()
+	if e.all {
+		s.Put(1, 2, "runs the statement again, with no row limit, straight into the file", muted)
+		if m.grid.flip || m.grid.sortCol >= 0 {
+			s.Put(1, 3, "in the statement's own order, "+pick(m.grid.flip, "upright", "not the grid's"), muted)
+		}
+	}
 	if e.format() == export.HTML {
 		s.Put(1, 2, "copies as a formatted table (Teams, Outlook, Docs); saves as a styled page", onBg(m.st.muted, bg).Italic())
 	}
-	if m.grid.flip {
+	if m.grid.flip && !e.all {
 		s.Put(1, 3, "the grid is transposed — the export comes out on its side (t in the grid turns it back)", onBg(m.st.muted, bg).Italic())
 	}
 
@@ -168,16 +179,28 @@ func (e *exportModal) draw(m *Model, s Surface) *caret {
 	cx, cy, ok := e.path.Draw(field, m.st, fb, [2]int{}, true)
 	// said before the file is written, not only in the log after: a cut
 	// result is the one thing here the user may want to go back and fix
-	// (raise max_rows, narrow the query) rather than save
-	if r := m.grid.res; r != nil && r.Truncated {
+	// (raise max_rows, narrow the query) rather than save; or, with "All
+	// rows…" below, to save the whole of
+	cut := m.grid.res != nil && m.grid.res.Truncated && !e.all
+	if r := m.grid.res; cut {
 		s.Put(1, 6, "▲ "+export.CutNote(len(r.Rows))+" — "+export.CutRest(r), onBg(m.st.warn, bg))
 	}
 
 	y := s.H() - 1
-	e.copyBtn = chip(s, 1, y, " ⧉ Copy to clipboard ", pick(e.hoverBtn == 0, m.st.buttonHover, m.st.buttonHot))
-	e.saveBtn = chip(s, e.copyBtn.X-s.Rect().X+e.copyBtn.W+2, y, " ⤓ Save to file ", pick(e.hoverBtn == 1, m.st.buttonHover, m.st.button))
+	e.copyBtn, e.allBtn = Rect{}, Rect{}
+	x = 1
+	if !e.all {
+		e.copyBtn = chip(s, x, y, " ⧉ Copy to clipboard ", pick(e.hoverBtn == 0, m.st.buttonHover, m.st.buttonHot))
+		x += e.copyBtn.W + 2
+	}
+	e.saveBtn = chip(s, x, y, " ⤓ Save to file ", pick(e.hoverBtn == 1, m.st.buttonHover, pick(e.all, m.st.buttonHot, m.st.button)))
+	x += e.saveBtn.W + 2
+	if rest, _ := m.ws.ResultRest(); cut && rest.Why == "" {
+		e.allBtn = chip(s, x, y, " All rows… ", pick(e.hoverBtn == 2, m.st.buttonHover, m.st.button))
+		x += e.allBtn.W + 2
+	}
 	// the key hint only where it fits beside the buttons — never over them
-	if hint := "Tab: format ↔ file · Enter: go"; e.saveBtn.X-s.Rect().X+e.saveBtn.W+2+width(hint) < s.W() {
+	if hint := "Tab: format ↔ file · Enter: go"; x+width(hint) < s.W() {
 		s.PutRight(s.W()-1, y, hint, onBg(m.st.muted, bg))
 	}
 	if ok && e.onPath {
@@ -201,7 +224,7 @@ func (e *exportModal) key(m *Model, k tea.KeyPressMsg) (tea.Cmd, bool) {
 		e.onPath = !e.onPath
 		return nil, false
 	case "enter":
-		return e.run(m, strings.TrimSpace(e.path.Text()) == "")
+		return e.run(m, !e.all && strings.TrimSpace(e.path.Text()) == "")
 	}
 	if !e.onPath {
 		switch k.String() {
@@ -240,6 +263,8 @@ func (e *exportModal) click(m *Model, x, y, clicks int, shift bool) (tea.Cmd, bo
 		return e.run(m, true)
 	case e.saveBtn.Contains(x, y):
 		return e.run(m, false)
+	case e.allBtn.Contains(x, y):
+		e.setAll()
 	}
 	return nil, false
 }
@@ -250,6 +275,8 @@ func (e *exportModal) hover(m *Model, x, y int) {
 		e.hoverBtn = 0
 	} else if e.saveBtn.Contains(x, y) {
 		e.hoverBtn = 1
+	} else if e.allBtn.Contains(x, y) {
+		e.hoverBtn = 2
 	}
 }
 
@@ -268,9 +295,12 @@ func (e *exportModal) run(m *Model, toClipboard bool) (tea.Cmd, bool) {
 	}
 	path := strings.TrimSpace(e.path.Text())
 	if path == "" {
-		m.log(logWarn, "type a file name to save to, or use ⧉ Copy")
+		m.log(logWarn, "type a file name to save to"+pick(e.all, "", ", or use ⧉ Copy"))
 		e.onPath = true
 		return nil, false
+	}
+	if e.all {
+		return e.runAll(m, path)
 	}
 	// The file takes the same view of the result as the clipboard button
 	// beside it — every row, in display order, hidden columns left out — so

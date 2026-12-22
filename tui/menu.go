@@ -249,6 +249,11 @@ func (m *Model) openGridMenu(x, y int) {
 		items = append(items, heading(""))
 		items = append(items, rt...)
 	}
+	// a cut result's: the ways to the rest of it
+	if rest := m.restItems(); len(rest) > 0 {
+		items = append(items, heading(cutTitle(m.ws.LastResult())))
+		items = append(items, rest...)
+	}
 	items = append(items,
 		heading(""),
 		menuItem{label: "Export to file…", key: menuKeyOf("export"), why: why,

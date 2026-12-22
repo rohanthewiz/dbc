@@ -53,6 +53,7 @@ const (
 	NeedSQL    Need = "sql"    // the tab is a query tab, not a script's, a pipeline's or a job's
 	NeedFile   Need = "file"   // the tab is one of those
 	NeedCats   Need = "cats"   // dbc runs inside a Cats pane
+	NeedCut    Need = "cut"    // the result on screen was cut at max_rows
 )
 
 var why = map[Need]string{
@@ -65,6 +66,7 @@ var why = map[Need]string{
 	NeedSQL:    "for a query tab",
 	NeedFile:   "for a script, pipeline or job tab",
 	NeedCats:   "only inside Cats",
+	NeedCut:    "the result has every row",
 }
 
 // Why is what is said of a command whose need n is not met.
@@ -118,6 +120,9 @@ var All = []Command{
 
 	{ID: "history", Name: "History…", Also: "past recent statements queries", TUI: "ctrl+p", Web: "ctrl+p"},
 	{ID: "export", Name: "Export the result…", Also: "save download csv json html markdown clipboard", TUI: "ctrl+e", Web: "ctrl+e", Needs: needs(NeedResult)},
+	{ID: "fetch-more", Name: "Fetch more rows of a cut result", Also: "rest limit max_rows truncated next", TUI: NoKey, Web: NoKey, Needs: needs(NeedResult, NeedCut)},
+	{ID: "fetch-all", Name: "Fetch all rows of a cut result", Also: "rest limit max_rows truncated whole", TUI: NoKey, Web: NoKey, Needs: needs(NeedResult, NeedCut)},
+	{ID: "export-all", Name: "Export all rows of a cut result…", Also: "rest save download csv tsv json max_rows truncated whole stream", TUI: NoKey, Web: NoKey, Needs: needs(NeedResult, NeedCut)},
 	{ID: "scripts", Name: "Scripts…", Also: "go plugins browser", TUI: "ctrl+o"},
 	{ID: "scripts", Name: "Scripts, pipelines and jobs…", Also: "go plugins browser new", Web: "ctrl+o"},
 	{ID: "pipes", Name: "Pipelines and jobs…", Also: "etl dag", TUI: "ctrl+j"},

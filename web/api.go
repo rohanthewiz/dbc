@@ -396,8 +396,13 @@ func (s *Server) handleEvents(ctx rweb.Context) error {
 	return t.win.sse.Handler(s.rw)(ctx)
 }
 
-// shown is how many of a result's rows the page displays.
+// shown is how many of a result's rows the page displays. Rows that were asked
+// for past max_rows (Workspace.FetchRest) are all displayed: the cap is for
+// what comes unasked.
 func (s *Server) shown(r *model.Result) int {
+	if r.Asked {
+		return len(r.Rows)
+	}
 	if n := s.cfg.MaxDisplayRows; n > 0 && n < len(r.Rows) {
 		return n
 	}

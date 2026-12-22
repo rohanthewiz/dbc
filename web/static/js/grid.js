@@ -79,6 +79,7 @@
     total: 0,          // display rows (max_display_rows applied)
     rows: 0,           // the result's rows
     more: "",          // cut at max_rows: where the rest is ("more on the server"); "" = rows is all of them
+    rest: [],          // and the ways to get it: [{ id, label, why }], "Get more"'s rows
     sort: -1, desc: false,
     hidden: new Set(), // result columns
     userW: new Map(),  // result column → width set by hand, in px
@@ -189,7 +190,7 @@
     const same = sameCols(g.cols, d.columns);
     Object.assign(g, {
       seq: d.seq, conn: d.conn, cols: d.columns, numeric: d.numeric, auto: d.widths, content: d.content,
-      total: d.total, rows: d.rows, more: d.truncated ? d.more : "", sort: d.sort, desc: d.desc,
+      total: d.total, rows: d.rows, more: d.truncated ? d.more : "", rest: d.rest || [], sort: d.sort, desc: d.desc,
       cur: { row: 0, col: 0 }, anc: { row: 0, col: 0 }, sel: false,
     });
     if (!same) { g.hidden = new Set(); g.userW = new Map(); g.recFit = 0; g.fnFit = 0; }
@@ -279,7 +280,7 @@
   // released (app.js showResultOf, N-335) says so and how to get them back.
   function clear(note) {
     closeFind(); // it is about the rows that were here
-    Object.assign(g, { seq: 0, cols: [], vis: [], total: 0, rows: 0, more: "", pages: new Map() });
+    Object.assign(g, { seq: 0, cols: [], vis: [], total: 0, rows: 0, more: "", rest: [], pages: new Map() });
     viewChanged();
     if (typeof note === "string" && note) {
       showMsg(note, "released");
@@ -664,6 +665,7 @@
       parts.push((r1 - r0 + 1) + "×" + (c1 - c0 + 1) + " selected");
     }
     setInfo(cut, parts.join(" · "));
+    restBtn.hidden = !g.more;
   }
 
   root.addEventListener("scroll", render, { passive: true });
@@ -816,6 +818,7 @@
 
   // ── transposing ────────────────────────────────────────────────────────
   const flipBtn = document.getElementById("flip-btn");
+  const restBtn = document.getElementById("rest-btn");
 
   // syncFlip shows the orientation on the ⇄ Transpose button.
   function syncFlip() {
@@ -998,6 +1001,7 @@
     if (dbc.cmd.showPlan && dbc.cmd.hasPlan && dbc.cmd.hasPlan()) {
       items.push({ head: "" }, { label: "◈ Show the plan", key: "p", act: dbc.cmd.showPlan });
     }
+    if (g.more) items.push(restHead(), ...restItems(x, y));
     items.push({ head: "" }, { label: "Export to file…", key: "^E", why: why(), act: () => exportMenuAt(x, y) },
       { label: "✦ Ask the assistant about this result", key: "^I", why: why(),
         act: () => dbc.cmd.askAbout("Explain this result — anything notable in it?") });
@@ -1043,12 +1047,56 @@
     dbc.menu.open(x, y, items);
   }
 
+  // ── the rest of a cut result ───────────────────────────────────────────
+  // "Get more" beside the notice, the grid's menu, the Export menu and the
+  // palette's three commands. What can be had, and the words for it, come with
+  // the result (g.rest, workspace/rest.go). A fetch lands in this tab as a
+  // rerun does; an export is a run too, at whose end its "run" event names the
+  // file for the browser to download (app.js).
+
+  const ROWWISE = EXPORTS.filter(([, f]) => ["csv", "tsv", "json"].includes(f)); // export.StreamsRows
+
+  const restHead = () => ({ head: dbc.firstRows(g.rows) + " · " + g.more, warn: true });
+
+  function restItems(x, y) {
+    return g.rest.map((r) => ({ label: r.label, why: r.why || "", act: () => getRest(r.id, x, y) }));
+  }
+
+  // exportAllItems download every row, read again from the server
+  function exportAllItems() {
+    const r = g.rest.find((x) => x.id === "export-all");
+    if (!r) return [];
+    const order = g.sort >= 0 || g.flip ? ", in the statement's own order" : "";
+    return [{ head: "or run it again for every row" + order + ", as" },
+      ...ROWWISE.map(([label, f]) => ({ label: "All rows as " + label, why: r.why || "", act: () => postRest("export-all", f) }))];
+  }
+
+  // getRest is one of the ways, by its id; an export asks for its format first
+  function getRest(id, x, y) {
+    if (!g.more) { dbc.tell("info", "nothing more to get: the result has every row"); return; }
+    if (id !== "export-all") { postRest(id); return; }
+    const [head, ...rows] = exportAllItems();
+    dbc.menu.open(x, y, [{ head: head.head.replace(/^or /, "") }, ...rows]);
+  }
+
+  async function postRest(act, format) {
+    const t = dbc.cmd.resultTab();
+    if (!t) return;
+    try {
+      await dbc.api("POST", dbc.wsPath("/rest"), { id: t.id, act, format: format || "", cols: g.vis });
+    } catch (e) {
+      // the server logged the refusal's words already (busy, a tab gone)
+      dbc.setStatus(e.message, e.status === 409 ? "warn" : "err");
+    }
+  }
+
   // exportMenuAt is the export's one dialog, so it is where a cut result
   // says so before the file is written (the TUI's export dialog does too).
   function exportMenuAt(x, y) {
     dbc.menu.open(x, y, [...(g.more ? [{ head: "▲ " + dbc.cutNote(g.rows) + " — " + g.more, warn: true }] : []),
       { head: g.flip ? "download the result, transposed, as" : "download the result as" },
-      ...EXPORTS.map(([label, f]) => ({ label, why: g.seq ? "" : "no result to export — run a query first", act: () => exportAs(f, label) }))]);
+      ...EXPORTS.map(([label, f]) => ({ label, why: g.seq ? "" : "no result to export — run a query first", act: () => exportAs(f, label) })),
+      ...exportAllItems()]);
   }
 
   const under = (btn) => { const r = btn.getBoundingClientRect(); return [r.left, r.bottom + 2]; };
@@ -1383,6 +1431,7 @@
   document.getElementById("copy-btn").addEventListener("click", (e) => copyMenuAt(...under(e.currentTarget)));
   document.getElementById("export-btn").addEventListener("click", (e) => exportMenuAt(...under(e.currentTarget)));
   flipBtn.addEventListener("click", transpose);
+  restBtn.addEventListener("click", () => { const at = under(restBtn); dbc.menu.open(...at, [restHead(), ...restItems(...at)]); });
 
   dbc.grid = {
     load, clear, hint, snapshot, restore, orient,
@@ -1390,6 +1439,8 @@
     hasResult: () => !!g.seq,
     onView: (fn) => viewFns.push(fn),
     exportMenu: () => exportMenuAt(...under(document.getElementById("export-btn"))),
+    isCut: () => !!g.more,
+    getRest: (id) => getRest(id, ...under(document.getElementById("export-btn"))),
     transpose,
     // the view, for tests and for the assistant's context (chat.js)
     view: () => ({ seq: g.seq, sort: g.sort, desc: g.desc, hidden: [...g.hidden], vis: g.vis.slice(), flip: g.flip, recW: g.recW, fnW: g.fnW,

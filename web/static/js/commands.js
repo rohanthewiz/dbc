@@ -53,6 +53,9 @@
     check: () => dbc.cmd.check(),
     history: () => dbc.cmd.history(),
     export: () => dbc.cmd.exportMenu(),
+    "fetch-more": () => dbc.grid.getRest("fetch-more"),
+    "fetch-all": () => dbc.grid.getRest("fetch-all"),
+    "export-all": () => { dbc.cmd.showResults(); dbc.grid.getRest("export-all"); },
     scripts: () => dbc.cmd.scripts(),
     runs: () => dbc.cmd.runs(),
     chat: () => dbc.cmd.assistant(),
@@ -94,6 +97,7 @@
     conn: (c) => !!state.active || (fileTab() && c.id.startsWith("run")),
     result: (c) => (OF_TAB.has(c.id) ? !!dbc.cmd.resultTab() : dbc.grid.hasResult()),
     plan: () => dbc.cmd.hasPlan(),
+    cut: () => dbc.grid.isCut(),
     // a pipeline's and a job's runs are not the workspace's, which the Stop
     // button follows
     run: () => !$("stop").disabled || !!(state.tab && (state.tab.pipeline || state.tab.job)),

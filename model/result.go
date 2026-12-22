@@ -4,14 +4,15 @@ import "time"
 
 // Result holds one tabular result set from a query or exec statement.
 type Result struct {
-	Conn      string        // connection name the statement ran on
+	Conn      string        // connection it ran on
 	Query     string        // the statement text
 	Columns   []string      // column names
-	Rows      [][]string    // display-ready values (NULL rendered as "NULL")
-	Raw       [][]any       // typed values, used for JSON export
+	Rows      [][]string    // display text (NULL as "NULL")
+	Raw       [][]any       // typed values (NULL as nil)
 	Duration  time.Duration // wall time for the statement
-	Truncated bool          // true when the row limit was hit
-	IsExec    bool          // true for non-query statements (INSERT/UPDATE/...)
+	Truncated bool          // cut at max_rows, or at the cap Asked
+	Asked     bool          // the user asked for a cap of their own
+	IsExec    bool          // not a query (INSERT/UPDATE/...)
 	// Affected is rows affected, when IsExec. A result with rows has 0
 	// here, except where Postgres counted them in the command tag of a
 	// statement whose verb did not say it would return rows: FETCH 10 has

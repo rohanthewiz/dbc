@@ -1025,6 +1025,8 @@ type runEvent struct {
 	Held    *heldState `json:"held,omitempty"` // what the session holds now
 	// Sets: a script run's shown results, when there are two or more
 	Sets *resultSets `json:"sets,omitempty"`
+	// Download is the file an export of every row left for the page to fetch
+	Download *download `json:"download,omitempty"`
 	// the active connection's result tabs, which the run may have changed
 	// (a tab replaced, one opened, the oldest dropped). Conn says whose set
 	// the run landed in: when it is not the tab's connection any more (it
@@ -1201,6 +1203,9 @@ func (s *Server) deliver(t *tab, ev workspace.Event) {
 					"showing the first %d of %d rows — the rest are fetched, and go into an export (max_display_rows)",
 					shown, len(r.Rows)))
 			}
+		}
+		if ev.Saved != nil { // every row of a cut result, in a file of ours for the browser
+			out.Download = s.offerSaved(ev.Saved)
 		}
 		out.resultTabsState = resultTabsOf(t.ws)
 		out.Held = heldOf(t.ws)

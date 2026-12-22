@@ -546,6 +546,7 @@ body.side-dragging { cursor: col-resize; user-select: none; }
   .results.plan-on .rend { display: none; }
 }
 .ractions button { font-size: 12px; padding: 1px 8px; }
+#rest-btn { color: var(--warn); border-color: var(--warn); }
 .ractions button[aria-pressed="true"] { color: var(--accent); background: var(--sel); border-color: var(--accent); }
 /* the note over the grid (app.js drawNote): a run going, or one that failed
    and left the rows below behind. A long error scrolls in place rather than
@@ -984,7 +985,7 @@ button.primary { border-color: var(--accent); }
 /* a phone: Run keeps its word, the rest their glyphs, with their names for a
    screen reader and in the title */
 @media (max-width: 560px) {
-  .actions .w { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .actions .w, .ractions .w { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
 /* ── the assistant pane ───────────────────────────────────────────────────

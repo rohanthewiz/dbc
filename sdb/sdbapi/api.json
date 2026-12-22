@@ -1461,7 +1461,7 @@
         {
           "name": "Conn",
           "type": "string",
-          "doc": "connection name the statement ran on"
+          "doc": "connection it ran on"
         },
         {
           "name": "Query",
@@ -1476,12 +1476,12 @@
         {
           "name": "Rows",
           "type": "[][]string",
-          "doc": "display-ready values (NULL rendered as \"NULL\")"
+          "doc": "display text (NULL as \"NULL\")"
         },
         {
           "name": "Raw",
           "type": "[][]any",
-          "doc": "typed values, used for JSON export"
+          "doc": "typed values (NULL as nil)"
         },
         {
           "name": "Duration",
@@ -1491,12 +1491,17 @@
         {
           "name": "Truncated",
           "type": "bool",
-          "doc": "true when the row limit was hit"
+          "doc": "cut at max_rows, or at the cap Asked"
+        },
+        {
+          "name": "Asked",
+          "type": "bool",
+          "doc": "the user asked for a cap of their own"
         },
         {
           "name": "IsExec",
           "type": "bool",
-          "doc": "true for non-query statements (INSERT/UPDATE/...)"
+          "doc": "not a query (INSERT/UPDATE/...)"
         },
         {
           "name": "Affected",

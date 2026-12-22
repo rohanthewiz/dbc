@@ -296,7 +296,7 @@ type rowSinkKey struct{}
 // reaches the sink not at all and comes back as its usual rows-affected
 // Result, which the caller then renders as it would any other.
 //
-// max_rows still applies: the sink is handed at most that many rows of a
+// max_rows still applies (or CapRows' cap): the sink is handed at most that many rows of a
 // set, and the set is marked Truncated, as a held result is.
 //
 // A sink's error ends the statement with that error. When the statement is
@@ -314,6 +314,33 @@ func StreamRows(ctx context.Context, sink RowSink) context.Context {
 func sinkOf(ctx context.Context) RowSink {
 	s, _ := ctx.Value(rowSinkKey{}).(RowSink)
 	return s
+}
+
+// rowCapKey is the context key CapRows puts a row cap under.
+type rowCapKey struct{}
+
+// CapRows returns ctx carrying a row cap of its own: a statement run under
+// it reads up to n rows of each set in place of max_rows, or every row when
+// n is 0 or less. It is how the rest of a cut result is asked for (N-363).
+// The cap goes with the statement and not with the Manager, which every tab
+// and window shares, so one tab's "fetch all" lifts nobody else's max_rows.
+//
+// A held result read under it has Asked set, so a UI shows every row of it:
+// max_display_rows is for what comes unasked.
+func CapRows(ctx context.Context, n int) context.Context {
+	if n <= 0 {
+		n = math.MaxInt
+	}
+	return context.WithValue(ctx, rowCapKey{}, n)
+}
+
+// maxRows is the row cap for a statement run under ctx, and whether it was
+// asked for with CapRows rather than being max_rows.
+func (m *Manager) maxRows(ctx context.Context) (n int, asked bool) {
+	if n, asked = ctx.Value(rowCapKey{}).(int); asked {
+		return n, true
+	}
+	return m.cfg.MaxRows, false
 }
 
 // sinkErr marks a RowSink's error on its way out of readSet, so readSets

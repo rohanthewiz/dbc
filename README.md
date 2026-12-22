@@ -1421,6 +1421,24 @@ dialog says `incomplete: the first 1,000 rows` before the file is written, and
 the log line of an export or a whole-result copy says it after. A script's
 `s.Export` of one says it in the script output.
 
+**Get more ▾** beside the notice has the ways to the rest. They are in the
+grid's right-click menu and the palette too:
+
+- **Fetch 10,000 rows** (then 100,000) and **Fetch all rows** run the statement
+  again with a bigger cap, into the same tab. The sort, the hidden columns and
+  a pin stay, and so does the cap when you rerun the tab. Every row fetched
+  this way is shown, whatever `max_display_rows` says. "All" stops at 500,000
+  rows, since a tab holds its rows in memory.
+- **Export all rows** runs it again with no cap and writes each row to the file
+  as it is read, so a table of any size can be exported in little memory. It
+  writes CSV, TSV or JSON (the others need every row first), without the
+  columns you hid and in the statement's own order. `Ctrl+K` stops it, and
+  nothing is left of a stopped one. In the TUI, the export dialog's
+  **All rows…** leads here as well.
+
+A statement that may change data is never run again for its rows, and a
+script's result has no statement to run: the rows are greyed and say so.
+
 Hidden columns are a view of the result, and copies and exports take that
 view (so does the assistant): hide the noisy columns, then copy the table
 into Teams. The header

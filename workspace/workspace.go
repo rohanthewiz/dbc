@@ -195,6 +195,10 @@ type Workspace struct {
 	// are cleared by beginRunLocked, so they never outlive their run.
 	runAgain *resultTab
 	runTitle string
+	// runCap is the row cap the run in flight was asked for with, in place
+	// of max_rows (FetchRest), 0 for max_rows; its result tab keeps it.
+	// Cleared as the two above are.
+	runCap int
 	// runLands: the run in flight will put a result in the grid (statements
 	// or a script, not an explain); runLooked: the user has picked a result
 	// tab since it started. Both are for Pending (outcome.go).

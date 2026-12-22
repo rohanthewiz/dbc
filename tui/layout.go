@@ -53,6 +53,9 @@ type layout struct {
 	// the results pane's title tabs, as drawn (zero when there is no plan
 	// and the title is the plain one)
 	tabResults, tabPlan Rect
+	// rest is the cut notice in that title with its "get more ▾", zero when
+	// the result has every row (rest.go)
+	rest Rect
 
 	// setChips are the results title's script-result switcher's chips, as
 	// drawn (none unless the last script run showed two or more results;
@@ -631,6 +634,7 @@ func (m *Model) drawWork(c *Canvas) (cur, complAt *caret) {
 		}
 	})
 	m.warnCut(c, l.results, resTitle)
+	m.placeRest(l.results, resTitle)
 	m.drawCareLine(c)
 	m.drawTabs(c)
 	m.drawResultsTabs(c, l.results, partsWidth(sets))
@@ -684,6 +688,9 @@ func (m *Model) editorTitle() string {
 // when the title is shortened, and so that warnCut knows where it is.
 const resultsLead = "Results · "
 
+// titleAt is where a pane's title starts: the corner, a ─ and its own space.
+const titleAt = 3
+
 // cutTitle is what the results title says of a result cut at max_rows, in
 // place of its row count, which alone would read as all of them: "first
 // 1,000 rows · more on the server". "" for any other result, and for none.
@@ -705,13 +712,18 @@ func cutTitle(r *model.Result) string {
 // Results tab beside ◈ Plan (drawResultsTabs). Only the foreground
 // changes, so the focus cue and the tab's underline stay.
 func (m *Model) warnCut(c *Canvas, r Rect, title string) {
-	const at = 3 // the corner, a ─ and the title's own space
-	x := at + width(resultsLead)
-	w := min(width(cutTitle(m.ws.LastResult())), width(title)-width(resultsLead), r.W-1-x)
+	x := titleAt + width(resultsLead)
+	cut := width(cutTitle(m.ws.LastResult()))
+	w := min(cut, width(title)-width(resultsLead), r.W-1-x)
 	if w <= 0 {
 		return
 	}
 	c.Sub(Rect{r.X + x, r.Y, w, 1}).Restyle(func(st Style) Style { return st.WithFg(m.st.warn.Fg) })
+	// and "get more ▾" after it in the colour of what can be clicked
+	x += cut + width(" · ")
+	if w = min(width(restWord), width(title)-(x-titleAt), r.W-1-x); w > 0 {
+		c.Sub(Rect{r.X + x, r.Y, w, 1}).Restyle(func(st Style) Style { return st.WithFg(m.st.title.Fg).Bold() })
+	}
 }
 
 func (m *Model) resultsTitle() string {
@@ -725,6 +737,8 @@ func (m *Model) resultsTitle() string {
 	rows := cutTitle(r)
 	if rows == "" {
 		rows = plural(len(r.Rows), "row")
+	} else {
+		rows += " · " + restWord
 	}
 	return fmt.Sprintf("%s%s · %s · right-click to copy", resultsLead, rows, r.Duration.Round(10_000))
 }
@@ -776,6 +790,7 @@ func (m *Model) drawResultsTabs(c *Canvas, r Rect, setsW int) {
 	}
 	m.lay.tabResults = tab(resLabel, m.resTab == tabResults)
 	m.warnCut(c, r, resLabel)
+	m.placeRest(r, resLabel)
 	x = s.Put(x, 0, "│", border)
 	m.lay.tabPlan = tab(planLabel, m.resTab == tabPlan)
 	if hint := " p switches "; x+width(hint)+2 < r.W-setsW {

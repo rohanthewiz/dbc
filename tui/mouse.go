@@ -188,6 +188,12 @@ func (m *Model) mouseClick(msg tea.MouseClickMsg) tea.Cmd {
 		m.drag.kind = k
 		return nil
 	}
+	// the cut notice is part of the Results title, which with a plan is a
+	// tab, so it is asked first
+	if l.rest.Contains(x, y) {
+		m.openRestMenu(x, y+1)
+		return nil
+	}
 	if t, ok := m.resultsTabAt(x, y); ok {
 		m.resTab, m.focus = t, focusGrid
 		return nil

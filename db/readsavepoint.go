@@ -116,7 +116,8 @@ func (m *Manager) saveRead(ctx context.Context, ex execQuerier, name, stmt strin
 	if locksRows(stmt, words) {
 		return nil, nil
 	}
-	if n, ok := readBound(words); ok && n <= int64(m.cfg.MaxRows) {
+	limit, _ := m.maxRows(ctx)
+	if n, ok := readBound(words); ok && n <= int64(limit) {
 		return nil, nil
 	}
 	if _, err := c.ExecContext(ctx, "SAVEPOINT "+readSavepointName); err != nil {

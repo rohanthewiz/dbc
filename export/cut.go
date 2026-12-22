@@ -49,6 +49,10 @@ func CutRest(r *model.Result) string {
 	return "more on the server"
 }
 
+// Count is n (a count, so never negative) with separators, for the words
+// around a cut that name a number of rows: 10,000.
+func Count(n int) string { return thousands(n) }
+
 // thousands is n (a count, so never negative) with separators: 1,000.
 func thousands(n int) string {
 	s := strconv.Itoa(n)

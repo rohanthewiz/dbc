@@ -120,10 +120,14 @@ func (m *Model) syncResults() {
 	// refilled more than once (an edited run, then a rerun of THAT) holds
 	// a different question's result, whose sort means nothing here.
 	if m.grid.res != res {
+		show := m.cfg.MaxDisplayRows
+		if res != nil && res.Asked { // fetched to be looked at (rest.go): the cap is for what comes unasked
+			show = 0
+		}
 		if rerunOf != 0 && rerunOf == m.grid.seq {
-			m.grid.SetRerun(res, m.cfg.MaxDisplayRows)
+			m.grid.SetRerun(res, show)
 		} else {
-			m.grid.SetResult(res, m.cfg.MaxDisplayRows)
+			m.grid.SetResult(res, show)
 		}
 	}
 	m.grid.seq = seq

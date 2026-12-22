@@ -34,19 +34,9 @@ ten session docs in `ai_docs/claude_sessions/`
   reason). Moving among Open, Validate and Roadmap is fine.
 - Open, Validate and Roadmap stay in ID order. Never renumber, never delete.
 
-**Next ID:** N-379
+**Next ID:** N-380
 
 ## Open
-
-- **N-363** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
-  Get the rest of a cut result. Next to N-346's notice: `fetch 10,000`,
-  `fetch all` and `export all`. Each reruns the statement with another cap,
-  and only when it is a plain read. "Export all" streams to the file, so
-  memory doesn't grow with the result. After N-346. (UI/UX plan U-19, phase
-  4)
-  Updated `2026-1222-1244-n346-cut-result-says-so`: N-346 is done. The web grid's
-  payload carries `truncated` and `more`. A pipeline preview is cut too, by
-  its preview sink, and has no statement to rerun.
 
 - **N-364** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   Filter the rows in hand. Type to keep matching rows, or right-click a cell
@@ -105,6 +95,13 @@ ten session docs in `ai_docs/claude_sessions/`
   and the log's buttons 16 px tall. Make them at least 24×24. Offer
   "comfortable" and "compact" rows in the grid. Seen. (UI/UX plan U-32,
   phase 6)
+
+- **N-379** · raised `SESSION` · value low
+  A downloaded dump no longer has to fit in memory. dbc web's "Dump
+  database…" ⤓ Download reads the file whole to send it, so one over 512 MB
+  stays on the server (`MaxDumpDownload`, N-171). `sendFile`
+  (`web/download.go`, N-363) sends a file straight from the disk: the dump's
+  route can use it, and the limit can go.
 
 ## Validate
 
@@ -811,6 +808,17 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-363** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  Get the rest of a cut result. Next to N-346's notice: `fetch 10,000`,
+  `fetch all` and `export all`. Each reruns the statement with another cap,
+  and only when it is a plain read. "Export all" streams to the file, so
+  memory doesn't grow with the result. After N-346. (UI/UX plan U-19, phase
+  4)
+  Updated `2026-1222-1244-n346-cut-result-says-so`: N-346 is done. The web grid's
+  payload carries `truncated` and `more`. A pipeline preview is cut too, by
+  its preview sink, and has no statement to rerun.
+  closed 2026-12-22, `SESSION`: a cut result has "Get more" beside its notice, in the grid's menu and in the palette (`fetch-more`, `fetch-all`, `export-all`), with the same rows and words in both UIs (`workspace/rest.go`). A fetch runs the statement again under a cap of its own (`db.CapRows`), into the same tab, keeping what a rerun keeps, and the cap stays for a rerun of that tab. The steps are 10,000 and 100,000, and "all" stops at 500,000 rows, since a tab holds them in memory and a page cannot scroll many more. All rows fetched this way are shown, whatever `max_display_rows` says. "Export all rows" writes each row to the file as the driver reads it (`export.RowStream`, which was the shell's), as CSV, TSV or JSON, with the grid's columns and in the statement's own order. dbc web writes a temp file and sends it straight from the disk (`web/download.go`). Not offered, with the reason, for a statement that may change data or a result with no statement. Tests: `workspace/rest_test.go`, `tui/rest_test.go`, `web/rest_test.go`, `TestLiveCapRows` (Postgres 17 and MySQL 8.4), the browser step "the rest of a cut result" (1400, 900, 600 and 420 px), and all the suites, live ones included. Raised N-379.
 
 - **N-362** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   Keyboard reach in the web. No key moves from the editor to the grid, and

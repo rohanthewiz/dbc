@@ -86,7 +86,7 @@ type dumpState struct {
 }
 
 // dumps holds the one running dump, and the finished downloads waiting
-// for their page (ready, by token).
+// for their page (ready, by token), an export's among them (download.go).
 type dumps struct {
 	mu    sync.Mutex
 	job   *dumpJob
@@ -232,13 +232,7 @@ func (s *Server) readyDownload(err error, token, dir, path string, say func(leve
 		return
 	}
 	name := filepath.Base(path)
-	s.dumps.mu.Lock()
-	if s.dumps.ready == nil {
-		s.dumps.ready = map[string]readyDump{}
-	}
-	s.dumps.ready[token] = readyDump{path: path, dir: dir, name: name}
-	s.dumps.mu.Unlock()
-	time.AfterFunc(dumpFileTTL, func() { s.dropDownload(token) })
+	s.keepDownload(token, readyDump{path: path, dir: dir, name: name})
 	s.hub.broadcast("dump", map[string]any{"ready": token, "name": name, "size": size})
 }
 

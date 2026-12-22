@@ -160,6 +160,10 @@ type resultTab struct {
 	// when a run-all called the same procedure twice.
 	set, sets int
 	nth       int
+	// rows is the row cap the result was asked for with, in place of max_rows
+	// (FetchRest), 0 for max_rows: a rerun keeps to it, since taking back
+	// rows that were asked for is not a refresh.
+	rows int
 	// released: ReleaseResults dropped the tab's rows (res and shows are
 	// nil) and kept the rest — title, name, statement, pin, share, seq —
 	// so a rerun fills it again where it stood. Cleared by whatever puts a
@@ -418,6 +422,7 @@ func (w *Workspace) placeRunLocked(conn string, target *resultTab, run int, grou
 			t.title, t.stmt, t.res, t.seq, t.run = l.title, l.stmt, l.res, w.resSeq, run
 			t.set, t.sets, t.nth = l.set, l.sets, l.n
 			t.shows, t.cut, t.released = nil, 0, false
+			t.rows = w.runCap
 			placed = append(placed, t)
 			continue
 		}
@@ -432,7 +437,7 @@ func (w *Workspace) placeRunLocked(conn string, target *resultTab, run int, grou
 		}
 		w.tabSeq++
 		t := &resultTab{id: w.tabSeq, title: l.title, stmt: l.stmt, res: l.res, seq: w.resSeq, run: run,
-			set: l.set, sets: l.sets, nth: l.n}
+			set: l.set, sets: l.sets, nth: l.n, rows: w.runCap}
 		s.tabs = slices.Insert(s.tabs, at, t)
 		placed = append(placed, t)
 	}
@@ -661,7 +666,7 @@ func (w *Workspace) RerunResultTab(id int) (Start, error) {
 		return Start{}, refuse(Invalid, Warn,
 			"result %d holds a script's results, not a statement's — run the script again to refresh them", i+1)
 	}
-	return w.runLocked([]string{t.stmt}, "rerun "+t.label(), t, false)
+	return w.runCappedLocked([]string{t.stmt}, "rerun "+t.label(), t, false, t.rows)
 }
 
 // MaxResultTabName caps a result tab's name, in runes: a strip label, not

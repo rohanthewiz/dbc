@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/rohanthewiz/rweb"
@@ -161,6 +160,8 @@ type resultPage struct {
 	// long values.
 	Truncated bool   `json:"truncated,omitempty"`
 	More      string `json:"more,omitempty"`
+	// Rest is what the page's "Get more" offers for a cut result.
+	Rest []workspace.RestRow `json:"rest,omitempty"`
 
 	Sort int  `json:"sort"` // the result column sorted on, -1 for none
 	Desc bool `json:"desc"`
@@ -204,6 +205,9 @@ func (s *Server) handleResult(ctx rweb.Context) error {
 	pg.Widths, pg.Content = v.widths, v.content
 	if r.Truncated {
 		pg.Truncated, pg.More = true, export.CutRest(r)
+		if rest, cut := t.ws.ResultRest(); cut {
+			pg.Rest = rest.Rows()
+		}
 	}
 	for d := from; d < to; d++ {
 		ri := v.order[d]
@@ -557,10 +561,9 @@ func (s *Server) handleExport(ctx rweb.Context) error {
 	if err != nil {
 		return fail(ctx, err)
 	}
-	typ := exportTypes[f]
-	name := fmt.Sprintf("%s-%s.%s", fileSafe(r.Conn), time.Now().Format("20060102-150405"), typ[0])
+	name := exportName(r.Conn, f)
 	h := ctx.Response()
-	h.SetHeader("Content-Type", typ[1])
+	h.SetHeader("Content-Type", exportTypes[f][1])
 	h.SetHeader("Content-Disposition", `attachment; filename="`+name+`"`)
 	h.SetHeader("Cache-Control", "no-store")
 	return ctx.WriteString(out)

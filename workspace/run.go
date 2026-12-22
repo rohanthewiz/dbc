@@ -15,6 +15,7 @@ import (
 	"github.com/rohanthewiz/dbc/db"
 	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/explain"
+	"github.com/rohanthewiz/dbc/export"
 	"github.com/rohanthewiz/dbc/model"
 	"github.com/rohanthewiz/dbc/script"
 	"github.com/rohanthewiz/dbc/sdb"
@@ -183,6 +184,12 @@ func (w *Workspace) Run(stmts []string, tag string) (Start, error) {
 // lands no result, so it needs no tab to land in and the one on screen
 // stays.
 func (w *Workspace) runLocked(stmts []string, tag string, again *resultTab, bare bool) (Start, error) {
+	return w.runCappedLocked(stmts, tag, again, bare, 0)
+}
+
+// runCappedLocked is runLocked with rows as the row cap in place of max_rows
+// (db.CapRows), 0 for max_rows itself: the rest of a cut result (rest.go).
+func (w *Workspace) runCappedLocked(stmts []string, tag string, again *resultTab, bare bool, rows int) (Start, error) {
 	if w.active == "" {
 		return Start{}, refuse(NoConnection, Warn, "no active connection — pick one in the sidebar")
 	}
@@ -204,7 +211,10 @@ func (w *Workspace) runLocked(stmts []string, tag string, again *resultTab, bare
 	if err != nil {
 		return Start{}, err
 	}
-	w.runTarget, w.runLands = target, !bare
+	w.runTarget, w.runLands, w.runCap = target, !bare, rows
+	if rows > 0 {
+		ctx = db.CapRows(ctx, rows)
+	}
 	// the title is read now, under mu, for the job to use without it: the
 	// tab's title is the workspace's to change, and the job runs unlocked
 	keepTitle := ""
@@ -547,7 +557,7 @@ func (w *Workspace) beginRunLocked(tag string) (context.Context, error) {
 	// Run and RunScript set the target after this; an explain lands no
 	// result, so it keeps none, and no run's shows carry over
 	w.runTarget, w.showTab = nil, nil
-	w.runAgain, w.runTitle = nil, ""
+	w.runAgain, w.runTitle, w.runCap = nil, "", 0
 	// Run and RunScript set runLands after this too (outcome.go)
 	w.runLands, w.runLooked = false, false
 	w.runGen++
@@ -668,6 +678,11 @@ func (w *Workspace) landRun(ev *RunDone, gen int, eff runEffects, rows []landing
 		// constraint) lands below, as any failure does.
 		ev.Result = nil
 		set.lastErr, set.failure = "", nil
+		if ev.Saved != nil { // the rows went to a file (ExportRest)
+			ev.Status = savedNote(ev)
+			ev.Notes = append(ev.Notes, notef(Ok, "%s", ev.Status))
+			return
+		}
 		ev.Status = fmt.Sprintf("%s completed in %s", ev.Tag, ev.Elapsed.Round(time.Millisecond))
 		ev.Notes = append(ev.Notes, doneNote(ev, 0))
 		return
@@ -786,7 +801,10 @@ func doneNote(ev *RunDone, shown int) Note {
 		summary = model.CountRows(len(r.Rows))
 		// A result cut at max_rows says so, as the status bar does
 		// (ResultStatus): "1000 rows" alone reads as the whole result.
-		if r.Truncated {
+		switch {
+		case r.Truncated && r.Asked: // under a cap of the user's own (rest.go)
+			summary += " (and " + export.CutRest(r) + ")"
+		case r.Truncated:
 			summary += " (truncated at max_rows)"
 		}
 		if r.IsExec {

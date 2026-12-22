@@ -184,7 +184,10 @@ type RunDone struct {
 	Script bool
 	// Bare: dbc's own COMMIT or ROLLBACK (EndTx), which put nothing on
 	// screen when it worked: a UI leaves its result there, and shows Status.
+	// So is ExportRest, whose rows went to a file: Saved.
 	Bare bool
+	// Saved is the file an ExportRest wrote, once it is in place.
+	Saved *Saved
 	// ScriptPath is the script's file, as RunScript was given it, for a
 	// script run; "" otherwise. Tag names only its base name, and a UI
 	// that asks the assistant about the script needs its source.
@@ -374,6 +377,9 @@ func ResultStatus(r *model.Result, maxRows, shown int) string {
 	}
 	s := fmt.Sprintf("%s in %s", verb, r.Duration.Round(10*time.Microsecond))
 	if r.Truncated {
+		if r.Asked { // cut at the cap asked for (FetchRest), not at max_rows
+			maxRows = len(r.Rows)
+		}
 		s += fmt.Sprintf(" (truncated at %d)", maxRows)
 	}
 	if shown < len(r.Rows) {

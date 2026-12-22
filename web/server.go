@@ -304,6 +304,7 @@ func (s *Server) routes() {
 	r.Post("/api/v1/dump", s.handleDumpStart)
 	r.Post("/api/v1/dump/stop", s.handleDumpStop)
 	r.Get("/api/v1/dump/file/:token", s.handleDumpFile)
+	r.Get("/api/v1/download/:token", s.handleDownload)
 	r.Get("/api/v1/tabs", s.handleTabs)
 	r.Put("/api/v1/tabs/:id", s.handleSaveTab)
 	r.Delete("/api/v1/tabs/:id", s.handleDeleteTab)
@@ -447,6 +448,7 @@ func (s *Server) routes() {
 	r.Post("/api/v1/ws/:id/show-result", s.handleShowResult)
 	r.Post("/api/v1/ws/:id/result-tab", s.handleResultTab)
 	r.Post("/api/v1/ws/:id/rerun", s.handleRerun)
+	r.Post("/api/v1/ws/:id/rest", s.handleRest)
 
 	// the assistant pane (chat.go)
 	r.Get("/api/v1/ws/:id/chat", s.handleChat)
@@ -511,6 +513,7 @@ func (s *Server) Shutdown() {
 	if s.hub.closeAll(shutdownGrace) {
 		s.opt.Logf("some sessions did not close within %s — exiting anyway", shutdownGrace)
 	}
+	s.dropDownloads() // again: an export may have ended since the dump was stopped
 }
 
 // URL is the server's base URL, once listening.

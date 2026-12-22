@@ -60,7 +60,6 @@ package main
 import (
 	"bufio"
 	"context"
-	"encoding/csv"
 	"errors"
 	"fmt"
 	"io"
@@ -676,17 +675,17 @@ func runQueryHeadless(cfg *config.Config, mgr *db.Manager, sql string, f export.
 		fail(stream.err, "render failed")
 	}
 	switch {
-	case rows != nil && rows.err != nil:
+	case rows != nil && rows.Err() != nil:
 		// the statement stopped because output did (a full disk), not
 		// because it failed
-		rows.o.failed(rows.err, "write failed")
+		rows.o.failed(rows.Err(), "write failed")
 	case rows != nil && runErr != nil:
 		// the rows that went out before the failure stay out on stdout;
 		// the --out file is dropped, and the old one kept. A JSON array
 		// on stdout is closed first, so what went out parses (the exit
 		// status says the run failed)
-		if rows.jrows != nil && rows.o.file == nil {
-			_ = rows.jrows.End()
+		if f == export.JSON && rows.o.file == nil {
+			_ = rows.End()
 		}
 		rows.o.abort()
 	case rows != nil:
@@ -1257,18 +1256,13 @@ func rowStreams(f export.Format, stmts int) bool {
 	return stmts == 1 && (f == export.CSV || f == export.TSV)
 }
 
-// rowStream is the db.RowSink of a streamed statement: each row is a CSV
-// (or TSV) record on o as it arrives. It writes what export.WriteRun would
-// write of the same result (TestRowStreamMatchesCollected): a header per
-// set, the sets a BlockSep apart.
+// rowStream is the db.RowSink of a streamed statement: export.RowStream,
+// which writes each row on o as it arrives, exactly as export.WriteRun would
+// write the same result (TestRowStreamMatchesCollected), and the shell's own
+// ending, with its notes and its --out file.
 type rowStream struct {
-	o      *headlessOut
-	cw     *csv.Writer // CSV/TSV; nil for JSON
-	json   bool
-	jrows  *export.JSONRows // JSON: the one set's array, once it starts
-	rec    []string         // the record a row is written from, reused (NULLs empty)
-	counts []int            // rows per set, for the notes
-	err    error            // the write failure that stopped the stream
+	*export.RowStream
+	o *headlessOut
 }
 
 // jsonStreams is rowStreams for -t json (N-332): one statement known to
@@ -1287,69 +1281,7 @@ func jsonStreams(cfg *config.Config, conn string, f export.Format, stmts []sqlsp
 }
 
 func newRowStream(o *headlessOut, f export.Format) *rowStream {
-	if f == export.JSON {
-		return &rowStream{o: o, json: true}
-	}
-	// the document's BOM, when csv_bom asks for one, before anything: a
-	// write error surfaces at the first row's, as any later one does
-	_ = export.WriteBOM(o.w, f, csvOut)
-	// csv.NewWriter takes o.w as its buffer (a bufio.Writer at least its
-	// default size is used as it is), so there is one buffer, not two
-	cw := csv.NewWriter(o.w)
-	if f == export.TSV {
-		cw.Comma = '\t'
-	}
-	return &rowStream{o: o, cw: cw}
-}
-
-// Set starts a result set: the BlockSep after the last one, and its header.
-// For JSON, the one set's array (jsonStreams allows no other).
-func (s *rowStream) Set(cols []string) error {
-	if s.json {
-		if s.jrows != nil {
-			s.err = errors.New("a second result set from a statement streamed as one JSON array")
-			return s.err
-		}
-		s.jrows = export.NewJSONRows(s.o.w, cols)
-		s.counts = append(s.counts, 0)
-		return nil
-	}
-	if len(s.counts) > 0 {
-		s.cw.Flush() // the record before goes first
-		if _, err := s.o.w.WriteString(export.BlockSep); err != nil {
-			s.err = err
-			return err
-		}
-	}
-	s.counts = append(s.counts, 0)
-	return s.write(cols)
-}
-
-// Row writes one row, as its display text with a NULL as an empty field
-// (export.DelimitedRecord, as a collected CSV writes it), and with
-// csv_formula_guard a formula-like text cell quoted (export.GuardRecord).
-func (s *rowStream) Row(disp []string, raw []any) error {
-	s.counts[len(s.counts)-1]++
-	if s.json {
-		if err := s.jrows.Row(raw); err != nil {
-			s.err = err
-			return err
-		}
-		return nil
-	}
-	s.rec = export.DelimitedRecord(s.rec, disp, raw)
-	if csvOut.FormulaGuard {
-		export.GuardRecord(s.rec, raw)
-	}
-	return s.write(s.rec)
-}
-
-func (s *rowStream) write(rec []string) error {
-	if err := s.cw.Write(rec); err != nil {
-		s.err = err
-		return err
-	}
-	return nil
+	return &rowStream{RowStream: export.NewRowStream(o.w, f, csvOut), o: o}
 }
 
 // end writes out the rest of a streamed run once its statement has
@@ -1357,22 +1289,10 @@ func (s *rowStream) write(rec []string) error {
 // affected, a SELECT with neither columns nor rows) rendered as it would
 // have been, the truncation notes, and the --out file put in place.
 func (s *rowStream) end(run runOutcome, f export.Format) {
-	if s.json {
-		if s.jrows != nil && s.err == nil {
-			if err := s.jrows.End(); err != nil {
-				s.err = err
-			}
-		}
-	} else {
-		s.cw.Flush()
-		if err := s.cw.Error(); err != nil && s.err == nil {
-			s.err = err
-		}
+	if err := s.End(); err != nil {
+		s.o.failed(err, "write failed")
 	}
-	if s.err != nil {
-		s.o.failed(s.err, "write failed")
-	}
-	if len(s.counts) == 0 {
+	if len(s.Counts) == 0 {
 		if len(run.results) > 0 {
 			// the BOM, if any, went out when the stream began
 			o := csvOut
@@ -1389,8 +1309,8 @@ func (s *rowStream) end(run runOutcome, f export.Format) {
 	sets := export.SetPositions(run.at)
 	for i, r := range run.results {
 		n := len(r.Rows)
-		if i < len(s.counts) {
-			n = s.counts[i]
+		if i < len(s.Counts) {
+			n = s.Counts[i]
 		}
 		rows += n
 		noteSetTruncatedAt(os.Stderr, r, "", sets[i], n)

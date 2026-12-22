@@ -136,10 +136,15 @@ func (p Workbench) Render() string {
 							b.DivClass("rend").R(
 								b.SpanClass("grid-info", "id", "grid-info", "aria-live", "polite").R(),
 								b.DivClass("ractions").R(
+									// beside the notice of a cut result, and only
+									// there (grid.js drawInfo)
+									b.Button("id", "rest-btn", "type", "button", "hidden", "hidden",
+										"title", "These are not all the rows: fetch more, or export every one").T("Get more ▾"),
 									// a toggle: aria-pressed carries its state, for the
 									// CSS that lights it and for a screen reader
 									b.Button("id", "flip-btn", "type", "button", "aria-pressed", "false",
-										"title", "Transpose: each row becomes a column — copies and exports follow (t)").T("⇄ Transpose"),
+										"title", "Transpose: each row becomes a column — copies and exports follow (t)").R(
+										b.T("⇄"), b.SpanClass("w").T(" Transpose")),
 									b.Button("id", "copy-btn", "type", "button", "title", "Copy the result or the selection").T("⧉ Copy ▾"),
 									b.Button("id", "export-btn", "type", "button", "title", tip("Download the result", "export")).T("⤓ Export ▾"),
 								),

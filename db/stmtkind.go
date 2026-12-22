@@ -288,7 +288,8 @@ func sinkStop(rows *sql.Rows, pt *stmtcut.Point, keepTx bool, err error) error {
 	return se.err
 }
 
-// readSet reads the result set rows is positioned on, up to max_rows of it:
+// readSet reads the result set rows is positioned on, up to max_rows of it
+// (or the cap ctx carries, CapRows):
 // into the Result, or, when ctx carries a RowSink (StreamRows), to the sink
 // one row at a time, leaving the Result its columns alone.
 //
@@ -302,7 +303,8 @@ func (m *Manager) readSet(ctx context.Context, rows *sql.Rows, name, stmt string
 		return nil, wrapRunErr(ctx, err, name, "op", "columns")
 	}
 
-	result := &model.Result{Conn: name, Query: stmt, Columns: cols}
+	limit, asked := m.maxRows(ctx)
+	result := &model.Result{Conn: name, Query: stmt, Columns: cols, Asked: asked}
 	cells := make([]cell, len(cols))
 	dest := make([]any, len(cols))
 	// a column's database type decides how a DATE or a float4 reads
@@ -344,7 +346,7 @@ func (m *Manager) readSet(ctx context.Context, rows *sql.Rows, name, stmt string
 		if err = ctx.Err(); err != nil {
 			return nil, wrapRunErr(ctx, err, name, "op", "fetch")
 		}
-		if n >= m.cfg.MaxRows {
+		if n >= limit {
 			result.Truncated = true
 			break
 		}
@@ -364,7 +366,7 @@ func (m *Manager) readSet(ctx context.Context, rows *sql.Rows, name, stmt string
 			}
 			continue
 		}
-		disp, raw := slab.row(m.cfg.MaxRows - len(result.Rows))
+		disp, raw := slab.row(limit - len(result.Rows))
 		for i := range cells {
 			disp[i], raw[i] = cells[i].disp, cells[i].raw
 		}

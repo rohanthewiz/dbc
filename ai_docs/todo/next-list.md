@@ -34,7 +34,7 @@ ten session docs in `ai_docs/claude_sessions/`
   reason). Moving among Open, Validate and Roadmap is fine.
 - Open, Validate and Roadmap stay in ID order. Never renumber, never delete.
 
-**Next ID:** N-343
+**Next ID:** N-344
 
 ## Open
 
@@ -70,6 +70,18 @@ ten session docs in `ai_docs/claude_sessions/`
   lint and the README paragraph. Value is now low, since it waits on upstream.
   Updated 2026-10-27 (`/next-list`): #1736 is still open (last activity
   2026-10-11), and dbc is still on yaegi v0.16.1.
+
+- **N-343** · raised `2026-1222-0505-uiux-improvement-plan` · value medium
+  Decide on the UI/UX plan, `ai_docs/plans/opus5.6-uiux-improv.md`: 32 items
+  (U-1 … U-32) in six phases, none built. It needs the author's answers to
+  its four questions: which writes ask first, F1 as a command palette, `s`
+  in the TUI's grid sorting instead of sharing, and cell editing left to a
+  plan of its own. On acceptance, raise each accepted item here under its own
+  N-number and close this one. Phase 1 (U-1 … U-9) holds the defects seen on
+  screen and needs only the `s` answer (U-8), so it can start first: a
+  result cut at `max_rows` that dbc web shows and exports as if whole, a
+  failed connect that reads "ready", the sideways-scrolling F1 dialog, the
+  active tab out of sight, and the assistant over the topbar below 1000 px.
 
 ## Validate
 

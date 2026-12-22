@@ -817,7 +817,8 @@ func (m *Model) makeGroupAdhoc(g *tabGroup) {
 	m.logf(logInfo, "%s is now an ad-hoc group (%s)", g.name, plural(len(ms), "tab"))
 }
 
-// tabStateful reports whether tab i's session may hold a transaction.
+// tabStateful reports whether closing tab i would lose something its
+// session holds.
 func (m *Model) tabStateful(i int) bool {
 	ws := m.tabs[i].ws
 	if i == m.curTab {
@@ -826,8 +827,8 @@ func (m *Model) tabStateful(i int) bool {
 	if ws == nil {
 		return false
 	}
-	_, stateful := ws.Session()
-	return stateful
+	_, h := ws.Held()
+	return h.Any()
 }
 
 // closeGroupTabs closes g's tabs — but not one whose session may hold a
@@ -870,7 +871,7 @@ func (m *Model) closeGroupTabs(g *tabGroup) tea.Cmd {
 		cmds = append(cmds, m.activate(i))
 	}
 	if kept > 0 {
-		m.logf(logWarn, "kept %s — its session may hold a transaction, or it is the last tab", plural(kept, "tab"))
+		m.logf(logWarn, "kept %s — its session has a transaction or settings to lose, or it is the last tab", plural(kept, "tab"))
 	}
 	return tea.Batch(cmds...)
 }

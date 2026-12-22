@@ -84,6 +84,10 @@ type layout struct {
 	// jobInd is the status bar's "● nightly 3m12s", as drawn (zero when no
 	// run is going, or it did not fit): a click opens the run (jobs.go)
 	jobInd Rect
+
+	// txInd is the status bar's "transaction open", as drawn (zero when
+	// none is): a click opens its menu (tx.go)
+	txInd Rect
 }
 
 // button is one clickable toolbar chip.
@@ -642,6 +646,13 @@ func (m *Model) drawStatus(s Surface) {
 		}
 	} else {
 		x = s.Put(0, 0, " ○ not connected", bar)
+	}
+	m.lay.txInd = Rect{}
+	if word := m.txWord(); word != "" {
+		x0 := x + 1
+		x = s.Put(x0, 0, " "+word+" ", m.st.button.WithFg(m.st.warn.Fg).Bold())
+		r := m.lay.status
+		m.lay.txInd = Rect{r.X + x0, r.Y, x - x0, 1}
 	}
 	x = s.Put(x, 0, " │ ", bar)
 	st := bar.WithFg(m.st.base.Fg)

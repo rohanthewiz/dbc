@@ -102,7 +102,7 @@
   //   careColors()      every colour a connection is marked with
   //   activate(t)       show t
 //   newTab(g)         open a query tab in group g (connFor's connection)
-  //   close(t)          close t at once (no stateful-session question)
+  //   close(t)          close t at once (no question about its session)
   //   changed()         a group changed: save the groups, redraw the strip
   //   log(level, text)
   function create(host) {
@@ -463,7 +463,7 @@
       host.changed();
     }
 
-    // closeTabs closes g's tabs — but not those whose session may hold a
+    // closeTabs closes g's tabs — but not those whose session holds a
     // transaction (one click must not roll back work the per-tab close
     // would have asked about), and never the window's last tab.
     function closeTabs(g) {
@@ -473,10 +473,10 @@
       // should not be one about to close too
       const ms = members(g).sort((a, b) => (a === host.active()) - (b === host.active()));
       for (const t of ms) {
-        if (t.stateful || host.tabs().length === 1) { kept++; continue; }
+        if ((t.held && t.held.loss) || host.tabs().length === 1) { kept++; continue; }
         host.close(t);
       }
-      if (kept) host.log("warn", "kept " + dbc.plural(kept, "tab") + " — its session may hold a transaction, or it is the last tab");
+      if (kept) host.log("warn", "kept " + dbc.plural(kept, "tab") + " — its session has a transaction or settings to lose, or it is the last tab");
     }
 
     // renameConn moves connection groups after a connection rename; move is

@@ -192,7 +192,7 @@ func TestDisconnectAsksWhenTheSessionHoldsState(t *testing.T) {
 	if m.ws.Active() != "" {
 		t.Fatalf("still on %q", m.ws.Active())
 	}
-	if !strings.Contains(logText(m), "any open transaction was rolled back") {
+	if !strings.Contains(logText(m), "its open transaction was rolled back") {
 		t.Errorf("no rollback note:\n%s", logText(m))
 	}
 	// the in-memory demo's pool is kept (its contents live there), so the

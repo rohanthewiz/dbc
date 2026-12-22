@@ -477,18 +477,17 @@ func (m *Model) connOn() string {
 }
 
 // disconnect leaves the connection without picking another (x in the
-// Connections pane, or the connection menu's first row). A session that may
-// hold a transaction, SET values or temp tables asks first, with a menu at
-// (x, y) — the closing rolls them back, as the web asks before it does the
-// same. Busy is left to the workspace to refuse: Session waits on a run in
-// flight, and the refusal says how to stop it.
+// Connections pane, or the connection menu's first row). A session that
+// holds a transaction, SET values or temp tables asks first, with a menu at
+// (x, y) — the closing loses them, as the web asks before it does the same.
+// Busy is left to the workspace to refuse, which says how to stop the run.
 func (m *Model) disconnect(x, y int) tea.Cmd {
 	if !m.ws.Busy() {
-		if conn, stateful := m.ws.Session(); stateful && conn != "" {
+		if conn, h := m.ws.Held(); h.Any() && conn != "" {
 			m.openMenu(x, y, []menuItem{
-				heading("the session on " + conn + " may hold a transaction"),
+				heading("the session on " + conn + " " + h.What() + " — disconnecting " + h.Loss()),
 				{label: "Stay connected", act: func(m *Model) tea.Cmd { return nil }},
-				{label: "⏏ Disconnect — roll it back", act: func(m *Model) tea.Cmd { return m.disconnectNow() }},
+				{label: "⏏ Disconnect" + andRollBack(h), act: func(m *Model) tea.Cmd { return m.disconnectNow() }},
 			})
 			return nil
 		}

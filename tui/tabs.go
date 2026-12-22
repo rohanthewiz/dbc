@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/rivo/uniseg"
 
+	"github.com/rohanthewiz/dbc/db"
 	"github.com/rohanthewiz/dbc/userdata"
 	"github.com/rohanthewiz/dbc/workspace"
 )
@@ -489,8 +490,8 @@ func (m *Model) nextTabTitle() string {
 	}
 }
 
-// closeTab (⌥W) closes tab i. A session that may hold a transaction is
-// asked about first, since closing rolls it back; the last tab stays (its
+// closeTab (⌥W) closes tab i. A session that holds something is asked
+// about first, since closing loses it (db.Held); the last tab stays (its
 // editor can be cleared instead), as in dbc web.
 func (m *Model) closeTab(i int, confirmed bool) tea.Cmd {
 	if len(m.tabs) < 2 {
@@ -506,11 +507,11 @@ func (m *Model) closeTab(i int, confirmed bool) tea.Cmd {
 		_ = m.activate(i)
 	}
 	t := m.active()
-	if conn, stateful := m.ws.Session(); stateful && !confirmed {
+	if conn, h := m.ws.Held(); h.Any() && !confirmed {
 		x, y := m.lay.editor.X+2, m.lay.editor.Y+1
 		m.openMenu(x, y, []menuItem{
-			heading(fmt.Sprintf("close %s? its session on %s may hold a transaction — closing rolls it back", t.title, conn)),
-			{label: "Close the tab and roll back", act: func(m *Model) tea.Cmd { return m.closeTab(m.curTab, true) }},
+			heading(fmt.Sprintf("close %s? its session on %s %s — closing %s", t.title, conn, h.What(), h.Loss())),
+			{label: "Close the tab" + andRollBack(h), act: func(m *Model) tea.Cmd { return m.closeTab(m.curTab, true) }},
 			{label: "Keep it", act: func(*Model) tea.Cmd { return nil }},
 		})
 		return nil
@@ -721,7 +722,7 @@ type tabChip struct {
 
 // tabLabel is a tab's chip text in w cells: its title, its connection's
 // label, the console for the active tab, and its marks — ● running, •
-// finished in the background, ◆ its session may hold a transaction. In
+// finished in the background, ◆ its session has a transaction open. In
 // less room than that takes, the console goes first (the editor's title has
 // it), then the label (the tab keeps its colour, and the one on screen has
 // the label at the strip's end), then the middle of the title; the marks
@@ -755,7 +756,7 @@ func (m *Model) tabParts(i int) (title, care, console, marks string) {
 		} else if t.done {
 			marks += " •"
 		}
-		if _, stateful := ws.Session(); stateful {
+		if _, h := ws.Held(); h.Tx != db.TxNone {
 			marks += " ◆"
 		}
 	}

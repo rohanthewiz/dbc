@@ -840,13 +840,13 @@ type Session struct {
 	name string
 	conn *sql.Conn
 
-	// stateful is set once a statement other than a plain read succeeds on
-	// the session. Only those can leave session state behind — BEGIN, SET,
-	// CREATE TEMP, LOCK TABLES — so a session that has only ever run SELECTs can be
-	// swapped for a fresh one without anyone losing anything. "Plain" is
-	// isRead's: a SELECT that sets a setting or takes a lock (SELECT
-	// set_config(…), SELECT GET_LOCK(…)) is not one (effect.go).
-	stateful bool
+	// What the session holds, kept by settle after each statement
+	// (txstate.go): the transaction as the engine reports it; state, once a
+	// statement left some of its own (a SET, a CREATE TEMP, a lock); and
+	// unsure, once one ran whose text does not say (a CALL, a DO). The last
+	// two are never cleared: nothing says when the last setting went.
+	tx            TxState
+	state, unsure bool
 
 	// used is when the last statement on the session returned; zero until
 	// the first. ready reads it to decide whether the connection needs a
@@ -890,11 +890,12 @@ func (m *Manager) Session(ctx context.Context, name string) (*Session, error) {
 func (s *Session) Name() string { return s.name }
 
 // Stateful reports whether the session may hold state a replacement session
-// would not have — an open transaction, SET values, temp tables. It errs on
-// the side of yes: any successful statement that is not a plain read counts
-// (a write with RETURNING included), even ones (an UPDATE outside a
-// transaction) that leave nothing behind.
-func (s *Session) Stateful() bool { return s.stateful }
+// would not have — an open transaction, SET values, temp tables. It is for
+// Classify's rule, which must not swap such a session for a fresh one in
+// silence, so it errs on the side of yes: a failed transaction counts (its
+// ROLLBACK is still to come), and a statement whose text does not say what
+// it leaves. What a UI shows and asks about is Held.
+func (s *Session) Stateful() bool { return s.tx != TxNone || s.state || s.unsure }
 
 // Run executes one statement on the pinned connection, as RunContext does on
 // the pool.
@@ -914,14 +915,7 @@ func (s *Session) Run(ctx context.Context, stmt string, args ...any) (*model.Res
 		res, err = s.m.run(ctx, s.conn, s.name, stmt, args...)
 		return err
 	})
-	// Keyed off the statement, not res.IsExec: an INSERT … RETURNING comes
-	// back as rows, yet it is a write like any other Exec — inside a BEGIN it
-	// is part of the transaction the session must not silently lose. The
-	// other way round, a SELECT set_config(…) comes back as rows too, yet
-	// leaves a setting behind (effectOf).
-	if err == nil && !isRead(stmt, s.m.dialect(s.name)) {
-		s.stateful = true
-	}
+	s.settle(stmt, err)
 	return res, err
 }
 
@@ -979,7 +973,7 @@ func (s *Session) Classify(err error) Fault {
 		return FaultNone
 	}
 	switch {
-	case s.stateful:
+	case s.Stateful():
 		return FaultLost
 	case badConn:
 		return FaultRetry

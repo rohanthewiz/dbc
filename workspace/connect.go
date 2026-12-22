@@ -1173,12 +1173,11 @@ func (w *Workspace) releaseJob(keep string) Job {
 		if w.sess == nil || w.sessFor == keep {
 			return nil
 		}
-		ev := &SessionReleased{Conn: w.sessFor, Stateful: w.sess.Stateful()}
-		// A session that only ever ran queries goes quietly: nothing was lost.
+		h := w.sess.Held()
+		ev := &SessionReleased{Conn: w.sessFor, Stateful: h.Any()}
+		// A session that held nothing goes quietly.
 		if ev.Stateful {
-			ev.Notes = []Note{notef(Warn,
-				"left %s: its session was closed — any open transaction was rolled back, SET values and temp tables are gone",
-				ev.Conn)}
+			ev.Notes = []Note{notef(Warn, "left %s: its session was closed — %s", ev.Conn, h.Gone())}
 		}
 		w.dropSessionLocked()
 		return ev

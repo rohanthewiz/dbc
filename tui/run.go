@@ -166,19 +166,19 @@ func (m *Model) cancelConnect() bool {
 // setActive switches to a connection, opening its sidebar on the schema last
 // picked there (navigator.go), or the default.
 //
-// A session that may hold a transaction asks first (N-257): the switch
-// releases it, which rolls the transaction back, and a click on another
+// A session that holds something asks first (N-257): the switch releases
+// it, which rolls a transaction back, and a click on another
 // connection row used to do that at once with only a note after. The
 // cursor opens on staying; a busy workspace is left to SwitchPick to
-// refuse (Session would wait on its run).
+// refuse.
 func (m *Model) setActive(name string) tea.Cmd {
 	if !m.ws.Busy() {
-		if conn, stateful := m.ws.Session(); stateful && conn != name {
+		if conn, h := m.ws.Held(); h.Any() && conn != name {
 			x, y := m.lay.editor.X+2, m.lay.editor.Y+1
 			m.openMenu(x, y, []menuItem{
-				heading("switch to " + name + "? the session on " + conn + " may hold a transaction — switching rolls it back"),
+				heading("switch to " + name + "? the session on " + conn + " " + h.What() + " — switching " + h.Loss()),
 				{label: "Stay on " + conn, act: func(*Model) tea.Cmd { return nil }},
-				{label: "Switch to " + name + " and roll back", act: func(m *Model) tea.Cmd { return m.switchActive(name) }},
+				{label: "Switch to " + name + andRollBack(h), act: func(m *Model) tea.Cmd { return m.switchActive(name) }},
 			})
 			return nil
 		}
@@ -466,6 +466,13 @@ func (m *Model) runDone(ev *workspace.RunDone) tea.Cmd {
 			// (workspace landRun): show them, the status still the error's
 			m.showResult(ev.Result)
 		}
+		m.notesTo(ev.Conn, ev.Notes)
+		if onScreen {
+			m.setStatus(ev.Status)
+		}
+		return recount
+	}
+	if ev.Bare { // Commit or Rollback: what is on screen stays (tx.go)
 		m.notesTo(ev.Conn, ev.Notes)
 		if onScreen {
 			m.setStatus(ev.Status)

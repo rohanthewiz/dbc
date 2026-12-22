@@ -69,6 +69,7 @@ func (s *Session) Explain(ctx context.Context, stmt string, opt ExplainOptions) 
 		p, err = s.explain(ctx, stmt, opt)
 		return err
 	})
+	s.settle("", err) // an explain can fail a transaction, or end it with the connection
 	return p, err
 }
 
@@ -126,7 +127,7 @@ func (s *Session) explain(ctx context.Context, stmt string, opt ExplainOptions) 
 		// The rollback undid a set_config but not a session advisory lock,
 		// which only an unlock or the session's end lets go. Marking errs
 		// toward stateful for the setting, as Stateful does throughout.
-		s.stateful = true
+		s.state = true
 	}
 	if opt.Analyze && (engine == explain.SQLite || engine == explain.Bytdb) {
 		if err = s.measure(ctx, stmt, p); err != nil {
@@ -262,10 +263,10 @@ func (s *Session) rolledBack(ctx context.Context, f func() (*explain.Plan, error
 				// to report is f's own error — most often the stop that
 				// cost the connection (pgCancelGrace ran out) — and, when
 				// the user had a transaction open (the savepoint case), that
-				// it went too: marked stateful, Classify reports the
+				// it went too: marked so, Classify reports the
 				// session lost.
 				if status == 'T' {
-					s.stateful = true
+					s.tx = TxOpen
 				}
 				if err == nil {
 					err = serr.Wrap(uerr, "conn", s.name, "op", "explain rollback",
@@ -273,7 +274,7 @@ func (s *Session) rolledBack(ctx context.Context, f func() (*explain.Plan, error
 				}
 				return nil, "", err
 			}
-			s.stateful = true
+			s.tx = TxMaybe
 			return nil, "", serr.Wrap(uerr, "conn", s.name, "op", "explain rollback",
 				"detail", "the analyzed write may not have been undone — check before COMMIT")
 		}

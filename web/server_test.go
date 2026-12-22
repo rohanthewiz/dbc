@@ -628,30 +628,48 @@ func TestBusyThenCancel(t *testing.T) {
 	s.await(t, "run")
 }
 
-// A session that may hold state shows the badge, and keeps it across runs
-// on the same tab — the pinned session. Session.Stateful errs on the side of
-// yes, so even a ROLLBACK does not lower it: only a new session does.
-func TestSessionStateBadge(t *testing.T) {
+// The page is told what the session holds: a transaction, from its BEGIN to
+// the Commit or Rollback beside the badge, and nothing after a write that
+// committed by itself (N-357).
+func TestTransactionBadge(t *testing.T) {
 	e := newTestEnv(t)
 	id, s := e.connected()
-	e.api("POST", "/api/v1/ws/"+id+"/run", runBody("SELECT 1", 0, false), 200)
-	ev, _ := s.await(t, "run")
-	if run := decodeData[runEvent](t, testEnvelope{Data: ev.Data}); run.Stateful {
-		t.Fatalf("a plain read raised the badge: %+v", run)
+	held := func(path, body string) *heldState {
+		t.Helper()
+		e.api("POST", "/api/v1/ws/"+id+path, body, 200)
+		ev, _ := s.await(t, "run")
+		run := decodeData[runEvent](t, testEnvelope{Data: ev.Data})
+		if !run.OK {
+			t.Fatalf("%s %s: %+v", path, body, run)
+		}
+		return run.Held
 	}
-	e.api("POST", "/api/v1/ws/"+id+"/run", runBody("BEGIN", 0, false), 200)
-	ev, _ = s.await(t, "run")
-	if run := decodeData[runEvent](t, testEnvelope{Data: ev.Data}); !run.Stateful {
-		t.Fatalf("BEGIN did not raise the badge: %+v", run)
+	sql := func(q string) *heldState { t.Helper(); return held("/run", runBody(q, 0, false)) }
+	for _, q := range []string{"SELECT 1", "INSERT INTO cats (name, breed, age) VALUES ('Auto', 'x', 1)"} {
+		if h := sql(q); h != nil {
+			t.Errorf("%s left %+v", q, h)
+		}
 	}
-	e.api("POST", "/api/v1/ws/"+id+"/run", runBody("SELECT 2", 0, false), 200)
-	ev, _ = s.await(t, "run")
-	if run := decodeData[runEvent](t, testEnvelope{Data: ev.Data}); !run.Stateful {
-		t.Fatalf("the badge fell on the next run inside the transaction: %+v", run)
+	if env := e.api("POST", "/api/v1/ws/"+id+"/tx", `{"commit":true}`, 400); env.Error != "no transaction is open" {
+		t.Errorf("commit with none open: %q", env.Error)
 	}
-	// a reload reattaches through the state, which carries the badge too
-	if st := decodeData[wsState](t, e.api("GET", "/api/v1/ws/"+id, "", 200)); !st.Stateful {
-		t.Fatalf("the reattach state lost the badge: %+v", st)
+	for _, end := range []string{`{"commit":true}`, `{"commit":false}`} {
+		for _, q := range []string{"BEGIN", "SELECT 2"} {
+			if h := sql(q); h == nil || h.Tx != "transaction open" || h.Loss != "rolls it back" || h.Conn != "demo-sqlite" {
+				t.Fatalf("%s: held %+v", q, h)
+			}
+		}
+		// a reload reattaches through the state, which carries it too
+		if st := decodeData[wsState](t, e.api("GET", "/api/v1/ws/"+id, "", 200)); st.Held == nil || st.Held.Tx == "" {
+			t.Fatalf("the reattach state lost it: %+v", st)
+		}
+		if h := held("/tx", end); h != nil {
+			t.Errorf("after %s: held %+v", end, h)
+		}
+	}
+	// a setting is no transaction, but a close loses it
+	if h := sql("CREATE TEMP TABLE scratch (a int)"); h == nil || h.Tx != "" || h.Loss != "loses them" || h.Rolls {
+		t.Errorf("a temp table: held %+v", h)
 	}
 }
 
@@ -1009,7 +1027,7 @@ func TestDisconnectKeepsTheConnection(t *testing.T) {
 	}
 
 	st := decodeData[wsState](t, e.api("GET", "/api/v1/ws/"+id, "", 200))
-	if st.Active != "" || st.Connected || st.Stateful {
+	if st.Active != "" || st.Connected || st.Held != nil {
 		t.Errorf("state after = %+v", st)
 	}
 	list := decodeData[struct {
@@ -1069,7 +1087,7 @@ func TestRefreshRereadsTheSidebar(t *testing.T) {
 		!slices.ContainsFunc(logs, func(l string) bool { return strings.HasPrefix(l, "refreshed demo-sqlite: ") }) {
 		t.Errorf("logs = %q", logs)
 	}
-	if st := decodeData[wsState](t, e.api("GET", "/api/v1/ws/"+id, "", 200)); !st.Stateful {
+	if st := decodeData[wsState](t, e.api("GET", "/api/v1/ws/"+id, "", 200)); st.Held == nil {
 		t.Errorf("the refresh released the session: %+v", st)
 	}
 

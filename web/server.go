@@ -440,6 +440,7 @@ func (s *Server) routes() {
 	r.Get("/api/v1/designs", s.handleDesigns)
 	r.Post("/api/v1/designs", s.handleDesignSave)
 	r.Post("/api/v1/designs/delete", s.handleDesignDelete)
+	r.Post("/api/v1/ws/:id/tx", s.handleTx)
 	r.Post("/api/v1/ws/:id/cancel", s.handleCancel)
 	r.Post("/api/v1/ws/:id/script", s.handleScript)
 	r.Post("/api/v1/ws/:id/show-result", s.handleShowResult)

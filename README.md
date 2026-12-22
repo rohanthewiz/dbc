@@ -584,7 +584,7 @@ dragging.
 | `Ctrl+L` | Jump to the connections list |
 | `Ctrl+B` | Fold the sidebar away / bring it back (also the `‹` on the Connections box and the `›` left on the edge) |
 | `F1` · `?` | Every key, in a dialog (`?` outside the editor and the assistant's input): type to filter it to the keys whose name or description holds the text (`Esc` clears, then closes). The status bar's hints follow the focused pane |
-| `x` | *(connections)* Disconnect without picking another connection. If the session may hold a transaction, dbc asks first, because disconnecting rolls it back |
+| `x` | *(connections)* Disconnect without picking another connection. If the session has a transaction open, or settings or temp tables of its own, dbc asks first, because disconnecting loses them |
 | `r` | *(connections)* Refresh the active connection: read its databases, schemas and tables again, on the schema the list shows now. The session, and any transaction open on it, stays; if the tables cannot be read, the old list stays up |
 | `a` · `+` · `e` | *(connections)* Add a connection · a menu of **Add a connection…** and **Postgres in Docker…** · edit the one under the cursor (see [Adding connections](#adding-connections-in-the-terminal)) |
 | `d` / `s` | *(tables, Postgres; `d` on MySQL too)* Pick a database / a schema |
@@ -1610,6 +1610,21 @@ retried — when the driver can tell it never reached the server; if it may
 have, its error is shown as-is rather than risk running it twice. Either way
 the next run starts on a new session.
 
+While a transaction is open, dbc says so: **transaction open** in the TUI's
+status bar (click it, or press `⌥E`, for *Commit* and *Rollback*) and in the
+browser's top bar, with the two buttons beside it. They end the transaction on
+the tab's session and leave the result on screen as it is. A statement that
+fails inside a Postgres or bytdb transaction fails the whole transaction; it
+then reads **transaction failed**, and only *Rollback* is offered.
+
+This is what the engine reports after each statement, not a reading of your
+SQL. A write that committed by itself shows nothing, a DDL statement that
+MySQL commits implicitly takes it down, and under MySQL's `autocommit = 0` it
+appears with the first statement that opens one. dbc asks before closing a
+tab, switching its connection, disconnecting or quitting (the TUI) only when
+the session has a transaction open, or settings, locks or temp tables of its
+own, and the question says which.
+
 Other than the editor's pinned session, pooled connections that sit idle for
 `conn_idle_timeout` (default `"1h"`; `"0"` = never) are closed and reopened on
 demand.
@@ -1620,7 +1635,7 @@ As in `dbc web`, the editor can hold several **query tabs**, each its own
 workspace: its own pinned session (a `BEGIN` in one does not leak into
 another), its own console, result, plan and Tables list. `⌥T` (`Alt+T`) opens
 a tab on the connection you are on, `⌥W` closes the tab (asking first when its
-session may hold a transaction, since closing rolls it back; the last tab
+session has a transaction open or settings to lose; the last tab
 stays), and `⌥1`…`⌥9` switch. The connections list, the log and the assistant
 are shared; the assistant always talks about the tab on screen.
 
@@ -1634,8 +1649,7 @@ Click a tab to switch, double-click it to rename it, right-click it for
 rename, close, a new tab and its database's consoles; `+` opens one. A tab
 left running keeps running: `●` marks it while it runs and `•` once it has
 finished (in the error color if it failed), and its result is drawn when you
-come back to it. `◆` marks a tab whose session may hold a transaction, `SET`
-values or temp tables. In the connections list, `●` is the tab's connection
+come back to it. `◆` marks a tab whose session has a transaction open. In the connections list, `●` is the tab's connection
 and `○` one another tab is on; a connection a tab is on cannot be removed or
 re-pointed until that tab moves off it. Those two marks are the connections
 the tabs hold open: switching a tab away from a connection no other tab is
@@ -1676,8 +1690,8 @@ connection group* turns it back on.
 Right-click a tab (or press `⌥G`) → *Add to group…* to start one, or to move
 the tab into an existing one. Click a group's chip to fold or unfold it;
 right-click it for its menu: a new tab in the group (on the group's
-connection), rename, make ad-hoc, close the group's tabs (not one that may
-hold a transaction), ungroup, and its tabs. A connection group with no open
+connection), rename, make ad-hoc, close the group's tabs (not one with a
+transaction open or settings to lose), ungroup, and its tabs. A connection group with no open
 tab stays as a hollow `[name]` chip after the tabs — click it to open a tab
 on its connection. The `+` wears the colour of the group `⌥T` would put the
 new tab in (hover it to read which), and right-click on `+` opens a tab in
@@ -1904,8 +1918,8 @@ allowed, with a warning — it is a local tool, not a team server. The port is
 
 **Query tabs.** (The TUI has them too — see [Query tabs](#query-tabs).) Each tab is its own workspace with its own pinned session,
 so a `BEGIN` in one does not leak into another. `Alt+T` opens a tab, `Alt+W`
-closes it (asking first when its session may hold a transaction, since
-closing rolls it back), `Alt+1`…`Alt+9` switch, and a double-click renames.
+closes it (asking first when its session has a transaction open or settings
+to lose), `Alt+1`…`Alt+9` switch, and a double-click renames.
 A tab keeps its result tabs, each with its grid view (sort, hidden columns,
 widths), and its plan while another is on screen — per connection, as in
 the terminal (see
@@ -2053,8 +2067,9 @@ the driver needs a new DSN. A rename keeps
 the connection's place in the list and moves the saved query tabs that were
 on it. To remove one, pick *Remove…*. *Disconnect*, on the row the tab is
 on, takes the tab off the connection and keeps the connection in the list.
-If the session may hold a transaction, it asks first, because disconnecting
-rolls it back. The connection to the server closes when no other tab is
+If the session has a transaction open, or settings or temp tables of its own,
+it asks first, because disconnecting loses them; so does switching the tab to
+another connection. The connection to the server closes when no other tab is
 on it, and so does switching the tab to another connection, or closing the
 tab: one no tab is on holds nothing on the server, and switching back to it
 dials afresh (the log says "closed the connection to …"). Another of a

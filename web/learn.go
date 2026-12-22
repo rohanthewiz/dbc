@@ -11,6 +11,7 @@ import (
 	"github.com/rohanthewiz/serr"
 
 	"github.com/rohanthewiz/dbc/config"
+	"github.com/rohanthewiz/dbc/db"
 	"github.com/rohanthewiz/dbc/learn"
 )
 
@@ -400,12 +401,11 @@ func (s *Server) handleLearnReset(ctx rweb.Context) error {
 	}
 	// An in-memory shop (no Options.LearnDB) can't wait briefly: a held
 	// lock there blocks learn.Reset until the transaction ends (see
-	// there). So it is refused while any tab's session on it may hold one,
-	// which, the badge being sticky, means until such a tab is switched
-	// away or closed. Only the fallback with no cache directory, and
+	// there). So it is refused while any tab's session on it has one open.
+	// Only the fallback with no cache directory, and
 	// the tests, run on one.
-	if s.opt.LearnDB == "" && s.hub.statefulOn(learn.ConnName) > 0 {
-		return fail(ctx, conflict("a query tab's session on %s may hold a transaction — switch that tab to another connection (or close it), then reset", learn.ConnName))
+	if s.opt.LearnDB == "" && s.hub.inTxOn(learn.ConnName) > 0 {
+		return fail(ctx, conflict("a query tab's session on %s has a transaction open — commit it or roll it back, then reset", learn.ConnName))
 	}
 	dbh, err := s.mgr.DB(learn.ConnName)
 	if err != nil {
@@ -434,12 +434,11 @@ func (s *Server) handleLearnForget(ctx rweb.Context) error {
 	return ok(ctx, map[string]int{"done": done, "total": total})
 }
 
-// statefulOn counts the query tabs, in any window, connected to name whose
-// session may hold state (an open transaction, or any write before: the
-// flag is sticky, db.Session.Stateful). Collected under hub.mu and asked of
+// inTxOn counts the query tabs, in any window, connected to name whose
+// session has a transaction open, or may have. Collected under hub.mu and asked of
 // each workspace after, as tabsOn does, so hub.mu is never held while
 // taking a workspace's lock.
-func (h *hub) statefulOn(name string) int {
+func (h *hub) inTxOn(name string) int {
 	h.mu.Lock()
 	all := make([]*tab, 0, len(h.tabs))
 	for _, t := range h.tabs {
@@ -454,7 +453,9 @@ func (h *hub) statefulOn(name string) int {
 		if !t.ws.Connected() || t.ws.Active() != name {
 			continue
 		}
-		if conn, stateful := t.ws.Session(); stateful && conn == name {
+		// — which may be the BEGIN itself, so Held is read after the wait
+		t.ws.Session()
+		if conn, held := t.ws.Held(); held.Tx != db.TxNone && conn == name {
 			n++
 		}
 	}

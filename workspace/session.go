@@ -31,6 +31,7 @@ import (
 func (w *Workspace) onSession(ctx context.Context, conn string, f func(*db.Session) error) error {
 	w.sessMu.Lock()
 	defer w.sessMu.Unlock()
+	defer w.keepHeldLocked()
 	for retried := false; ; retried = true {
 		if w.sess == nil || w.sessFor != conn {
 			w.dropSessionLocked()
@@ -81,6 +82,7 @@ func (w *Workspace) dropSessionLocked() {
 	if w.sess != nil {
 		_ = w.sess.Close()
 		w.sess, w.sessFor = nil, ""
+		w.keepHeldLocked()
 	}
 }
 

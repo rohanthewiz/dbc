@@ -391,9 +391,9 @@ type idleRelease struct {
 	rows bool
 }
 
-// releaseIdle closes an idle tab's session. One that may have held a
-// transaction (Session's stateful) leaves the tab a note: the page that
-// comes back would otherwise find the "session state" badge simply gone,
+// releaseIdle closes an idle tab's session. One that held something
+// (db.Held) leaves the tab a note: the page that comes back would otherwise
+// find its "transaction open" simply gone,
 // and the rest of a BEGIN … COMMIT it was in the middle of would run in
 // autocommit on a new session.
 //
@@ -403,12 +403,11 @@ type idleRelease struct {
 // had rows to drop gets a note of its own; the page also learns it from
 // the strip, each tab marked released.
 func (h *hub) releaseIdle(t *tab, rows bool) {
-	conn, stateful := t.ws.Session()
+	conn, held := t.ws.Held()
 	t.ws.Close()
-	if stateful {
+	if held.Any() {
 		note := fmt.Sprintf("this tab's session on %s was released after %s with no page attached: "+
-			"any open transaction was rolled back, and SET values and temp tables went with it — "+
-			"what runs next runs on a new session", conn, h.releaseAfter)
+			"%s — what runs next runs on a new session", conn, h.releaseAfter, held.Gone())
 		t.released.Store(&note)
 	}
 	if !rows {
@@ -977,6 +976,33 @@ type tabRef struct {
 	RowsHint string `json:"rowsHint,omitempty"`
 }
 
+// heldState is what a tab's session holds (db.Held), in the words the page
+// shows: nil for a session a close would lose nothing of, and which has no
+// failed transaction to roll back either.
+type heldState struct {
+	Conn   string `json:"conn"`           // the connection the session is on
+	Tx     string `json:"tx,omitempty"`   // the topbar's word: "transaction open"
+	Failed bool   `json:"failed"`         // only a rollback is left
+	Rolls  bool   `json:"rolls"`          // a close rolls something back
+	What   string `json:"what,omitempty"` // "has an open transaction"
+	Loss   string `json:"loss,omitempty"` // "rolls it back"; "" when a close loses nothing, and so asks nothing
+}
+
+// heldOf is what t's session holds on the connection the tab is on. One
+// left behind by a switch is being closed, and is nobody's to commit.
+func heldOf(ws *workspace.Workspace) *heldState {
+	conn, h := ws.Held()
+	if conn == "" || conn != ws.Active() || h.What() == "" {
+		return nil
+	}
+	out := &heldState{Conn: conn, Tx: h.Word(), Failed: h.Tx == db.TxFailed,
+		Rolls: h.Tx == db.TxOpen || h.Tx == db.TxMaybe, What: h.What()}
+	if h.Any() {
+		out.Loss = h.Loss()
+	}
+	return out
+}
+
 // runEvent reports a run that landed. The rows are not in it: a result can
 // be thousands of rows, and the page fetches it (GET …/result) only when
 // HasResult says there is one — which also means a page that missed this
@@ -990,14 +1016,8 @@ type runEvent struct {
 	HasResult bool   `json:"hasResult"`
 	// HasPlan: the result is itself a query plan (an EXPLAIN the user
 	// typed), which the page opens in its Plan tab, as the TUI does.
-	HasPlan bool `json:"hasPlan"`
-	// Stateful raises the page's "session state" badge: the pinned session
-	// may hold a transaction, SET values or temp tables that closing it
-	// would lose. It is db.Session.Stateful, which errs on the side of yes
-	// — any statement that is not a plain read sets it, and nothing clears
-	// it but a new session — so the badge says "may hold", never
-	// "transaction open".
-	Stateful bool `json:"stateful"`
+	HasPlan bool       `json:"hasPlan"`
+	Held    *heldState `json:"held,omitempty"` // what the session holds now
 	// Sets: a script run's shown results, when there are two or more
 	Sets *resultSets `json:"sets,omitempty"`
 	// the active connection's result tabs, which the run may have changed
@@ -1178,9 +1198,7 @@ func (s *Server) deliver(t *tab, ev workspace.Event) {
 			}
 		}
 		out.resultTabsState = resultTabsOf(t.ws)
-		// Session takes the session lock; the run has just released it,
-		// and this is the Job's goroutine, so waiting here holds up nobody.
-		_, out.Stateful = t.ws.Session()
+		out.Held = heldOf(t.ws)
 		t.send("run", out)
 	case *workspace.ExplainDone:
 		if ev.Stale {

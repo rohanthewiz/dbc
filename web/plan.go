@@ -105,13 +105,13 @@ func (t *tab) renamePlans(from, to string) {
 
 // explainEvent reports an explain that landed.
 type explainEvent struct {
-	Tag      string `json:"tag"`
-	Conn     string `json:"conn"`
-	OK       bool   `json:"ok"`
-	Stopped  bool   `json:"stopped"`
-	Status   string `json:"status"`
-	HasPlan  bool   `json:"hasPlan"`
-	Stateful bool   `json:"stateful"` // see runEvent
+	Tag     string     `json:"tag"`
+	Conn    string     `json:"conn"`
+	OK      bool       `json:"ok"`
+	Stopped bool       `json:"stopped"`
+	Status  string     `json:"status"`
+	HasPlan bool       `json:"hasPlan"`
+	Held    *heldState `json:"held,omitempty"` // see runEvent
 }
 
 // deliverExplain draws a landed explain — the TUI's explainDone: on
@@ -127,7 +127,7 @@ func (s *Server) deliverExplain(t *tab, ev *workspace.ExplainDone) {
 		out.HasPlan, out.Status = true, workspace.PlanStatus(ev.Plan)
 	}
 	t.notesOn(ev.Conn, ev.Notes)
-	_, out.Stateful = t.ws.Session()
+	out.Held = heldOf(t.ws)
 	t.send("explain", out)
 }
 

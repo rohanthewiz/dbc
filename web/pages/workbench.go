@@ -31,7 +31,7 @@ type Workbench struct {
 
 // Render returns the whole document.
 //
-//	┌ topbar: dbc · connection · [session state] · ▶ Run ▶▶ Run all ◈ Explain ■ Stop ⟲ History ▷ Scripts ◷ Runs ✦ ✎ ◐ ┐
+//	┌ topbar: dbc · connection · [transaction open, Commit, Rollback] · ▶ Run ▶▶ Run all ◈ Explain ■ Stop ⟲ History ▷ Scripts ◷ Runs ✦ ✎ ◐ ┐
 //	  (a script tab: dbc · ▷ name.go ● · ▶ Run ✓ Check ⤓ Save ■ Stop ⟲ History ▷ Scripts ✦ ◐)
 //	  (a pipeline tab: the same with ⛓ name.json ●, and its canvas in the editor's place;
 //	   a job tab: ⧉ name.json ●, its DAG canvas — or its runs — in the editor's place;
@@ -232,10 +232,13 @@ func (p Workbench) topbar(b *element.Builder) any {
 		b.SpanClass("clabel", "id", "conn-label", "hidden", "hidden").R(),
 		b.SpanClass("clabel", "id", "conn-ro", "hidden", "hidden",
 			"title", "read_only = true: every write on this connection is refused").T("read-only"),
-		b.SpanClass("badge", "id", "stateful", "hidden", "hidden",
-			"title", "This tab's session may hold a transaction, SET values or temp tables. "+
-				"Switching connections closes it, rolling back whatever is open.").
-			T("session state"),
+		// "transaction open", while the tab's session has one, and what ends
+		// it (app.js drawTx)
+		b.SpanClass("tx", "id", "tx", "hidden", "hidden", "role", "group", "aria-label", "Open transaction").R(
+			b.SpanClass("badge", "id", "tx-word").R(),
+			b.Button("id", "tx-commit", "type", "button", "title", "Commit the open transaction").T("Commit"),
+			b.Button("id", "tx-rollback", "type", "button", "title", "Roll back the open transaction").T("Rollback"),
+		),
 		b.SpanClass("busy", "id", "busy", "hidden", "hidden").T("●"),
 		b.DivClass("actions").R(
 			b.Button("id", "run", "type", "button", "title", "Run the statement under the caret (Ctrl+Enter)").T("▶ Run"),

@@ -1590,8 +1590,9 @@ func TestDDLRunRelistsTheSidebar(t *testing.T) {
 	if cev.Counts == nil {
 		t.Error("the relist should count the list it landed (counts are on)")
 	}
-	if conn, stateful := w.Session(); conn != demo || !stateful {
-		t.Errorf("session = %q, stateful %v; want it kept", conn, stateful)
+	// kept, though the DDL committed and left it nothing to lose
+	if conn, stateful := w.Session(); conn != demo || stateful {
+		t.Errorf("session = %q, stateful %v; want it kept, holding nothing", conn, stateful)
 	}
 
 	if ev := run(t, w, "SELECT 1"); ev.Relist != nil {

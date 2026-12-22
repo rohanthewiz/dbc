@@ -238,7 +238,7 @@ func TestLearnResetInMemory(t *testing.T) {
 	s.awaitCatalog(t)
 	e.api("POST", "/api/v1/ws/"+id+"/run", runBody("BEGIN", 0, false), 200)
 	s.await(t, "run")
-	if env := e.api("POST", "/api/v1/learn/reset", "", 409); !strings.Contains(env.Error, "switch that tab") {
+	if env := e.api("POST", "/api/v1/learn/reset", "", 409); !strings.Contains(env.Error, "commit it or roll it back") {
 		t.Fatalf("reset under a transaction: %q", env.Error)
 	}
 }

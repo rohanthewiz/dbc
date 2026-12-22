@@ -268,8 +268,6 @@
     showResults: () => showTab("results"),
     // "explain" on the stream: an explain landed
     onExplain(d) {
-      if (!d.stateful) $("stateful").hidden = true;
-      else $("stateful").hidden = false;
       if (d.ok && d.hasPlan) {
         setStatus(d.status);
         load(true);

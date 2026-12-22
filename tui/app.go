@@ -759,6 +759,8 @@ func (m *Model) key(k tea.KeyPressMsg) tea.Cmd {
 		return m.runAll()
 	case "ctrl+x":
 		return m.explainQuery(false)
+	case "alt+e":
+		return m.txMenu(m.lay.editor.X+2, m.lay.editor.Y+1)
 	case "alt+x", "ctrl+shift+x":
 		// as with run-all: Ctrl+Shift+X only where the terminal speaks the
 		// kitty protocol, Alt+X wherever Option/Alt sends Meta
@@ -1105,9 +1107,9 @@ func (m *Model) quitCmd() tea.Cmd {
 	if open := m.openTransactions(); len(open) > 0 {
 		x, y := m.lay.editor.X+2, m.lay.editor.Y+1
 		m.openMenu(x, y, []menuItem{
-			heading("quit? " + strings.Join(open, ", ") + " may hold a transaction — quitting rolls it back"),
+			heading("quit? " + strings.Join(open, "; ")),
 			{label: "Keep working", act: func(*Model) tea.Cmd { return nil }},
-			{label: "Quit and roll back", key: "^Q", act: func(m *Model) tea.Cmd { return m.quitNow() }},
+			{label: "Quit anyway", key: "^Q", act: func(m *Model) tea.Cmd { return m.quitNow() }},
 		})
 		again := func(m *Model) tea.Cmd { return m.quitNow() }
 		m.menu.keys = map[string]func(*Model) tea.Cmd{"ctrl+q": again, "ctrl+c": again}
@@ -1126,9 +1128,9 @@ func (m *Model) quitNow() tea.Cmd {
 	return nil
 }
 
-// openTransactions names each tab whose session may hold a transaction
-// ("Query 2 on prod"). A busy tab is not asked: Session waits on its run,
-// which would hold the UI, and a quit stops that run anyway.
+// openTransactions says of each tab whose session holds something what a
+// quit does to it ("Query 2 on prod has an open transaction — quitting
+// rolls it back"). A busy tab is left out: a quit stops its run anyway.
 func (m *Model) openTransactions() []string {
 	var out []string
 	for i, t := range m.tabs {
@@ -1139,8 +1141,8 @@ func (m *Model) openTransactions() []string {
 		if ws == nil || ws.Busy() {
 			continue
 		}
-		if conn, stateful := ws.Session(); stateful {
-			out = append(out, t.title+" on "+conn)
+		if conn, h := ws.Held(); h.Any() {
+			out = append(out, t.title+" on "+conn+" "+h.What()+" — quitting "+h.Loss())
 		}
 	}
 	return out

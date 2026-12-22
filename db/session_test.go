@@ -156,8 +156,9 @@ func TestSessionStateful(t *testing.T) {
 }
 
 // A write with RETURNING comes back as rows, not as an exec, but it is still
-// a write: the session must count as stateful after it, or a dead connection
-// mid-transaction would be retried as if nothing were lost.
+// a write: in a transaction the session must count as stateful after it, or
+// a dead connection would be retried as if nothing were lost. Committed on
+// its own it leaves nothing, and no close is to be asked about (N-357).
 func TestSessionStatefulAfterReturning(t *testing.T) {
 	mgr := fileSQLiteMgr(t)
 	ctx := context.Background()
@@ -177,8 +178,16 @@ func TestSessionStatefulAfterReturning(t *testing.T) {
 	if res.IsExec || len(res.Rows) != 1 || res.Rows[0][0] != "1" {
 		t.Errorf("exec=%v rows=%v, want [[1]] as rows", res.IsExec, res.Rows)
 	}
-	if !sess.Stateful() {
-		t.Error("not stateful after INSERT … RETURNING")
+	if sess.Stateful() || sess.Held().Any() {
+		t.Error("an INSERT that committed on its own counts as held")
+	}
+	for _, q := range []string{"BEGIN", "INSERT INTO t (v) VALUES ('b') RETURNING id"} {
+		if _, err = sess.Run(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	if !sess.Stateful() || sess.Held().Tx != TxOpen {
+		t.Error("not stateful after INSERT … RETURNING in a transaction")
 	}
 }
 
@@ -390,8 +399,8 @@ func TestIsQueryIsReadWith(t *testing.T) {
 }
 
 // A write behind a CTE list reports rows affected — it used to run as a
-// Query and show an empty result — and leaves the session stateful, as any
-// other write does. With RETURNING it hands back its rows.
+// Query and show an empty result — and, inside a transaction, leaves the
+// session stateful as any other write does. With RETURNING it hands back its rows.
 func TestSessionWithWrite(t *testing.T) {
 	mgr := fileSQLiteMgr(t)
 	ctx := context.Background()
@@ -408,6 +417,9 @@ func TestSessionWithWrite(t *testing.T) {
 		t.Fatalf("session: %v", err)
 	}
 	defer sess.Close()
+	if _, err = sess.Run(ctx, "BEGIN"); err != nil {
+		t.Fatal(err)
+	}
 
 	res, err := sess.Run(ctx, "WITH old AS (SELECT id FROM t WHERE id < 3) UPDATE t SET v = 'x' WHERE id IN (SELECT id FROM old)")
 	if err != nil {

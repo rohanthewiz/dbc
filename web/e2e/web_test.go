@@ -66,6 +66,7 @@ func TestWeb(t *testing.T) {
 		{"introspect off: an unread sidebar", introspectOff},
 		{"a connection's label and colour", connCare},
 		{"a risky run asks first", askRun},
+		{"the open transaction and its buttons", openTx},
 		{"postgres in docker dialog", pgDockerDialog},
 		{"dump database dialog", dumpDialog},
 		{"postgres schema picker", pgSchemaPicker},

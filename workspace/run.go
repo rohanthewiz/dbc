@@ -173,14 +173,16 @@ func (w *Workspace) ShowColumns(qname string) (Start, error) {
 func (w *Workspace) Run(stmts []string, tag string) (Start, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return w.runLocked(stmts, tag, nil)
+	return w.runLocked(stmts, tag, nil, false)
 }
 
 // runLocked is Run with mu held. again is the result tab the run is a
 // rerun of (RerunResultTab), or nil for any other run: with it, the run
 // lands in that tab whatever the tab on screen is, kept or not, and its
-// result keeps the tab's title.
-func (w *Workspace) runLocked(stmts []string, tag string, again *resultTab) (Start, error) {
+// result keeps the tab's title. bare is dbc's own statement (EndTx): it
+// lands no result, so it needs no tab to land in and the one on screen
+// stays.
+func (w *Workspace) runLocked(stmts []string, tag string, again *resultTab, bare bool) (Start, error) {
 	if w.active == "" {
 		return Start{}, refuse(NoConnection, Warn, "no active connection — pick one in the sidebar")
 	}
@@ -192,7 +194,7 @@ func (w *Workspace) runLocked(stmts []string, tag string, again *resultTab) (Sta
 	// costs anything. A rerun needs no pick: it lands where its statement's
 	// result already is, so it never needs room either.
 	target := again
-	if again == nil {
+	if again == nil && !bare {
 		var err error
 		if target, err = w.targetLocked(w.active); err != nil {
 			return Start{}, err
@@ -202,7 +204,7 @@ func (w *Workspace) runLocked(stmts []string, tag string, again *resultTab) (Sta
 	if err != nil {
 		return Start{}, err
 	}
-	w.runTarget, w.runLands = target, true
+	w.runTarget, w.runLands = target, !bare
 	// the title is read now, under mu, for the job to use without it: the
 	// tab's title is the workspace's to change, and the job runs unlocked
 	keepTitle := ""
@@ -296,7 +298,7 @@ func (w *Workspace) runLocked(stmts []string, tag string, again *resultTab) (Sta
 		// The notices go in first: landRun appends the closing "completed"
 		// or failure note after them, so the log reads in the order things
 		// happened, the RAISE lines before the run's outcome.
-		ev := &RunDone{Tag: tag, Conn: conn, Stmts: stmts, Result: res, Err: err, Notes: notes}
+		ev := &RunDone{Tag: tag, Conn: conn, Stmts: stmts, Result: res, Err: err, Notes: notes, Bare: bare}
 		w.landRun(ev, gen, eff, rows, over)
 		return ev
 	}
@@ -660,6 +662,16 @@ func (w *Workspace) landRun(ev *RunDone, gen int, eff runEffects, rows []landing
 	// everything below lands in the run's own connection's result set,
 	// which is not the active one if the tab switched meanwhile
 	set := w.setLocked(ev.Conn)
+	if ev.Bare && ev.Err == nil {
+		// nothing lands: the statement, the result and the plan on screen
+		// are still the user's last. A COMMIT that failed (a deferred
+		// constraint) lands below, as any failure does.
+		ev.Result = nil
+		set.lastErr, set.failure = "", nil
+		ev.Status = fmt.Sprintf("%s completed in %s", ev.Tag, ev.Elapsed.Round(time.Millisecond))
+		ev.Notes = append(ev.Notes, doneNote(ev, 0))
+		return
+	}
 	if len(ev.Stmts) > 0 {
 		set.lastStmt, set.lastScript, set.lastScriptPath = ev.Stmts[len(ev.Stmts)-1], "", ""
 	}

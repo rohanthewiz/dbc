@@ -104,6 +104,9 @@ button:focus-visible, textarea:focus-visible, li:focus-visible { outline: 1px so
   border: 1px solid var(--warn);
   color: var(--warn);
 }
+.tx { display: inline-flex; align-items: center; gap: 6px; }
+.tx[hidden] { display: none; }
+.tx button { font-size: 12px; padding: 1px 8px; }
 .busy { color: var(--warn); animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .3; } }
 .actions { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }

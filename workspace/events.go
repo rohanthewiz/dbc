@@ -182,6 +182,9 @@ type RunDone struct {
 	Plan   *explain.Plan // Result is itself a query plan (an EXPLAIN the user typed)
 	Err    error         // the failure, or db.ErrCanceled when stopped
 	Script bool
+	// Bare: dbc's own COMMIT or ROLLBACK (EndTx), which put nothing on
+	// screen when it worked: a UI leaves its result there, and shows Status.
+	Bare bool
 	// ScriptPath is the script's file, as RunScript was given it, for a
 	// script run; "" otherwise. Tag names only its base name, and a UI
 	// that asks the assistant about the script needs its source.
@@ -189,8 +192,8 @@ type RunDone struct {
 	Elapsed    time.Duration
 	Stale      bool // a straggler from a run already written off: draw nothing
 	Notes      []Note
-	// Status is for the status bar when the run failed or stopped. On
-	// success it is "": the summary depends on how many rows the UI shows
+	// Status is for the status bar when the run failed or stopped, or was
+	// Bare. On any other success it is "": the summary depends on how many rows the UI shows
 	// (see ResultStatus).
 	Status string
 	// Wrote reports that the run may have changed rows (db.ChangesRows of

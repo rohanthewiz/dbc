@@ -162,6 +162,9 @@ func (m *Model) mouseClick(msg tea.MouseClickMsg) tea.Cmd {
 	}
 	// the status bar's "● nightly 3m12s": the run's monitor, or the Runs
 	// list when several are going
+	if l.txInd.Contains(x, y) {
+		return m.txMenu(x, y)
+	}
 	if l.jobInd.Contains(x, y) {
 		return m.jobIndicatorClick()
 	}

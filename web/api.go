@@ -258,14 +258,14 @@ type wsState struct {
 	// not landed (still dialing, failed, canceled), whose Active is only
 	// the config's default: the page keeps such a tab on the connection it
 	// was headed for, as it does for a "conn" (connEvent.Connected).
-	Connected  bool     `json:"connected"`
-	Connecting string   `json:"connecting,omitempty"`
-	Busy       bool     `json:"busy"`
-	Status     string   `json:"status,omitempty"` // the run in flight
-	HasResult  bool     `json:"hasResult"`
-	HasPlan    bool     `json:"hasPlan"`  // the Plan tab has something to show
-	Stateful   bool     `json:"stateful"` // the "session state" badge; see runEvent
-	Warnings   []string `json:"warnings,omitempty"`
+	Connected  bool       `json:"connected"`
+	Connecting string     `json:"connecting,omitempty"`
+	Busy       bool       `json:"busy"`
+	Status     string     `json:"status,omitempty"` // the run in flight
+	HasResult  bool       `json:"hasResult"`
+	HasPlan    bool       `json:"hasPlan"`        // the Plan tab has something to show
+	Held       *heldState `json:"held,omitempty"` // what the session holds, as of its last statement
+	Warnings   []string   `json:"warnings,omitempty"`
 	// Sets: the shown results of the script whose output is on screen,
 	// when it showed more than one, for the results bar's switcher (see
 	// resultSets)
@@ -285,12 +285,7 @@ func (s *Server) state(t *tab) wsState {
 	if name, ok := t.ws.Connecting(); ok {
 		st.Connecting = name
 	}
-	// Session waits on the session lock, which a statement in flight holds
-	// for as long as it runs; mid-run the badge is left as the page has it,
-	// and the run's own event brings it up to date
-	if !st.Busy {
-		_, st.Stateful = t.ws.Session()
-	}
+	st.Held = heldOf(t.ws)
 	return st
 }
 
@@ -631,6 +626,30 @@ func (s *Server) handleRun(ctx rweb.Context) error {
 		t.notes(st.Notes) // a refused run is still recorded in history, with its notes
 		if r, isRefusal := asRefusal(err); isRefusal && r.Ask == nil {
 			t.notes([]workspace.Note{r.Note}) // a question is the page's to put, not news for the log
+		}
+		return fail(ctx, err)
+	}
+	s.launch(t, st)
+	return ok(ctx, map[string]any{"tag": st.Tag})
+}
+
+// handleTx is Commit and Rollback beside "transaction open": a run like any
+// other (workspace.EndTx), whose outcome goes to the stream.
+func (s *Server) handleTx(ctx rweb.Context) error {
+	t, err := s.hub.get(ctx.Request().PathParam("id"))
+	if err != nil {
+		return fail(ctx, err)
+	}
+	var req struct {
+		Commit bool `json:"commit"`
+	}
+	if err = decode(ctx, &req); err != nil {
+		return fail(ctx, err)
+	}
+	st, err := t.ws.EndTx(req.Commit)
+	if err != nil {
+		if r, isRefusal := asRefusal(err); isRefusal {
+			t.notes([]workspace.Note{r.Note})
 		}
 		return fail(ctx, err)
 	}

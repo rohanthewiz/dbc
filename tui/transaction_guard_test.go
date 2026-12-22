@@ -28,7 +28,7 @@ func TestQuitAsksAboutAnOpenTransaction(t *testing.T) {
 	openTx(t, m)
 
 	key(t, m, "ctrl+c")
-	if m.quit || m.menu == nil || !strings.Contains(m.menu.items[0].label, "may hold a transaction — quitting rolls it back") {
+	if m.quit || m.menu == nil || !strings.Contains(m.menu.items[0].label, "has an open transaction — quitting rolls it back") {
 		t.Fatalf("idle ^C over a transaction: quit=%v menu=%+v", m.quit, m.menu)
 	}
 	key(t, m, "enter") // the cursor opens on Keep working
@@ -91,5 +91,48 @@ func TestSwitchAsksAboutAnOpenTransaction(t *testing.T) {
 	drive(t, m, nil, m.setActive(config.DemoSQLite))
 	if m.menu != nil || m.ws.Active() != config.DemoSQLite {
 		t.Errorf("a switch from a clean session asked: menu=%v active=%q", m.menu, m.ws.Active())
+	}
+}
+
+// A write that committed by itself leaves nothing to ask about; a
+// transaction shows in the status bar, whose menu ends it (N-357).
+func TestTransactionInTheStatusBar(t *testing.T) {
+	m := newTestModel(t)
+	m.focus = focusEditor
+	m.editor.SetText("INSERT INTO cats (name, breed, age) VALUES ('Auto', 'x', 1)")
+	key(t, m, "ctrl+r")
+	if !strings.Contains(logText(m), "1 affected") {
+		t.Fatalf("the INSERT did not run:\n%s", logText(m))
+	}
+	shown := func() bool { return strings.Contains(frame(m).String(), "transaction open") }
+	if shown() {
+		t.Error("an autocommitted INSERT shows a transaction")
+	}
+	key(t, m, "alt+e")
+	if m.menu != nil || !strings.Contains(logText(m), "no transaction is open") {
+		t.Error("⌥E with none open")
+	}
+
+	openTx(t, m)
+	x, y := findText(t, frame(m), "transaction open") // fails when it is not there
+	click(t, m, x+1, y)
+	if m.menu == nil || m.menu.items[m.menu.cur].label != "Leave it open" {
+		t.Fatalf("the transaction's menu: %+v", m.menu)
+	}
+	key(t, m, "enter")
+	if _, h := m.ws.Held(); h.Tx == 0 {
+		t.Fatal("Leave it open ended it")
+	}
+	key(t, m, "alt+e")
+	key(t, m, "r")
+	if shown() || m.menu != nil {
+		t.Errorf("still shown after the rollback:\n%s", frame(m))
+	}
+	res, err := m.mgr.Run(config.DemoSQLite, "SELECT count(*) FROM cats")
+	if err != nil || res.Rows[0][0] == "0" {
+		t.Errorf("the rollback kept the DELETE: %v %v", res, err)
+	}
+	if _, cmd := m.Update(keyMsg("ctrl+q")); cmd == nil || !m.quit || m.menu != nil {
+		t.Errorf("^Q after the rollback: quit=%v menu=%v", m.quit, m.menu)
 	}
 }

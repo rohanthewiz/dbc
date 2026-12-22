@@ -39,7 +39,7 @@
   const wsKey = (key) => "dbc.ws." + key;
 
   // tabs are the query tabs, in strip order:
-  //   {key, title, conn, buffer, ws, busy, done, failed, stateful, status, level, grid, planOpen, lost,
+  //   {key, title, conn, buffer, ws, busy, done, failed, held, status, level, grid, planOpen, lost,
   //    cdb, console, script}
   // key is the saved tab's id (web.bytdb); ws its workspace, "" until
   // first shown. buffer is kept only while the tab is in the background.
@@ -74,7 +74,7 @@
     dbFilter: $("db-filter"), tableDb: $("table-db"), dbList: $("db-list"),
     findFilter: $("find-filter"), tableFind: $("table-find"), findLabel: $("find-label"),
 
-    active: $("active-conn"), stateful: $("stateful"), busy: $("busy"),
+    active: $("active-conn"), tx: $("tx"), txWord: $("tx-word"), txCommit: $("tx-commit"), txRollback: $("tx-rollback"), busy: $("busy"),
     run: $("run"), runAll: $("run-all"), stop: $("stop"), history: $("history-btn"), scripts: $("scripts-btn"),
     check: $("check-btn"), save: $("save-btn"), rsets: $("rsets"),
     qtabs: $("qtabs"), theme: $("theme-btn"), help: $("help-btn"),
@@ -1512,7 +1512,6 @@
         break;
       case "run": {
         setBusy(false);
-        els.stateful.hidden = !d.stateful;
         // a run lands in the result set of the connection it ran on: when
         // the tab has moved to another since, there is nothing to draw —
         // the result is waiting in that connection's set, its log lines in
@@ -1563,7 +1562,7 @@
         t.conn = d.active;
         t.counting = countsComing(d);
         markActive(d.active, "");
-        if (!d.active) { els.stateful.hidden = true; t.stateful = false; } // its session goes with it
+        leftHeld(t);
         showSide(d);
         // a relist after a run's DDL leaves the status to the run (its
         // result summary): the user asked for the run, not the re-read.
@@ -1625,8 +1624,7 @@
     state.active = "";
     t.counting = false;
     markActive("", "");
-    els.stateful.hidden = true;
-    t.stateful = false;
+    setHeld(t, null);
     showSide(d); // empty: the server sends none for a workspace on nothing
     setStatus(d.status || "not connected — the connect to " + (t.conn || "the connection") + " failed (see the log)",
       d.status ? d.level || "warn" : "err");
@@ -1652,17 +1650,73 @@
   // result set tab t has on screen — its connection's.
   const sameConn = (t, d) => !!t.script || !!t.pipeline || !!t.job || !d.conn || d.conn === t.conn;
 
+  // What a tab's session holds (web/hub.go heldState), t.held: null for
+  // nothing. The topbar says "transaction open" with Commit and Rollback
+  // for the tab on screen, the strip marks every tab that has one (◆), and
+  // what would close the session asks first when that loses something.
+  function setHeld(t, held) {
+    t.held = held || null;
+    if (t === state.tab) drawTx();
+  }
+
+  function drawTx() {
+    const h = state.tab && state.tab.held;
+    els.tx.hidden = !(h && h.tx);
+    if (els.tx.hidden) return;
+    els.txWord.textContent = h.tx;
+    els.txWord.title = "The session on " + h.conn + " " + h.what + (h.loss ? ". Leaving the connection or closing the tab " + h.loss + "." : "");
+    els.txCommit.disabled = h.failed;
+    els.txCommit.title = h.failed ? "The transaction has failed: a rollback is all that is left" : "Commit the open transaction";
+  }
+
+  // leftHeld drops what the tab held on a connection it has left: that
+  // session is closed with the switch.
+  function leftHeld(t) {
+    if (t.held && t.held.conn !== t.conn) setHeld(t, null);
+  }
+
+  async function endTx(commit) {
+    try {
+      await api("POST", dbc.wsPath("/tx"), { commit });
+    } catch (e) {
+      setStatus(e.message, e.status === 409 ? "warn" : "err"); // the server logged it
+    }
+    dbc.editor.focus();
+  }
+  els.txCommit.addEventListener("click", () => endTx(true));
+  els.txRollback.addEventListener("click", () => endTx(false));
+
+  // askLoss puts the question before something that closes t's session, when
+  // that loses what it holds: ask is {title, doing ("Closing the tab"), yes,
+  // no, kept (called when the answer is to stay, Esc included)}. The focus
+  // is on staying.
+  function askLoss(t, ask, go) {
+    const h = t.held;
+    if (!h || !h.loss) { go(); return; }
+    const yes = el("button", { type: "button", class: "primary" }, ask.yes + (h.rolls ? " and roll back" : ""));
+    const no = el("button", { type: "button" }, ask.no);
+    let left = false;
+    yes.addEventListener("click", () => { left = true; dbc.modal.close(); go(); });
+    no.addEventListener("click", () => dbc.modal.close());
+    dbc.modal.open({
+      title: ask.title, focus: no, onClose: () => { if (!left && ask.kept) ask.kept(); },
+      body: el("div", "confirm", el("p", null, t.title + "'s session on " + h.conn + " " + h.what + ". " + ask.doing + " " + h.loss + ".")),
+      foot: el("div", "mfoot", yes, no),
+    });
+  }
+
   // trackTab keeps a tab's strip marks in step with its events: busy while
-  // it runs, the session-state mark after each run.
+  // it runs, and what its session holds after each run.
   function trackTab(t, type, d) {
-    const was = [t.busy, t.stateful, t.done].join();
+    const mark = () => [t.busy, !!(t.held && t.held.tx), t.done].join();
+    const was = mark();
     if (type === "busy" || type === "tick") t.busy = true;
     else if (type === "run" || type === "explain") {
       t.busy = false;
-      t.stateful = !!d.stateful;
+      setHeld(t, d.held);
       t.failed = !d.ok && !d.stopped;
     }
-    if ([t.busy, t.stateful, t.done].join() !== was) renderTabs();
+    if (mark() !== was) renderTabs();
   }
 
   // onBackground handles a query tab's event while another is on screen:
@@ -1694,6 +1748,7 @@
         // onNowhere)
         if (firstFailed(d)) break;
         t.conn = d.active;
+        leftHeld(t);
         t.counting = countsComing(d);
         if (d.changed) saveTab(t);
         followConsole(t, d.console);
@@ -1837,7 +1892,7 @@
     drawResultTabs(null);
     drawSets(null);
     setBusy(false);
-    els.stateful.hidden = true;
+    drawTx();
     focusWork(t);
 
     let st = null;
@@ -1892,7 +1947,7 @@
       try {
         const st = await api("GET", "/api/v1/ws/" + b.ws);
         b.busy = st.busy;
-        b.stateful = st.stateful;
+        setHeld(b, st.held);
       } catch (_) { b.ws = ""; }
     }
     renderTabs();
@@ -1921,7 +1976,7 @@
     showSide(st);
     setBusy(st.busy);
     t.busy = st.busy;
-    if (!st.busy) { els.stateful.hidden = !st.stateful; t.stateful = st.stateful; }
+    setHeld(t, st.held);
     if (st.busy) setStatus(st.status, "warn");
     else if (st.connecting) setStatus("connecting to " + st.connecting + "…", "warn");
     else if (fresh && t.status) setStatus(t.status, t.level);
@@ -1953,7 +2008,7 @@
     const busy = st.busy || (t.pipeline && !!pipeKit.liveOf(t.ws)) || (t.job && !!jobKit.liveOf(t.ws));
     setBusy(busy);
     t.busy = busy;
-    els.stateful.hidden = true;
+    setHeld(t, null);
     if (busy) setStatus(st.status || t.status, "warn");
     else if (fresh && t.status) setStatus(t.status, t.level);
     else if (t.pipeline) setStatus(t.pipeline + " — drag plugins onto a lane, ◎ previews, Ctrl+Enter saves and runs, Ctrl+S saves", "");
@@ -1991,18 +2046,26 @@
       log("info", "a job tab is not on a connection — its pipelines name their own; a query tab (Alt+T) connects to " + name);
       return;
     }
-    try {
-      await api("POST", dbc.wsPath("/connect"), Object.assign({ name }, pickFor(name)));
-    } catch (e) {
-      log("err", e.message);
-    }
+    // The tab, not the one on screen when the answer comes: the question may
+    // stay up while another tab is picked.
+    const t = state.tab, path = dbc.wsPath("/connect");
+    const go = async () => {
+      try {
+        await api("POST", path, Object.assign({ name }, pickFor(name)));
+      } catch (e) {
+        log("err", e.message);
+      }
+    };
+    if (!t || name === state.active) { go(); return; } // a reconnect keeps the session
+    askLoss(t, { title: "Switch to " + name + "?", doing: "Switching", yes: "Switch", no: "Stay on " + state.active,
+      kept: () => { dbPicker.draw(); dbPicker.landed(); } }, go); // its box shows the database picked, not the one kept
   }
 
   // disconnect takes the tab off its connection, which stays in the list
   // (POST /disconnect; the "conn" with no active connection empties the
   // sidebar). The server closes the connection's pool too unless another
-  // query tab is still on it. A session that may hold a transaction is
-  // asked about first, as closing the tab is: the disconnect rolls it back.
+  // query tab is still on it. A session with something to lose is asked
+  // about first, as closing the tab is (askLoss).
   function disconnect() {
     const t = state.tab;
     const go = async () => {
@@ -2012,17 +2075,7 @@
         log(e.status === 409 ? "warn" : "err", e.message);
       }
     };
-    if (!t.stateful) { go(); return; }
-    const yes = el("button", { type: "button", class: "primary" }, "Disconnect");
-    const no = el("button", { type: "button" }, "Stay connected");
-    yes.addEventListener("click", () => { dbc.modal.close(); go(); });
-    no.addEventListener("click", () => dbc.modal.close());
-    dbc.modal.open({
-      title: "Disconnect from " + state.active + "?", focus: no,
-      body: el("div", "confirm", el("p", null, t.title + "'s session may hold a transaction, SET values or temp tables. " +
-        "Disconnecting closes the session — an open transaction is rolled back.")),
-      foot: el("div", "mfoot", yes, no),
-    });
+    askLoss(t, { title: "Disconnect from " + state.active + "?", doing: "Disconnecting", yes: "Disconnect", no: "Stay connected" }, go);
   }
 
   // refresh re-reads the tab's connection's databases, schemas and tables
@@ -4808,7 +4861,7 @@
   // ── the query tab strip ────────────────────────────────────────────────
   //   [Query 1 ●][Query 2 •][Query 3 ×] [+]
   // ● running · • finished while in the background (red when it failed) ·
-  // ◆ the session may hold state (a transaction, SET values, temp tables).
+  // ◆ its session has a transaction open.
   // Click switches; double-click renames; × (or Alt+W) closes; + (Alt+T)
   // opens one; Alt+1…9 picks by position. The order and the active tab
   // are saved with the layout.
@@ -4889,7 +4942,7 @@
       }
       if (t.busy) marks.append(el("span", { class: "qbusy", title: "running" }, "●"));
       else if (t.done) marks.append(el("span", { class: t.failed ? "qfail" : "qdone", title: "finished in the background" }, "•"));
-      if (t.stateful) marks.append(el("span", { class: "qstate", title: "its session may hold a transaction, SET values or temp tables" }, "◆"));
+      if (t.held && t.held.tx) marks.append(el("span", { class: "qstate", title: "its session " + t.held.what }, "◆"));
       if (t.lost) marks.append(el("span", { class: "qlost", title: "open in another browser tab of dbc web — not saved here" }, "⊘"));
       else {
         // ⚠: its save failed (saveTrouble) — its own row's, or its
@@ -5346,7 +5399,7 @@
   }
 
   // closeTab closes a query tab and releases its session. A session that
-  // may hold state — an open transaction — is asked about first: closing
+  // holds something — an open transaction — is asked about first: closing
   // rolls it back, which is not a thing to do by a stray click.
   function closeTab(t) {
     if (!t) return;
@@ -5355,17 +5408,7 @@
     if (t.pipeline && pipeKit.dirty(t.pipeline)) { closeDirtyScript(t); return; }
     if (t.job && jobKit.dirty(t.job)) { closeDirtyScript(t); return; }
     if (t.design && !t.designName && designKit.tables(t) > 0 && !t.discard) { closeUnsavedDesign(t); return; }
-    if (!t.stateful) { reallyClose(t); return; }
-    const yes = el("button", { type: "button", class: "primary" }, "Close and release");
-    const no = el("button", { type: "button" }, "Keep it");
-    yes.addEventListener("click", () => { dbc.modal.close(); reallyClose(t); });
-    no.addEventListener("click", () => dbc.modal.close());
-    dbc.modal.open({
-      title: "Close " + t.title + "?", focus: no,
-      body: el("div", "confirm", el("p", null, t.title + "'s session may hold a transaction, SET values or temp tables. " +
-        "Closing the tab releases the session — an open transaction is rolled back.")),
-      foot: el("div", "mfoot", yes, no),
-    });
+    askLoss(t, { title: "Close " + t.title + "?", doing: "Closing the tab", yes: "Close", no: "Keep it" }, () => reallyClose(t));
   }
 
   // closeUnsavedDesign asks before closing a design kept only in its tab:

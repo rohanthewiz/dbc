@@ -56,7 +56,9 @@ package workspace
 import (
 	"context"
 	"slices"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/rohanthewiz/dbc/config"
@@ -245,6 +247,11 @@ type Workspace struct {
 	sessMu  sync.Mutex
 	sess    *db.Session
 	sessFor string // the connection sess is pinned to
+
+	// held is what sess held when its last statement finished, for Held:
+	// written under sessMu (keepHeldLocked), read without it, so that
+	// drawing a frame never waits on a run.
+	held atomic.Pointer[heldSess]
 }
 
 // New builds a workspace over cfg's connections. It does no IO: the first
@@ -628,9 +635,8 @@ func (w *Workspace) Connecting() (name string, ok bool) {
 }
 
 // Session describes the pinned session: the connection it is pinned to
-// ("" when none is) and whether it holds state a close would lose — an open
-// transaction, a SET, a temp table. A UI shows the latter as a "transaction
-// open" badge.
+// ("" when none is) and whether a close would lose something it holds — an
+// open transaction, a SET, a temp table (db.Held.Any). Held says which.
 //
 // It takes sessMu, so it waits for a statement in flight to finish; call it
 // from a UI only where that is acceptable (not every frame).
@@ -640,7 +646,57 @@ func (w *Workspace) Session() (conn string, stateful bool) {
 	if w.sess == nil {
 		return "", false
 	}
-	return w.sessFor, w.sess.Stateful()
+	return w.sessFor, w.sess.Held().Any()
+}
+
+// heldSess is what Held reports.
+type heldSess struct {
+	conn string
+	held db.Held
+}
+
+// Held is what the pinned session holds, and the connection it is pinned
+// to, as of the last statement that finished on it: what a UI shows as
+// "transaction open" and names in a question before a close. Unlike
+// Session it waits for nothing, so it can be asked on every frame.
+func (w *Workspace) Held() (conn string, h db.Held) {
+	if s := w.held.Load(); s != nil {
+		return s.conn, s.held
+	}
+	return "", db.Held{}
+}
+
+// keepHeldLocked brings Held up to date. The caller holds sessMu.
+func (w *Workspace) keepHeldLocked() {
+	if w.sess == nil {
+		w.held.Store(nil)
+		return
+	}
+	w.held.Store(&heldSess{conn: w.sessFor, held: w.sess.Held()})
+}
+
+// EndTx commits, or rolls back, the transaction open on the active
+// connection: the Commit and Rollback beside "transaction open" in both
+// UIs. It is a run like any other, on the same session, but dbc's and not
+// the user's: it is not recorded in the history, and it lands no result
+// (RunDone.Bare) — the rows on screen stay, and result tabs that are all
+// pinned do not stand in a Commit's way.
+//
+// A failed transaction is not committed: Postgres answers that COMMIT with
+// a ROLLBACK and no error, which would read as work saved.
+func (w *Workspace) EndTx(commit bool) (Start, error) {
+	active := w.Active()
+	conn, h := w.Held()
+	switch {
+	case active == "" || conn != active || h.Tx == db.TxNone:
+		return Start{}, refuse(Nothing, Warn, "no transaction is open")
+	case commit && h.Tx == db.TxFailed:
+		return Start{}, refuse(Invalid, Warn, "the transaction on %s has failed — a rollback is all that is left", conn)
+	}
+	stmt := db.EndTx(commit)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.runLocked([]string{stmt}, strings.ToLower(stmt), nil, true)
 }
 
 // ---------------------------------------------------------------------------

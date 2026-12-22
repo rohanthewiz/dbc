@@ -38,18 +38,6 @@ ten session docs in `ai_docs/claude_sessions/`
 
 ## Open
 
-- **N-357** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
-  Show the real transaction. The "session state" badge appears after any
-  statement that isn't a plain read (`db/manager.go:894`, `db/effect.go`),
-  so an autocommitted `INSERT` later triggers "may hold a transaction"
-  prompts. Replace it with `transaction open`, carrying **Commit** and
-  **Rollback**. Postgres reports the true state (`pgconn.TxStatus`). For
-  SQLite, MySQL and bytdb, find out what the drivers expose, and keep
-  today's cautious guess where they expose nothing. The close, switch,
-  disconnect and quit prompts then fire only when something would be lost.
-  Needs the live Postgres and MySQL suites. Stands alone. Badge seen,
-  prompts read. (UI/UX plan U-13, phase 2)
-
 - **N-358** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   One command table, one palette. The same keys are written by hand in
   `tui/help.go`, `KEYS` in `web/static/js/app.js:5283`, the README and the
@@ -895,6 +883,19 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-357** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
+  Show the real transaction. The "session state" badge appears after any
+  statement that isn't a plain read (`db/manager.go:894`, `db/effect.go`),
+  so an autocommitted `INSERT` later triggers "may hold a transaction"
+  prompts. Replace it with `transaction open`, carrying **Commit** and
+  **Rollback**. Postgres reports the true state (`pgconn.TxStatus`). For
+  SQLite, MySQL and bytdb, find out what the drivers expose, and keep
+  today's cautious guess where they expose nothing. The close, switch,
+  disconnect and quit prompts then fire only when something would be lost.
+  Needs the live Postgres and MySQL suites. Stands alone. Badge seen,
+  prompts read. (UI/UX plan U-13, phase 2)
+  closed 2026-12-22, `SESSION`: "transaction open" (or "transaction failed") shows in the TUI's status bar (a click or ⌥E opens Commit / Rollback) and in the browser's top bar with the two buttons. It is the engine's own answer after each statement (`db/txstate.go`): Postgres's `TxStatus`; MySQL's in-transaction flag and bytdb's session, both read by reflection from unexported fields, with the old guess as the fallback if a driver version moves them; on SQLite a `BEGIN` that is refused inside a transaction, tried only when the answer may have changed. Close, switch, disconnect and quit ask only when a transaction, settings, locks or temp tables would be lost, and say which; the browser now asks before a switch too, which it never did. A `CALL` or a `DO`, whose text does not say what it left, no longer raises a question, though a lost connection still counts it. Commit and Rollback land no result, so the rows on screen stay and pinned result tabs don't refuse them. Tests: all four engines (Postgres and MySQL live, a MySQL deadlock included), both UIs, a browser step at 1400 and 420 px.
 
 - **N-356** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value medium
   Ask before the statement you'd regret. Today a `DELETE` with no `WHERE`

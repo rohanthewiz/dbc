@@ -661,7 +661,7 @@ func (w *Workspace) RerunResultTab(id int) (Start, error) {
 		return Start{}, refuse(Invalid, Warn,
 			"result %d holds a script's results, not a statement's — run the script again to refresh them", i+1)
 	}
-	return w.runLocked([]string{t.stmt}, "rerun "+t.label(), t)
+	return w.runLocked([]string{t.stmt}, "rerun "+t.label(), t, false)
 }
 
 // MaxResultTabName caps a result tab's name, in runes: a strip label, not

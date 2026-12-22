@@ -96,11 +96,18 @@ func TestTUI(t *testing.T) {
 		})
 	})
 
-	step(t, "F1 opens the keys dialog, Esc closes it", func() {
+	step(t, "F1 opens the keys dialog, typing finds a key, Esc closes it", func() {
 		u.key(uv.KeyF1)
-		// what the first screen of the dialog holds (Query tabs is below
-		// the fold since the Anywhere group grew ^J and ⌥J)
-		u.waitFor("Keys · F1 or ?", "Editor", "Anywhere", "pipelines & jobs — run")
+		// what the first screen of the dialog always holds
+		u.waitFor("Keys · F1 or ?", "Editor", "Anywhere")
+		// found by typing, not by where it is: which rows the first screen
+		// holds changes with every key added to the list
+		u.typeText("pipelines & jobs")
+		u.waitFor("Keys · F1 or ?", "pipelines & jobs — run")
+		// The first Esc drops what was typed. The wait is for a row only the
+		// whole list has: two Escs with nothing between them are Alt+Esc.
+		u.key(uv.KeyEscape)
+		u.waitFor("run the statement under the caret")
 		u.key(uv.KeyEscape)
 		u.waitGone("Keys · F1 or ?")
 	})

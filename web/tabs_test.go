@@ -57,12 +57,12 @@ func TestQueryTabsRunApartOnOneStream(t *testing.T) {
 	s.awaitFrom(t, a, "busy")
 	e.api("POST", "/api/v1/ws/"+b+"/run", runBody("BEGIN", 0, false), 200) // not 409: its own slot
 	ev := s.awaitFrom(t, b, "run")
-	if run := decodeData[runEvent](t, testEnvelope{Data: ev.Data}); !run.OK || !run.Stateful {
+	if run := decodeData[runEvent](t, testEnvelope{Data: ev.Data}); !run.OK || run.Held == nil {
 		t.Errorf("tab b's BEGIN = %+v", run)
 	}
 	e.api("POST", "/api/v1/ws/"+a+"/cancel", "", 200)
 	ev = s.awaitFrom(t, a, "run")
-	if run := decodeData[runEvent](t, testEnvelope{Data: ev.Data}); run.Stateful {
+	if run := decodeData[runEvent](t, testEnvelope{Data: ev.Data}); run.Held != nil {
 		t.Errorf("tab b's transaction leaked into tab a: %+v", run)
 	}
 

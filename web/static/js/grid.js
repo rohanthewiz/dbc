@@ -1706,6 +1706,7 @@
   dbc.grid = {
     load, clear, hint, snapshot, restore, orient,
     focus: () => { if (!root.hidden) root.focus(); },
+    showCursor: () => { if (g.seq && g.total) { ensureVisible(); render(); } }, // after the pane's height changed
     hasResult: () => !!g.seq,
     onView: (fn) => viewFns.push(fn),
     exportMenu: () => exportMenuAt(...under(document.getElementById("export-btn"))),

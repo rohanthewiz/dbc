@@ -107,6 +107,7 @@ func TestWeb(t *testing.T) {
 		{"filter the rows in hand", filterRows},
 		{"a range's totals", rangeTotals},
 		{"columns that explain", columnsExplained},
+		{"the results with the whole column", zoomedResults},
 		{"a run going or failed says so over the grid", runNote},
 		{"keys dialog: scrolls down, filters", keysDialog},
 		{"SQL colours are dbc's, and one row is a row", sqlColours},

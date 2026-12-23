@@ -53,6 +53,11 @@ func (m *Model) toggleLog() tea.Cmd {
 		m.foldLog(false)
 		return nil
 	}
+	if m.resZoom { // out of sight, folded or open: asked for, it comes back open
+		m.resZoom = false
+		m.foldLog(false)
+		return nil
+	}
 	m.foldLog(!m.logFolded())
 	return nil
 }

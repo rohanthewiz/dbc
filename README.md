@@ -620,7 +620,7 @@ dragging.
 | `e` · `a` · `y` / `Y` · `b` · `c` | *(plan)* Explain again · analyze · copy as text / the engine's own output · open in the browser · the plan menu |
 | `A` | *(plan)* Send the plan to the chat: it goes with every question until stopped from the plan menu, and a question about it is drafted (see [Sending a plan](#ai-assistant)) |
 | `[` / `]` | *(results)* After a script that showed several results (`s.Show`): the previous / next one within its result tab — also a click on its number in "Result 1 · 2 · 3" on the results title |
-| `z` | *(results)* Give the results pane the whole column / give it back |
+| `z` | *(results)* Give the results pane the whole column / give it back (`Alt+M` does too, and shows the log) |
 | `/` · `n` / `N` | *(results, log)* Find (as `Ctrl+F`) · the next / previous match of the last find. In the results, a cell's text, any case, row by row over the shown columns; in the log, a line's message, lit where it is |
 | `f` | *(results)* Filter the rows in hand by a text; `Enter` keeps the filter, `Esc` clears it (see [Filter the rows in hand](#everything-else)) |
 | `d` | *(results)* Go to the row that a foreign key's value (`↗`) points to, in a result tab of its own |
@@ -2201,6 +2201,7 @@ file's connections are changed in the file. The TUI has the same form —
 | `/` · `n` / `N` | in the grid: find a cell by its text, any case, in every row and not only those drawn; `Enter` / `Shift+Enter` step, `Esc` closes · the next / previous match |
 | `f` | in the grid: filter the rows in hand by a text; `Enter` keeps the filter, `Esc` clears it |
 | `d` | in the grid: go to the row that a foreign key's value (`↗`) points to, in a result tab of its own |
+| `z` · double-click the results bar | give the results the whole column, but for three lines of the editor, and back. Dragging the bar under the editor, or `Alt+M` for the log, ends it too |
 | `t` · `s` · `-` · `+` · `=` · `p` | in the grid: transpose · sort by the column · hide it · show every hidden one · fit it · over to the plan |
 | `e` · `a` · `y` · `Y` · `m` · `s` · `b` · `A` · `p` | in the plan: explain again · analyze · copy as text · the engine's own output · as Mermaid · save as an image or PDF · open as a page · ask the assistant · back to the results |
 | `Ctrl+Z` · `Ctrl+Shift+Z` · `Ctrl+A` | in the editor: undo · redo · select all |

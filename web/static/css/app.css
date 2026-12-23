@@ -898,6 +898,13 @@ button.primary { border-color: var(--accent); }
 }
 .app.log-folded #log-copy, .app.log-folded #log-clear, .app.log-folded #log-split { display: none; }
 .app.log-folded .log { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+/* the results with the whole column (app.js zoomResults): three lines of the
+   editor stay, over whatever height a drag has given it, and the log goes, by
+   the same clipping as a folded one's. A canvas keeps its own least height
+   (.pipe-mode) */
+.app.zoomed .editor-wrap { height: 60px !important; }
+.app.zoomed .loghead, .app.zoomed #log-split { display: none; }
+.app.zoomed .logbox { position: absolute; width: 1px; height: 1px; border: 0; overflow: hidden; clip-path: inset(50%); }
 .logconn { color: var(--accent); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .logbtn { font-size: 11px; padding: 0 6px; border: 0; background: none; color: var(--muted); border-radius: 3px; }
 .logbtn:hover { color: var(--fg); background: var(--sel); }

@@ -2520,11 +2520,15 @@
     const startH = dbc.editor.height();
     els.splitter.setPointerCapture(e.pointerId);
     els.splitter.classList.add("dragging");
-    const move = (m) => setEditorHeight(startH + m.clientY - startY);
+    const move = (m) => {
+      if (m.clientY !== startY) zoomResults(false); // a drag sizes the editor again, from where the bar is
+      if (!zoomed()) setEditorHeight(startH + m.clientY - startY);
+    };
     const up = () => {
       els.splitter.removeEventListener("pointermove", move);
       els.splitter.removeEventListener("pointerup", up);
       els.splitter.classList.remove("dragging");
+      if (zoomed()) return; // a click: the height on screen is the zoom's, not one to keep
       dbc.putLayout({ editorHeight: String(Math.round(dbc.editor.height())) })
         .catch((err) => log("warn", "layout not saved: " + err.message));
     };
@@ -2534,6 +2538,7 @@
 
   // double-click: back to the stylesheet's share of the column
   els.splitter.addEventListener("dblclick", () => {
+    zoomResults(false);
     dbc.editor.element.style.removeProperty("height");
     saveLayout({ editorHeight: "" });
   });
@@ -2544,6 +2549,36 @@
     const max = els.work.getBoundingClientRect().height - els.logBox.getBoundingClientRect().height - 120;
     dbc.editor.setHeight(Math.max(60, Math.min(px, max)));
   }
+
+  // ── the results with the whole column (N-368) ─────────────────────────
+  // z in the results, as in the TUI, or a double-click on their bar:
+  //
+  //   ┌ editor ───┐        ┌ editor ───┐  three lines, so that the statement
+  //   │           │        ├ results ──┤  the rows came from stays in sight
+  //   ├ results ──┤   z    │           │
+  //   │           │  ◄──►  │           │
+  //   ├ log ──────┤        │           │
+  //   └───────────┘        └───────────┘
+  //
+  // It is a class on the page over the heights, which keep what drags gave
+  // them, so going back is taking it off. Nor is it saved: it is a look at one
+  // result, and a page that opened without its log would only puzzle.
+  const zoomed = () => els.app.classList.contains("zoomed");
+  function zoomResults(on = !zoomed()) {
+    if (on === zoomed()) return;
+    els.app.classList.toggle("zoomed", on);
+    dbc.editor.showCaret();
+    dbc.grid.showCursor();
+    // the way back is said: the double-click may not have been meant
+    setStatus(on ? "the results have the whole column — z, or a double-click on their bar, goes back" : "the editor and the log are back");
+  }
+  dbc.cmd.zoomResults = zoomResults;
+  const rbar = els.results.querySelector(".rbar");
+  // the bar itself and its line: a tab's double-click renames it, and two
+  // clicks on a button are two clicks
+  const onBar = (e) => !e.target.closest("button, input, [role=tab]");
+  rbar.addEventListener("mousedown", (e) => { if (e.detail > 1 && onBar(e)) e.preventDefault(); }); // or it selects a word
+  rbar.addEventListener("dblclick", (e) => { if (onBar(e)) zoomResults(); });
 
   // ── row bars: results | log, and Connections | Tables ─────────────────
   // dragRows wires a horizontal bar that sizes the pane on one side of it.
@@ -2728,7 +2763,7 @@
       else if (start && !$("grid-msg").hidden) start.focus();
       else $("grid-msg").focus();
     } },
-    { box: $("log").parentElement, on: () => !logFolded(), go: () => $("log").focus() },
+    { box: $("log").parentElement, on: () => !logFolded() && !zoomed(), go: () => $("log").focus() },
   ];
   dbc.cmd.stepPane = (dir) => {
     const at = PANES.findIndex((p) => p.box.contains(document.activeElement));
@@ -4360,7 +4395,7 @@
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target.closest("input, textarea, select, [contenteditable]")) return;
     const acts = { "{": () => stepResultTab(-1), "}": () => stepResultTab(1), P: togglePin, r: rerunCurrent, x: closeCurrent,
-      S: toggleShare, F2: renameCurrent };
+      S: toggleShare, F2: renameCurrent, z: () => zoomResults() };
     const f = acts[e.key];
     if (f) { e.preventDefault(); f(); }
   });
@@ -4448,7 +4483,13 @@
     else { logPick.folded = fold; saveLayout({ logFolded: fold ? "1" : "" }); }
     drawLogFold();
   }
-  dbc.cmd.toggleLog = () => foldLog(!logFolded());
+  // Under the zoomed results it is out of sight, folded or open: asked for
+  // there, it comes back open.
+  dbc.cmd.toggleLog = () => {
+    const fold = !zoomed() && !logFolded();
+    zoomResults(false);
+    foldLog(fold);
+  };
   // logSettled: a run on log key's connection has succeeded, so the error
   // that opened the log is old news
   const logSettled = (key) => { if (logPeek.delete(key)) drawLogFold(); };

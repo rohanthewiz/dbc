@@ -91,8 +91,8 @@
   };
 
   // OF_TAB are the results' commands that are about the result tab, which a
-  // statement with no rows has too; the others need a grid.
-  const OF_TAB = new Set(["rerun", "pin", "share", "close-result", "prev-result", "next-result"]);
+  // statement with no rows has too, or the whole pane; the others need a grid.
+  const OF_TAB = new Set(["rerun", "pin", "share", "close-result", "prev-result", "next-result", "zoom"]);
 
   // has says whether each need of the table's is met, for command c.
   const has = {

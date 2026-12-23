@@ -160,6 +160,13 @@
       ta.dispatchEvent(new Event("input"));
     },
     focus: () => (ed ? ed.focus() : ta.focus()),
+    // showCaret brings the caret's line into view after the pane's height
+    // changed. Monaco measures its box at the next frame, so it is told to now.
+    showCaret() {
+      if (!ed) return;
+      ed.layout();
+      ed.revealPositionInCenterIfOutsideViewport(ed.getPosition());
+    },
     hasFocus: () => (ed ? ed.hasTextFocus() : document.activeElement === ta),
     onChange: (fn) => changeFns.push(fn),
     // ── the right-click menu ──

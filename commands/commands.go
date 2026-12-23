@@ -192,7 +192,7 @@ var All = []Command{
 	{ID: "widen", Name: "Make the column wider", Also: "width", In: Results, TUI: ">", Needs: needs(NeedResult)},
 	{ID: "find-cell", Name: "Find in the result", Also: "search cell", In: Results, TUI: "/", Web: "/", Needs: needs(NeedResult)},
 	{ID: "filter", Name: "Filter the rows of the result", Also: "search narrow where only matching", In: Results, TUI: "f", Web: "f", Needs: needs(NeedResult)},
-	{ID: "zoom", Name: "Give the results the whole column", Also: "maximize full height", In: Results, TUI: "z"},
+	{ID: "zoom", Name: "Give the results the whole column", Also: "zoom maximize full height", In: Results, TUI: "z", Web: "z"},
 	{ID: "prev-set", Name: "Previous result of the script", In: Results, TUI: "[", Needs: needs(NeedResult)},
 	{ID: "next-set", Name: "Next result of the script", In: Results, TUI: "]", Needs: needs(NeedResult)},
 	{ID: "prev-result", Name: "Previous result tab", In: Results, TUI: "{", Web: "{", Needs: needs(NeedResult)},

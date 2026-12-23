@@ -259,6 +259,7 @@ var Sections = []Section{
 		{UI: TUI, Keys: "{share}", What: "share the result tab with the assistant (✦: it goes with every question; needs ai_rows) — or stop"},
 		{UI: TUI, Keys: "right-click a result tab", What: "rerun, pin or unpin, share, close, close the unpinned ones"},
 		{UI: TUI, Keys: "{zoom}", What: "give the results the whole column — and back"},
+		{UI: Web, Keys: "{zoom} · double-click the results bar", What: "give the results the whole column — and back"},
 	}},
 	{Name: "Result tabs", UI: Web, Rows: []Row{
 		{Keys: "click a tab · {prev-result} · {next-result}", What: "show it · the previous · the next (in the grid or the plan)"},

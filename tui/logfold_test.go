@@ -72,6 +72,16 @@ func TestLogFolds(t *testing.T) {
 	resize(t, m, 80, 24)
 	open("back in the short one", true)
 
+	// under the zoomed results it is out of sight; asked for, it is back
+	m.focus = focusGrid
+	key(t, m, "z")
+	open("zoomed results", false)
+	key(t, m, "alt+m")
+	open("⌥M under them", true)
+	if m.resZoom {
+		t.Error("the results still have the whole column")
+	}
+
 	path := filepath.Join(t.TempDir(), "tui-layout.json")
 	m.layoutFile = path
 	m.saveLayout()

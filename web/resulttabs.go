@@ -90,9 +90,39 @@ type resultTabsState struct {
 
 // runFailure is workspace.Failure as the page draws it.
 type runFailure struct {
-	Text    string `json:"text"`
-	Stopped bool   `json:"stopped,omitempty"`
-	Behind  bool   `json:"behind,omitempty"` // the grid's rows are an earlier run's
+	Text    string   `json:"text"`
+	Stopped bool     `json:"stopped,omitempty"`
+	Behind  bool     `json:"behind,omitempty"` // the grid's rows are an earlier run's
+	Spot    *errSpot `json:"spot,omitempty"`
+}
+
+// errSpot is workspace.Spot for the page, which looks the statement up in its
+// editor and marks the place (app.js drawSpot). From, To and Caret are offsets
+// into Stmt as JavaScript counts them, in UTF-16 units; At is still in bytes,
+// since the text it is an offset into is the page's, which converts it.
+type errSpot struct {
+	Msg   string `json:"msg"` // what is wrong there
+	Stmt  string `json:"stmt"`
+	At    int    `json:"at"`
+	Part  bool   `json:"part,omitempty"`
+	From  int    `json:"from"`
+	To    int    `json:"to"`
+	Caret int    `json:"caret"`
+	Exact bool   `json:"exact,omitempty"`
+}
+
+// maxSpotStmt is the longest statement the page is sent back for this. The
+// state goes with every move among the result tabs, and a longer one is a load
+// of data rather than something to mend by hand.
+const maxSpotStmt = 256 << 10
+
+func spotOut(f *workspace.Failure) *errSpot {
+	s := f.Spot
+	if s == nil || len(s.Stmt) > maxSpotStmt {
+		return nil
+	}
+	at := func(n int) int { return utf16Len(s.Stmt[:n]) }
+	return &errSpot{Msg: f.Text, Stmt: s.Stmt, At: s.At, Part: s.Part, From: at(s.From), To: at(s.To), Caret: at(s.Caret), Exact: s.Exact}
 }
 
 // resultTabsOf describes ws's active connection's result set.
@@ -113,7 +143,7 @@ func resultTabsOf(ws *workspace.Workspace) resultTabsState {
 		}
 	}
 	if f := ws.Failure(); f != nil {
-		out.Failure = &runFailure{Text: f.Line(), Stopped: f.Stopped, Behind: f.Behind}
+		out.Failure = &runFailure{Text: f.Line(), Stopped: f.Stopped, Behind: f.Behind, Spot: spotOut(f)}
 	}
 	return out
 }

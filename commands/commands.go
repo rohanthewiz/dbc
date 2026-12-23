@@ -56,6 +56,7 @@ const (
 	NeedCut    Need = "cut"    // the result on screen was cut at max_rows
 	NeedFilter Need = "filter" // the grid's rows are filtered
 	NeedRef    Need = "ref"    // the grid's cursor is on a foreign key's value
+	NeedSpot   Need = "spot"   // the last run failed, on a statement still in the editor
 )
 
 var why = map[Need]string{
@@ -71,6 +72,7 @@ var why = map[Need]string{
 	NeedCut:    "the result has every row",
 	NeedFilter: "the rows are not filtered",
 	NeedRef:    "the cursor is on no foreign key's value",
+	NeedSpot:   "no failed statement in the editor",
 }
 
 // Why is what is said of a command whose need n is not met.
@@ -114,6 +116,7 @@ var All = []Command{
 	{ID: "definition", Name: "Go to the definition", Also: "declaration alias cte", In: Editor, TUI: "f12", Web: "f12"},
 	{ID: "usages", Name: "Find the usages", Also: "references highlight", In: Editor, TUI: "shift+f12 f24", Web: "shift+f12"},
 	{ID: "rename", Name: "Rename the alias or column", Also: "refactor symbol", In: Editor, TUI: "f2", Web: "f2"},
+	{ID: "error", Name: "Go to the error", Also: "failed statement mistake syntax position mark", TUI: "f8", Web: "f8", Needs: needs(NeedSpot)},
 	{ID: "undo", Name: "Undo", In: Editor, TUI: "ctrl+z", Web: "ctrl+z"},
 	{ID: "redo", Name: "Redo", In: Editor, TUI: "alt+z ctrl+shift+z", Web: "ctrl+shift+z"},
 	{ID: "select-all", Name: "Select all", In: Editor, TUI: "alt+a super+a", Web: "ctrl+a"},

@@ -122,6 +122,18 @@
       const sel = ed.getSelection();
       return sel ? ed.getModel().getValueInRange(sel) : "";
     },
+    // goTo puts the caret at a UTF-16 offset, in view, with the keyboard
+    goTo(at) {
+      if (ed) {
+        const pos = ed.getModel().getPositionAt(at);
+        ed.setPosition(pos);
+        ed.revealPositionInCenterIfOutsideViewport(pos);
+        ed.focus();
+        return;
+      }
+      ta.focus();
+      ta.setSelectionRange(at, at);
+    },
     // insert replaces the selection (or inserts at the caret) with s, and
     // takes the keyboard to the editor, or with stay leaves it where it is
     insert(s, stay) {
@@ -320,12 +332,17 @@
     // most ten syntax errors, or one compile error and a lint or two, so
     // the lines stay readable — and the point is to see an error without
     // first putting the caret on it.
+    //
+    // A failed statement's error (app.js drawSpot) is one too, but says where
+    // by offsets, x.span: [from, to), rather than by line and col. With
+    // x.whole the engine named no place in it: its lines get a bar in the
+    // gutter, and nothing is boxed or underlined.
     setMarkers(key, diags) {
       const d = docs.get(key);
       if (!ed || !d) return;
       const m = d.model, S = monaco.MarkerSeverity;
       const at = (diags || []).map((x) => ({ x, r: diagRange(m, x) }));
-      monaco.editor.setModelMarkers(m, "dbc", at.map(({ x, r }) => ({
+      monaco.editor.setModelMarkers(m, "dbc", at.filter(({ x }) => !x.whole).map(({ x, r }) => ({
         severity: x.severity === "error" ? S.Error : S.Warning, message: x.msg, ...r,
       })));
       d.diagIds = m.deltaDecorations(d.diagIds || [], diagDecos(m, at));
@@ -575,6 +592,10 @@
   // ','" at the newline — marks the line's last character instead, as ced
   // does: a mark on nothing would be drawn after the end-of-line message.
   function diagRange(m, x) {
+    if (x.span) {
+      const a = m.getPositionAt(x.span[0]), b = m.getPositionAt(x.span[1]);
+      return { startLineNumber: a.lineNumber, startColumn: a.column, endLineNumber: b.lineNumber, endColumn: b.column };
+    }
     const line = Math.min(Math.max(1, x.line || 1), m.getLineCount());
     let a = 1, b = m.getLineMaxColumn(line);
     if (x.col > 0) {
@@ -623,6 +644,11 @@
       });
     }
     for (const { x, r } of at) {
+      if (x.whole) {
+        out.push({ range: new monaco.Range(r.startLineNumber, 1, r.endLineNumber, 1),
+          options: { isWholeLine: true, linesDecorationsClassName: "diag-bar" } });
+        continue;
+      }
       out.push({ range: new monaco.Range(r.startLineNumber, r.startColumn, r.endLineNumber, r.endColumn),
         options: { inlineClassName: "diag-at " + (x.severity === "error" ? "err" : "warn") } });
     }

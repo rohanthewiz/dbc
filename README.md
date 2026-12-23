@@ -593,6 +593,7 @@ dragging.
 | `Alt+E` | Commit or roll back the open transaction (or click `transaction open` in the status bar) |
 | `Alt+G` | Tab groups: add the tab to one, remove it, each group's menu (see [Query tabs](#query-tabs)) |
 | `Alt+N` · `Alt+C` | A new console of the database · the database's next console (see [Consoles](#consoles-and-multi-statement-buffers)) |
+| `F8` | After a failed run: the caret to where the statement went wrong (see [Where the error is](#everything-else)) |
 | `F12` · `Shift+F12` · `F2` | *(editor)* On an alias, a CTE name or a column the query names: go to its declaration · mark and list its uses · rename it (see [Go to definition, usages and rename](#go-to-definition-usages-and-rename)) |
 | `Ctrl+F` | Find in the focused pane — the editor, the results or the log: typing jumps to the first match from the cursor, `Enter` / `Shift+Enter` the next / previous (wrapping), `Esc` closes and leaves the cursor on the match. In the editor the match is selected, and `:42` goes to line 42 |
 | `Ctrl+Space` | *(editor)* Suggestions at the caret — they also open by themselves after `.`, `::` and two letters of a word (see below) |
@@ -1466,6 +1467,13 @@ the assistant all go by the rows kept, and the words of a copy or an export say
 so. **Export all rows** is the exception: it is the statement's every row. A
 rerun keeps the filter, as it does the sort, and each result tab has its own.
 
+**Where the error is.** A failed statement is marked in the editor: the word the
+engine tripped over in red, or, where the engine does not say (a division by zero)
+or names something the statement has twice, the lines of the statement. That
+tells which of twenty failed, too. The note over the results has a `→ line 3` that
+puts the caret there, as `F8` does from anywhere. The mark goes with the first edit
+of the statement, and the note with the next run.
+
 **Columns in the sidebar.** A click on a table's `▸`, or `→` on its row, lists its
 columns under it, with their types, `PK` for the primary key and `↗` for a
 foreign key; `←` folds it. A click on a column, or `Enter`, puts its name in the
@@ -2199,6 +2207,7 @@ file's connections are changed in the file. The TUI has the same form —
 | `Ctrl+S` | in a script tab, save the script |
 | `Ctrl+I` | the assistant, and back (`Ctrl+A` stays select-all) |
 | `Ctrl+Space` | suggestions (they also open as you type — see [Completion](#completion)) |
+| `F8` | after a failed run: the caret to where the statement went wrong; in a script tab, the next finding |
 | `F12` · `Shift+F12` · `F2` | on an alias, a CTE name or a column the query names: go to its declaration · list its uses · rename it (see [Go to definition, usages and rename](#go-to-definition-usages-and-rename)) |
 | `Ctrl+Shift+[` · `Ctrl+Shift+]` | fold · unfold at the caret: each statement that spans lines folds to its first line of code (a comment above it stays, as its label), and so does each multi-line `(…)` inside it — a subquery, a CTE body opened on a later line. Also the gutter's arrows (hover the line numbers). The statements are the splitter's, so a folded statement is exactly what `Ctrl+Enter` on it runs. On a Mac `⌘⌥[` · `]` work too |
 | right-click · `Shift+F10` | the editor's menu, the TUI's: **▶ Run** (labelled with what it runs — *statement 2/4*, *selection*), **▶ Run all**, **■ Stop**, **◈ Explain** and explain analyze; cut, copy, paste, select all, undo, redo; format; insert (or surround with) a snippet; history, suggest, ✦ ask; go to definition, usages, rename; fold, unfold, fold the other statements (all but the one clicked), unfold all; Monaco's command palette; the tab's consoles. A row that cannot run now is dim and says why |

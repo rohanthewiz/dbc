@@ -20,14 +20,15 @@ import (
 // there, as it gives its last one to a find line:
 //
 //	╭─ Results · 3 rows · 1.2ms ─────────────────────────────────╮
-//	│ ✖ query failed after 2ms: no such table: cat   previous result below · ✕ │
+//	│ ✖ query failed after 2ms: no such table: cat   → line 1 · previous result below · ✕ │
 //	│ id │ name │ breed        ◄ drawn muted: not the last run's  │
 //	│  1 │ Tom  │ tabby                                           │
 //	╰────────────────────────────────────────────────────────────╯
 //
 //	│ ◌ query 3.2s                                      ■ Stop ^K │
 //
-// Esc in the grid, or the ✕, takes a failure down.
+// Esc in the grid, or the ✕, takes a failure down. → line 1 goes to where the
+// statement went wrong (errspot.go).
 
 // runNoteAfter is how long a run goes before the note says so. Most runs are
 // over sooner, and a row that comes and goes with each would make the grid
@@ -41,7 +42,7 @@ func (m *Model) drawRunNote(s Surface) (rest Surface, behind bool) {
 		return s, false
 	}
 	bar := m.st.raised
-	var text, act string
+	var text, act, link string // link is the → line 1, left of act
 	var ts, as Style
 	if status, took, late, ok := m.ws.Pending(); ok {
 		if took < runNoteAfter {
@@ -60,19 +61,29 @@ func (m *Model) drawRunNote(s Surface) (rest Surface, behind bool) {
 			text, ts = "✖ "+text, bar.WithFg(m.st.err.Fg)
 		}
 		act, as = "✕", bar.WithFg(m.st.muted.Fg)
-		if behind && s.W() >= 60 && m.resTab == tabResults {
+		if e, ok := m.errorMark(); ok && s.W() >= 40 {
+			link = m.errorLine(e)
+		}
+		// the words of the error come before the reminder: at 80 columns the
+		// dimmed rows say it alone when there is a link too
+		if behind && s.W() >= 60+5*width(link) && m.resTab == tabResults {
 			act = "previous result below · ✕"
+		}
+		if link != "" {
+			act = " · " + act
 		}
 	} else {
 		return s, false
 	}
 
-	// the text wraps, to three rows where the pane can spare them: the log
-	// has the whole of a longer one
-	room := s.W() - width(act) - 4
+	// the text wraps, to two or three rows where the pane can spare them: the
+	// log has the whole of a longer one
+	room := s.W() - width(link) - width(act) - 4
 	lines, most := wrap(text, room), 1
 	if s.H() >= 12 {
 		most = 3
+	} else if s.H() >= 8 {
+		most = 2
 	}
 	if len(lines) > most {
 		lines = append(lines[:most-1:most-1], truncate(strings.Join(lines[most-1:], ""), room))
@@ -86,6 +97,10 @@ func (m *Model) drawRunNote(s Surface) (rest Surface, behind bool) {
 	box.Put(x, 0, act, as)
 	r := s.Rect()
 	m.lay.noteAct = Rect{r.X + x, r.Y, width(act), 1}
+	if link != "" {
+		box.Put(x-width(link), 0, link, bar.WithFg(m.st.accent.Fg).Underline())
+		m.lay.noteGo = Rect{r.X + x - width(link), r.Y, width(link), 1}
+	}
 	return s.Sub(Rect{0, len(lines), s.W(), s.H() - len(lines)}), behind
 }
 

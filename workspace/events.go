@@ -220,6 +220,8 @@ type RunDone struct {
 	// it lands, the workspace is mid-connect (Connecting), which refuses a
 	// Refresh and a schema pick.
 	Relist Job
+
+	spot *Spot // where the statement that failed went wrong (errspot.go)
 }
 
 // ExplainDone lands an explain.

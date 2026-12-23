@@ -99,6 +99,8 @@ var Sections = []Section{
 		{UI: Web, Keys: "{usages}", What: "Go to Usages: list its uses in the statement"},
 		{UI: TUI, Keys: "{rename}", What: "rename it everywhere in the statement"},
 		{UI: Web, Keys: "{rename}", What: "rename it everywhere in the statement (also in the right-click menu)"},
+		{UI: TUI, Keys: "{error}", What: "after a failed run: the caret to where the statement went wrong, which is marked in red (or click the note's → line 2)"},
+		{UI: Web, Keys: "{error}", What: "after a failed run: the caret to where the statement went wrong, which is marked (or click the note's → line 2); in a script tab, the next finding"},
 		{Keys: "{undo} · {redo:1} · {select-all}", What: "undo · redo · select all"},
 		{Keys: "{format}", What: `format the selection, or the whole buffer (unwraps a query pasted from a log line, quotes and \n escapes)`},
 		{UI: TUI, Keys: "name Tab", What: "expand the SQL snippet of that name (the suggestions list snippets too, marked §; Go ones expand in dbc web's script tabs); then Tab / ⇧Tab step through its fields, Esc ends"},

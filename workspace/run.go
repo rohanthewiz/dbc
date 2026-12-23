@@ -61,7 +61,7 @@ func (w *Workspace) RunAsked(ed Editor, all bool, ok string) (Start, error) {
 	if a := w.askFor(stmts, ok); a != nil {
 		return Start{}, a.refusal()
 	}
-	return w.RunStmts(stmts, tag)
+	return w.runStmts(stmts, tag, runHow{from: offsetsIn(ed, d, all), part: !all && ed.Selection != ""})
 }
 
 // RunStmts records statements in the history and runs them. It is how
@@ -204,6 +204,10 @@ type runHow struct {
 	// rows is the row cap in place of max_rows (db.CapRows), 0 for max_rows
 	// itself: the rest of a cut result (rest.go).
 	rows int
+	// from is where in the editor's text the statements are (offsetsIn), for a
+	// failure to point there (errspot.go); nil for a run from elsewhere.
+	from []int
+	part bool // they are a selection's
 }
 
 // runLocked is Run with mu held.
@@ -252,6 +256,7 @@ func (w *Workspace) runLocked(stmts []string, tag string, how runHow) (Start, er
 	// as the connection's engine reads SQL: a Postgres SELECT … INTO makes
 	// a table, which runEffects and the write log must see (N-320)
 	dialect := w.dialectLocked()
+	cc, _ := w.cfg.ConnByName(conn)
 	w.runStep, w.runSteps = 0, len(stmts)
 	// read now, under mu: no more results than this can be on screen at
 	// once, so the job keeps no more (see rows below)
@@ -259,6 +264,7 @@ func (w *Workspace) runLocked(stmts []string, tag string, how runHow) (Start, er
 	job := func() Event {
 		var res *model.Result
 		var err error
+		var spot *Spot
 		var notes []Note // the server's notices, in the order raised
 		eff := runEffects{d: dialect}
 		// rows are the results that get a tab each (results.go): every
@@ -285,6 +291,9 @@ func (w *Workspace) runLocked(stmts []string, tag string, how runHow) (Start, er
 				eff.see(stmt)
 			}
 			if err != nil {
+				if !bare {
+					spot = spotFor(err, stmts, i, how.from, how.part, cc.Driver)
+				}
 				if len(stmts) > 1 {
 					err = serr.Wrap(err, "statement", fmt.Sprintf("%d/%d", i+1, len(stmts)))
 				}
@@ -327,7 +336,7 @@ func (w *Workspace) runLocked(stmts []string, tag string, how runHow) (Start, er
 		// The notices go in first: landRun appends the closing "completed"
 		// or failure note after them, so the log reads in the order things
 		// happened, the RAISE lines before the run's outcome.
-		ev := &RunDone{Tag: tag, Conn: conn, Stmts: stmts, Result: res, Err: err, Notes: notes, Bare: bare}
+		ev := &RunDone{Tag: tag, Conn: conn, Stmts: stmts, Result: res, Err: err, Notes: notes, Bare: bare, spot: spot}
 		w.landRun(ev, gen, eff, rows, over)
 		return ev
 	}
@@ -726,6 +735,9 @@ func (w *Workspace) landRun(ev *RunDone, gen int, eff runEffects, rows []landing
 				plural(len(rows), "result", "results")))
 		}
 		w.failLocked(set, ev.Err, ev.Tag, ev.Elapsed, len(rows) > 0 || w.showTab != nil)
+		if set.failure.Spot = ev.spot; !set.failure.Stopped {
+			set.failure.Text = ev.spot.spotText(set.failure.Text)
+		}
 		return
 	}
 	set.lastErr, set.failure = "", nil

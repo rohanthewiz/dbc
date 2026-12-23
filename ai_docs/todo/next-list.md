@@ -38,13 +38,6 @@ ten session docs in `ai_docs/claude_sessions/`
 
 ## Open
 
-- **N-370** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
-  Point at the error. Postgres sends the character position; mark it in both
-  editors and put the caret there on click. Where an engine names only a
-  token (`near "x"`), mark it when it occurs once in the statement, and
-  otherwise mark the statement. Needs the live Postgres suite. (UI/UX plan
-  U-26, phase 5)
-
 - **N-371** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   Parameters. A statement with `:name` or `$1` asks for values before it
   runs, remembers the last ones per console, and binds them rather than
@@ -776,6 +769,14 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-370** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  Point at the error. Postgres sends the character position; mark it in both
+  editors and put the caret there on click. Where an engine names only a
+  token (`near "x"`), mark it when it occurs once in the statement, and
+  otherwise mark the statement. Needs the live Postgres suite. (UI/UX plan
+  U-26, phase 5)
+  closed 2026-12-23, `SESSION`: a failed statement is marked in the editor where it went wrong, in both UIs: the word in red, or the statement's lines when the engine names no place, or a name the statement has twice. The note over the results has `→ line 3`, and `F8` ("Go to the error") does the same from anywhere. `workspace.Spot` finds the place: Postgres's character position, bytdb's `pos`, `column` and `table` fields, the rest of the statement that MySQL quotes, SQLite's token or name; comments and strings with the same word are passed over. The mark follows the statement through edits around it, goes with an edit in it, and comes back with an undo or a reload. bytdb's short messages now say which word ("syntax error at "form""). Not for an EXPLAIN, which has no note over the results. Tests: `workspace/errspot_test.go` on all four engines (Postgres 17 and MySQL 8.4 among them), `tui/errspot_test.go` (140×45, 100×30, 80×24), the browser step "where the error is" (1400, 900 and 420 px, a reload), and all the suites.
 
 - **N-369** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   Columns in the sidebar. A `▸` on a table opens its columns with types and

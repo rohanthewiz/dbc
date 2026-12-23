@@ -78,6 +78,8 @@ type layout struct {
 	// noteAct is the control of the note over the results grid: ■ Stop
 	// while a run is going, ✕ on a failure (runnote.go). Zero without one.
 	noteAct Rect
+	// noteGo is its "→ line 2", to the place in the editor (errspot.go).
+	noteGo Rect
 
 	splitSide, splitChat, splitEd, splitLog Rect
 
@@ -589,6 +591,10 @@ func (m *Model) drawWork(c *Canvas) (cur, complAt *caret) {
 			// colored as the connection's engine reads strings, as the
 			// marker's statement (currentStmtRange) is split
 			m.editor.setDialect(m.ws.Dialect())
+			m.editor.err = nil
+			if e, ok := m.errorMark(); ok {
+				m.editor.err = &e
+			}
 			x, y, ok := m.editor.Draw(s, m.st, m.st.base, m.currentStmtRange(), m.drag.follow)
 			m.drag.follow = false
 			typingFind := m.efind != nil && m.efind.editing

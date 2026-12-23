@@ -180,6 +180,9 @@ func drawer(t *testing.T, _ *env, p *rod.Page) {
 
 	// none of it is the wide window's fold, which is saved
 	size(1400)
+	// the page hears of the width with its next frame, which a loaded machine
+	// may draw after this looks
+	waitFor(t, p, "the drawer gone with the width", `() => !document.querySelector(".app").classList.contains("side-open")`)
 	is2 := evalStr(t, p, `async () => { const l = (await (await fetch("/api/v1/layout")).json()).data || {};
 	  const r = document.getElementById("sidebar").getBoundingClientRect();
 	  return (l.sideHidden || "") + "|" + (r.width > 100) + "|" + document.querySelector(".app").className; }`)

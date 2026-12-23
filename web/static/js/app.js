@@ -132,7 +132,7 @@
     box.dataset.kind = kind;
     box.className = "rnote " + kind;
     box.replaceChildren();
-    if (!n) return;
+    if (!n) { drawSpot(); return; }
     const text = el("div", "nbody", el("span", "nt", n.text));
     if (kind === "run") {
       const b = el("button", { type: "button", class: "nstop", title: "Stop the run (Ctrl+K)" }, "■ Stop");
@@ -141,9 +141,68 @@
       return;
     }
     if (n.behind) text.append(el("span", "nprev", "the previous result is below"));
+    const go = el("button", { type: "button", class: "ngo", title: "Put the caret where the statement went wrong (F8)" });
+    go.addEventListener("click", gotoError);
     const x = el("button", { type: "button", class: "nx", "aria-label": "Dismiss", title: "Dismiss: back to the previous result (Esc)" }, "×");
     x.addEventListener("click", dismissNote);
-    box.append(el("span", { class: "ng", "aria-hidden": "true" }, kind === "failed" ? "✖" : "■"), text, x);
+    box.append(el("span", { class: "ng", "aria-hidden": "true" }, kind === "failed" ? "✖" : "■"), text, go, x);
+    drawSpot();
+  }
+
+  // ── where the error is ───────────────────────────────────────────────
+  // A failure's spot is the place in its statement that the engine tripped
+  // over (workspace/errspot.go, web/resulttabs.go errSpot). drawSpot finds the
+  // statement in the document on screen, marks the place there, and puts
+  // "→ line 3" on the note. It is done again at every change of the text, so a
+  // statement that was edited since loses its mark, and an undo brings it back.
+  let spotDoc = "";   // the document with the mark
+  let spotAt = -1;    // where in it the caret goes; -1 without a place
+  function drawSpot() {
+    const t = state.tab, s = noteFail && noteFail.spot, key = dbc.editor.docKey();
+    const at = s && t && !t.script && !t.pipeline && !t.job && !t.design ? findSpot(s, dbc.editor.text()) : -1;
+    if (spotDoc && (at < 0 || spotDoc !== key)) { dbc.editor.setMarkers(spotDoc, []); spotDoc = ""; }
+    spotAt = at < 0 ? -1 : at + s.caret;
+    if (at >= 0) {
+      dbc.editor.setMarkers(key, [{ severity: "error", msg: s.msg, span: [at + s.from, at + s.to], whole: !s.exact }]);
+      spotDoc = key;
+    }
+    const go = els.note.querySelector(".ngo");
+    if (!go) return;
+    go.hidden = at < 0;
+    if (at >= 0) go.textContent = "→ line " + lineOf(dbc.editor.text(), spotAt);
+  }
+  const lineOf = (text, at) => text.slice(0, at).split("\n").length;
+
+  // findSpot is where in text the statement of spot s is now, or -1: workspace
+  // Spot.Find, for a page without the splitter. Of the same statements it is
+  // the one nearest to where it ran, and the same means between two
+  // semicolons, comments aside: one that was added to is another statement.
+  // Only a selected part may be inside a longer one.
+  const STMT_BEFORE = /(^|;)\s*(--[^\n]*\n\s*|\/\*[^]*?\*\/\s*)*$/, STMT_AFTER = /^\s*(--[^\n]*(\n\s*|$)|\/\*[^]*?\*\/\s*)*(;|$)/;
+  function findSpot(s, text) {
+    let best = -1, was = -1;
+    for (let i = text.indexOf(s.stmt); i >= 0; i = text.indexOf(s.stmt, i + 1)) {
+      if (was < 0) was = s.at < 0 ? 0 : unitsAt(text, s.at);
+      const end = i + s.stmt.length;
+      const whole = STMT_BEFORE.test(text.slice(Math.max(0, i - 400), i)) && STMT_AFTER.test(text.slice(end, end + 400));
+      if (!whole && !(s.part && i === was)) continue;
+      if (best < 0 || Math.abs(i - was) < Math.abs(best - was)) best = i;
+    }
+    return best;
+  }
+  // unitsAt turns a byte offset into text into a string index
+  const unitsAt = (text, n) => new TextDecoder().decode(new TextEncoder().encode(text).subarray(0, n)).length;
+
+  // gotoError is F8, and the note's button. A script tab's errors are its
+  // check's, which Monaco steps through by the same key.
+  function gotoError() {
+    if (state.tab && state.tab.script) { dbc.editor.trigger("editor.action.marker.nextInFiles"); return; }
+    if (spotAt < 0) {
+      setStatus(noteFail && noteFail.spot ? "the statement that failed is not in the editor as it was run" : "no failed statement to go to", "warn");
+      return;
+    }
+    setStatus("line " + lineOf(dbc.editor.text(), spotAt) + ": " + noteFail.spot.msg, "err");
+    dbc.editor.goTo(spotAt);
   }
 
   // dismissNote takes a failure's note down, for good: the server forgets it
@@ -3133,11 +3192,12 @@
   // file, from the file's revision). Done on first showing, not at load:
   // only an open document has the undo history that keeps the draft.
   function showConsoleDoc(k, c) {
-    if (!c.stale) { dbc.editor.useDoc(k, c.text); return; }
+    if (!c.stale) { dbc.editor.useDoc(k, c.text); drawSpot(); return; }
     const d = c.stale;
     c.stale = null;
     dbc.editor.useDoc(k, d.text);
     dbc.editor.replaceDoc(k, c.text);
+    drawSpot();
     log("warn", consoleWhat(c) + ": edits from " + d.when + " that dbc web could not save were kept in this browser, " +
       "but the console was changed elsewhere since — this tab shows that version; Ctrl+Z brings back yours, " +
       "which then saves over it");
@@ -4635,6 +4695,8 @@
   }
   // Under the zoomed results it is out of sight, folded or open: asked for
   // there, it comes back open.
+  dbc.cmd.gotoError = gotoError;
+  dbc.cmd.hasSpot = () => spotAt >= 0;
   dbc.cmd.toggleLog = () => {
     const fold = !zoomed() && !logFolded();
     zoomResults(false);
@@ -5180,6 +5242,13 @@
   };
 
   dbc.editor.onChange(scheduleSave);
+  // once Monaco's change event is over: marks set inside it are an error to it
+  let spotDue = false;
+  dbc.editor.onChange(() => {
+    if (spotDue || !(noteFail && noteFail.spot)) return;
+    spotDue = true;
+    queueMicrotask(() => { spotDue = false; drawSpot(); });
+  });
   window.addEventListener("pagehide", () => { scriptKit.flush(); pipeKit.flush(); jobKit.flush(); release(); });
   // the browser's "leave this page?" — only when leaving would lose text
   // (atRisk), never for edits that are safe on the server or in a draft

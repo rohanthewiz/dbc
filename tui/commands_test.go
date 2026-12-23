@@ -146,6 +146,10 @@ func TestEveryCommandWorks(t *testing.T) {
 			case "go-ref":
 				petsWithOwners(t, m)
 				key(t, m, "right")
+			case "error":
+				m.editor.SetText("SELECT nope FROM cats")
+				key(t, m, "ctrl+r")
+				m.editor.cur = pos{}
 			case "unfilter":
 				m.grid.setFilter(workspace.Filter{Text: "leo"})
 			case "show-plan":

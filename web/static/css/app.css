@@ -471,6 +471,8 @@ body.side-dragging { cursor: col-resize; user-select: none; }
 .diag-dot::after { content: ""; position: absolute; left: 1px; top: 50%; width: 6px; height: 6px;
   margin-top: -3px; border-radius: 50%; background: var(--err); }
 .diag-dot.warn::after { background: var(--warn); }
+/* a failed statement as a whole: the statement bar in red, over it */
+.diag-bar { background: var(--err); width: 3px !important; margin-left: 3px; z-index: 1; }
 .diag-at.err { outline: 1px solid var(--err); outline-offset: -1px; border-radius: 2px; }
 .diag-at.warn { outline: 1px dotted var(--warn); outline-offset: -1px; border-radius: 2px; }
 .diag-note { font-style: normal; white-space: pre; }
@@ -583,6 +585,7 @@ body.side-dragging { cursor: col-resize; user-select: none; }
 .results.plan-on .rnote .nprev { display: none; }
 .rnote button { flex: none; font-size: 12px; padding: 0 8px; }
 .rnote .nstop { color: var(--err); border-color: var(--err); }
+.rnote .ngo { color: var(--accent); }
 .rnote .nx { border-color: transparent; background: none; color: var(--muted); }
 /* rows that are not the last run's */
 .results.behind #grid .gh, .results.behind #grid .gb, .results.behind #grid-msg { opacity: .45; }

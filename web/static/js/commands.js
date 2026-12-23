@@ -44,6 +44,7 @@
     definition: editor("editor.action.revealDefinition"),
     usages: editor("dbc.goToUsages"),
     rename: editor("editor.action.rename"),
+    error: () => dbc.cmd.gotoError(),
     undo: editor("undo"),
     redo: editor("redo"),
     "select-all": editor("editor.action.selectAll"),
@@ -103,6 +104,7 @@
     cut: () => dbc.grid.isCut(),
     filter: () => dbc.grid.isFiltered(),
     ref: () => dbc.grid.hasRef(),
+    spot: () => dbc.cmd.hasSpot(),
     // a pipeline's and a job's runs are not the workspace's, which the Stop
     // button follows
     run: () => !$("stop").disabled || !!(state.tab && (state.tab.pipeline || state.tab.job)),

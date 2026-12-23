@@ -110,6 +110,9 @@ type editor struct {
 	// marksVer is still the edit version they were found at.
 	marks    []editorMark
 	marksVer int
+	// err is where the last run went wrong (errspot.go), set for each frame;
+	// nil for nowhere, and in every editor but the SQL one.
+	err *errMark
 
 	// stamp is the edit version and caret as Stamp last noted them, so a
 	// caller can ask later whether the user has been back in the editor
@@ -1252,6 +1255,13 @@ func (e *editor) Draw(s Surface, st styles, bg Style, curStmt [2]int, follow boo
 	if e.sqlMode && curStmt[1] > curStmt[0] {
 		stmtA, stmtB = e.posAt(curStmt[0]).row, e.posAt(curStmt[1]).row
 	}
+	// where the last run went wrong (errspot.go): its rows' numbers and bars in
+	// red, and the place itself when the engine named one
+	errA, errB, errRow, errEnd := pos{}, pos{}, -1, -1
+	if e.err != nil {
+		errA, errB = e.posAt(e.err.from), e.posAt(e.err.to)
+		errRow, errEnd = errA.row, errB.row
+	}
 	selA, selB := e.ordered()
 	hasSel := e.sel && e.cur != e.anc
 	// the marks as positions, once per frame: there are a handful, and
@@ -1287,8 +1297,14 @@ func (e *editor) Draw(s Surface, st styles, bg Style, curStmt [2]int, follow boo
 			if row == e.cur.row {
 				ls = onBg(st.muted, bg)
 			}
+			bad := row >= errRow && row <= errEnd
+			if bad {
+				ls = onBg(st.err, bg)
+			}
 			s.PutRight(g-2, y, num, ls)
-			if row >= stmtA && row <= stmtB {
+			if bad {
+				s.Put(g-2, y, "▎", onBg(st.err, bg))
+			} else if row >= stmtA && row <= stmtB {
 				s.Put(g-2, y, "▎", onBg(st.accent, bg))
 			}
 		}
@@ -1310,6 +1326,9 @@ func (e *editor) Draw(s Surface, st styles, bg Style, curStmt [2]int, follow boo
 				if ti < len(toks) && int(toks[ti].from) <= i {
 					cs = tokenStyle(st, toks[ti].kind)
 				}
+			}
+			if errRow >= 0 && e.err.exact && inRange(pos{row, i}, errA, errB) {
+				cs = cs.WithFg(st.err.Fg).Underline()
 			}
 			for _, mk := range marks {
 				if inRange(pos{row, i}, mk.a, mk.b) {

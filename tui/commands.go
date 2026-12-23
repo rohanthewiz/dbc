@@ -52,6 +52,8 @@ func (m *Model) give(id string) (cmd tea.Cmd, used bool) {
 			return nil, true
 		}
 		return m.cancelRun(), true
+	case "error":
+		return m.gotoError(), true
 	case "commit":
 		return m.startRun(m.ws.EndTx(true)), true
 	case "rollback":
@@ -145,6 +147,8 @@ func (m *Model) lacks(c commands.Command) string {
 			has = m.grid.filter.On()
 		case commands.NeedRef:
 			_, has = m.refHere()
+		case commands.NeedSpot:
+			_, has = m.errorMark()
 		}
 		if !has {
 			return n.Why()

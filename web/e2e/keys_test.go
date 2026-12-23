@@ -178,6 +178,7 @@ func palette(t *testing.T, e *env, p *rod.Page) {
 		"plan-back":    `dbc.cmd.showPlan()`,
 		"fetch-more":   `await done(cut)`, "fetch-all": `await done(cut)`, "export-all": `await done(cut)`,
 		"go-ref":   `await done("SELECT * FROM pal_refs"); press("ArrowRight"); await until(() => dbc.grid.hasRef())`,
+		"error":    `dbc.editor.setText("SELECT nope FROM pal_things"); dbc.cmd.run(false); await until(() => dbc.cmd.hasSpot()); await idle(); dbc.editor.goTo(0)`,
 		"unfilter": `press("Home"); dbc.grid.byCell(false); await until(() => dbc.grid.isFiltered())`,
 	}
 	after := map[string]string{
@@ -193,7 +194,7 @@ func palette(t *testing.T, e *env, p *rod.Page) {
 		"suggest":    `await until(() => document.querySelector(".suggest-widget.visible .monaco-list-row")); dbc.editor.trigger("hideSuggestWidget"); await sleep(100)`,
 		"disconnect": `document.querySelector('#conns .conn-item[data-conn="lite"]').click()`,
 		"fetch-more": `await done(rows)`, "fetch-all": `await done(rows)`, "export-all": `await done(rows)`,
-		"go-ref": `await done(rows)`,
+		"go-ref": `await done(rows)`, "error": `await done(rows)`,
 		"filter": `dbc.editor.focus()`, "only-value": `dbc.grid.unfilter()`, "not-value": `dbc.grid.unfilter()`,
 	}
 	var ids []string

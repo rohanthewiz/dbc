@@ -42,6 +42,9 @@ type Failure struct {
 	// run landed rows of its own before it failed (the statements ahead of
 	// the one that broke, a script's shows), or when there is no result.
 	Behind bool
+	// Spot is where in its statement the error is (errspot.go); nil when it
+	// was stopped, and for a script.
+	Spot *Spot
 }
 
 // Line is the failure in one line's words: "query failed after 12ms: no such

@@ -217,7 +217,11 @@ func (m *Model) mouseClick(msg tea.MouseClickMsg) tea.Cmd {
 	if id, _, ok := m.resultTabAt(x, y); ok {
 		return m.showResultTab(id)
 	}
-	// the note over the grid: its ■ Stop or ✕ (runnote.go)
+	// the note over the grid: its → line 2 (errspot.go), its ■ Stop or ✕
+	// (runnote.go)
+	if l.noteGo.Contains(x, y) {
+		return m.gotoError()
+	}
 	if l.noteAct.Contains(x, y) {
 		m.focus = focusGrid
 		return m.runNoteClick()

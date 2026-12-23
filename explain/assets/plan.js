@@ -732,13 +732,15 @@
     if (first) reveal(first.node);
     setMetric(state.metric);
     renderGraph(true);
-    requestAnimationFrame(fit);
+    const firstFit = requestAnimationFrame(fit);
     // deep link: plan.html#flame opens on the flame view
     if (opts.hash === "#flame") setTab("flame");
 
     return {
       // destroy lets go of what the view hooked outside its root
-      destroy() { document.removeEventListener("keydown", onKey); ro.disconnect(); },
+      // — the fit of its first frame too: another plan may take the root
+      // before that comes, and it would fit this one's layout into it
+      destroy() { document.removeEventListener("keydown", onKey); ro.disconnect(); cancelAnimationFrame(firstFit); },
       select(id) { reveal(id); select(id, true); },
       setTab, fit,
       get state() { return { tab: state.tab, sel: state.sel, metric: state.metric, flameRoot: state.flameRoot, collapsed: [...state.collapsed] }; },

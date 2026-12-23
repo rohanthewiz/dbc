@@ -75,7 +75,15 @@ func (f *tableFind) matches() []listItem {
 	}
 	out := make([]listItem, 0, len(f.all))
 	var header *listItem // the section heading the rows now scanned, until its first match
+	matched := false     // the last table did, so its columns come along
 	for i, it := range f.all {
+		if ofTable(it) {
+			if matched {
+				out = append(out, it)
+			}
+			continue
+		}
+		matched = false
 		switch {
 		case isSectionHeader(it):
 			header = &f.all[i]
@@ -90,6 +98,7 @@ func (f *tableFind) matches() []listItem {
 				out = append(out, h)
 				header = nil
 			}
+			matched = true
 			out = append(out, it)
 		}
 	}
@@ -125,13 +134,14 @@ func isSectionHeader(it listItem) bool {
 }
 
 // countNames is how many rows of items name something — a table, view or
-// routine — leaving out the sections' headers and notes. A folded
+// routine — leaving out the sections' headers and notes, and the columns of
+// an open table. A folded
 // section's rows count only with folded true: they are not listed, but
 // they are what a find searches, so its "3 of 40" counts them.
 func countNames(items []listItem, folded bool) int {
 	n := 0
 	for _, it := range items {
-		if !it.head && !isSectionHeader(it) && (folded || !it.folded) {
+		if !it.head && !isSectionHeader(it) && !ofTable(it) && (folded || !it.folded) {
 			n++
 		}
 	}

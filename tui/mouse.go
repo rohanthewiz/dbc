@@ -268,6 +268,19 @@ func (m *Model) mouseClick(msg tea.MouseClickMsg) tea.Cmd {
 				if s, ok := m.currentSection(); ok && n == 1 {
 					return m.toggleSection(s)
 				}
+				// so does a table's own ▸, and a click on a column inserts it
+				if name, ok := m.currentTable(); ok && m.onTableMark(x) {
+					if n == 1 {
+						return m.openTable(name, !m.tableOpen())
+					}
+					return nil
+				}
+				if c, ok := m.currentColumn(); ok {
+					if n == 1 {
+						return m.insertColumn(c, true)
+					}
+					return nil
+				}
 				if n == 2 {
 					if _, ok := m.currentSection(); ok {
 						return nil // the first click folded it already

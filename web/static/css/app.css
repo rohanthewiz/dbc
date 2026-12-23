@@ -282,6 +282,18 @@ body.row-dragging { cursor: row-resize; user-select: none; }
 #tables li.shead.peek .caret { color: var(--muted); }
 #tables li[data-name] { padding-left: 24px; }
 #tables li.none { padding-left: 24px; }
+/* a table's own ▸, in the room before its name, all of which it takes: the
+   glyph alone is a small thing to hit. Muted, so the sections' carets lead.
+   And its columns (app.js colRow): the type at the right gives way to the name */
+#tables li[data-name] { position: relative; }
+#tables li .tw { position: absolute; left: 0; top: 0; bottom: 0; width: 22px; text-align: right; color: var(--muted); }
+#tables li .tw::before { content: "▸"; }
+#tables li[aria-expanded="true"] .tw::before { content: "▾"; }
+#tables li .tw:hover { color: var(--accent); }
+#tables li.col { display: flex; gap: 8px; padding-left: 38px; }
+#tables li.col .cname { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#tables li.col .ctype { flex: 0 1000 auto; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+#tables li.none.cnote { padding-left: 38px; white-space: normal; }
 #tables li.none { color: var(--muted); cursor: default; font-family: inherit; }
 /* a routine's row: its kind muted after the name, and an overload's
    arguments, which tell it from the others of its name */

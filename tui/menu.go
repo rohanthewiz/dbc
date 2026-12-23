@@ -515,6 +515,10 @@ func (m *Model) openTableMenu(x, y int, onRow bool) {
 		m.openRoutineMenu(x, y, onRow) // a routine's row (routines.go)
 		return
 	}
+	if c, ok := m.currentColumn(); ok && onRow {
+		m.openColumnMenu(x, y, c) // a column of an open table (tablecols.go)
+		return
+	}
 	noView := "right-click a view for this"
 	if _, ok := m.currentView(); ok && onRow {
 		noView = ""
@@ -534,6 +538,7 @@ func (m *Model) openTableMenu(x, y int, onRow bool) {
 	}
 	items := []menuItem{
 		{label: "Preview rows", key: "2×click", why: noTable, act: func(m *Model) tea.Cmd { return m.tablePicked() }},
+		m.openTableItem(name, noTable),
 		{label: "Show columns", key: menuKeyOf("columns"), why: noTable, act: func(m *Model) tea.Cmd { return m.tableColumns() }},
 		{label: "Show DDL", key: menuKeyOf("ddl"), why: noView, act: func(m *Model) tea.Cmd { return m.viewDDLPicked() }},
 		{label: "Diagram around it (ERD)", key: menuKeyOf("erd"), why: noTable, act: func(m *Model) tea.Cmd { return m.tableDiagram() }},

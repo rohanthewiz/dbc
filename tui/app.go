@@ -183,7 +183,11 @@ type Model struct {
 	// parkedSorts are off-loop sorts a grid asked for and was parked
 	// before Update's tail could start them (parkGrid, gridCmds)
 	parkedSorts []tea.Cmd
-	// describing says that the schema is being read for a result's keys
+	// colIns is where the last column taken from the sidebar went in the
+	// editor (insertColumn)
+	colIns colInsert
+	// describing says that the schema is being read for a result's keys, or
+	// for the columns of a table open in the sidebar
 	// (describe.go)
 	describing bool
 
@@ -540,7 +544,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // gridCmds starts the sorts the grids asked for during this message, and the
 // adding up of a range that is another one now (grid.addUp), and has a new
-// result described (describe): a
+// result described (describe) and the sidebar's open tables read (openCols): a
 // sort of a large result runs off the loop (grid.applySort), and a grid,
 // which has no way to return a command from a header click or from
 // syncResults, leaves it here. A grid parked before Update got here left
@@ -556,6 +560,9 @@ func (m *Model) gridCmds() tea.Cmd {
 			cmds = append(cmds, c)
 		}
 		if c := m.describe(); c != nil {
+			cmds = append(cmds, c)
+		}
+		if c := m.openCols(); c != nil {
 			cmds = append(cmds, c)
 		}
 	}
@@ -858,6 +865,10 @@ func (m *Model) key(k tea.KeyPressMsg) tea.Cmd {
 				m.clearTableFind()
 				return nil
 			}
+		case "right":
+			return m.openRow()
+		case "left":
+			return m.foldRow()
 		case "#":
 			return m.toggleRowCounts()
 		case "f":

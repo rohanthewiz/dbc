@@ -158,6 +158,8 @@ func itemKey(it listItem) string {
 		return d
 	case sectionRow:
 		return "\x00section " + string(d)
+	case columnRow:
+		return "\x00column " + d.table + " " + d.Name
 	case model.Routine:
 		return "\x00routine " + d.ID + " " + d.QName() + "(" + d.Args + ")"
 	}
@@ -174,12 +176,16 @@ func (m *Model) currentRoutine() (model.Routine, bool) {
 	return r, ok
 }
 
-// currentTable is the table or view under the Tables pane's cursor: ""
+// currentTable is the table or view under the Tables pane's cursor, or the one
+// whose column is: ""
 // with none, or on a routine or a section's header.
 func (m *Model) currentTable() (string, bool) {
 	it, ok := m.tables.current()
 	if !ok {
 		return "", false
+	}
+	if c, ok := it.data.(columnRow); ok {
+		return c.table, true // c, e and D on a column are its table's
 	}
 	name, ok := it.data.(string)
 	return name, ok

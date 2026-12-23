@@ -168,6 +168,7 @@ type Workspace struct {
 	// views come in the one catalog read — so they are only a UI's
 	// memory, kept here so each tab has its own, as showRoutines is.
 	tablesFolded bool
+	opened       openTables // the tables opened to their columns (tablecols.go)
 	showViews    bool
 
 	// sets are the results pane's contents, one result set per connection

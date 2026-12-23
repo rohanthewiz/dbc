@@ -38,11 +38,6 @@ ten session docs in `ai_docs/claude_sessions/`
 
 ## Open
 
-- **N-369** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
-  Columns in the sidebar. A `▸` on a table opens its columns with types and
-  keys, from the schema completion already reads. Click inserts a name.
-  "Show columns" stays for the full listing. (UI/UX plan U-25, phase 5)
-
 - **N-370** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   Point at the error. Postgres sends the character position; mark it in both
   editors and put the caret there on click. Where an engine names only a
@@ -781,6 +776,12 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-369** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  Columns in the sidebar. A `▸` on a table opens its columns with types and
+  keys, from the schema completion already reads. Click inserts a name.
+  "Show columns" stays for the full listing. (UI/UX plan U-25, phase 5)
+  closed 2026-12-23, `SESSION`: a table or a view in the sidebar opens to its columns, by a click on its `▸`, `→`, or "Open its columns" in its menu, with their types, `PK` and `↗` (`workspace.OpenTables`). Enter or a click on a column puts its name in the editor, quoted where it must be, and one right after another makes a list. The columns are of the schema completion keeps, read off the loop when it is not there; the ones last seen stay on screen while it is read again after a run that changes the schema. Which tables are open is the tab's workspace's, so in dbc web a reload keeps them. `→` and `←` walk the list as a tree, sections included. A find is of tables' names, and brings an open match's columns. "Show columns" stays. Tests: `workspace/tablecols_test.go` on every engine (Postgres 17 and MySQL 8.4 among them), `tui/tablecols_test.go` (100×30 and 80×24), `web/tablecols_test.go`, the browser step "columns in the sidebar" (1400, 900 and 420 px, a reload), and all the suites.
 
 - **N-368** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   Zoom the results in the web: `z`, as in the TUI, and a double-click on the

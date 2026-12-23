@@ -374,6 +374,7 @@
     }
     drawFindBox();
     drawTables();
+    if (side.openLater) askCols();
     dbc.grid.hint(); // the ways to start are the connection's too
     // last: a database picked with Tab moves the keyboard on to the boxes
     // just drawn for it — once they are (not while its catalog loads)
@@ -543,7 +544,7 @@
       if (!open && !peek) return;
       if (!rows) { els.tables.append(el("li", "none", "loading " + title.toLowerCase() + "…")); return; }
       if (!rows.length) { els.tables.append(el("li", "none", empty)); return; }
-      for (const r of shown) els.tables.append(rowOf(r));
+      for (const r of shown) els.tables.append(rowOf(r), ...colRows(r));
       matched += shown.length;
     };
     section("tables", "Tables", String(tables.length), !!side.tablesOpen, tables, (t) => tableRow(t, pick), "no tables");
@@ -576,7 +577,8 @@
   // data-name keeps the qualified name either way — it is what previews,
   // inserts and copies use.
   function tableRow(t, pick) {
-    const li = el("li", { class: t.view ? "view" : "", tabindex: "-1", "data-name": t.qname });
+    const li = el("li", { class: t.view ? "view" : "", tabindex: "-1", "data-name": t.qname,
+      "aria-expanded": String(colsOpen(t.qname)) }, el("span", { class: "tw", "aria-hidden": "true" }));
     const dot = t.qname.lastIndexOf(".");
     if (dot > 0 && pick === null) li.append(el("span", "schema", t.qname.slice(0, dot + 1)), t.qname.slice(dot + 1));
     else if (dot > 0) li.append(t.qname.slice(dot + 1));
@@ -584,6 +586,141 @@
     if (t.view) li.title = t.qname + " — double-click previews its rows, D shows its DDL, right-click for more";
     else setRowCount(li, t);
     return li;
+  }
+
+  // ── a table's columns ──────────────────────────────────────────────────
+  // A table opens to its columns, under its row (N-369). Which are open, and
+  // their columns, are the tab's on the server (workspace/tablecols.go), and
+  // come with the sidebar as side.open: {"orders": {cols, note}}.
+  //
+  //	  ▸ customers
+  //	  ▾ orders                   li[data-name][aria-expanded]
+  //	      id         PK integer  li.col[data-of][data-i]: a click inserts it
+  //	      placed    timestamptz
+  //
+  // A row's .tw is its ▸, drawn by the stylesheet, so that the row's text is
+  // still the table's name.
+  const colsOpen = (name) => !!(side.open && Object.hasOwn(side.open, name));
+
+  // colRows are the rows under table t: its columns, or a note while there are
+  // none; nothing under a folded one, or under a routine.
+  function colRows(t) {
+    if (t.kind !== undefined || !colsOpen(t.qname)) return [];
+    const { cols, note } = side.open[t.qname];
+    if (!cols || !cols.length) return note ? [el("li", { class: "none cnote", title: note }, note)] : [];
+    return cols.map((c, i) => el("li", { class: "col", tabindex: "-1", "data-of": t.qname, "data-i": String(i),
+      title: c.name + ": " + c.words + "\nEnter or a click puts the name in the editor" },
+      el("span", "cname", c.name), el("span", "ctype", c.beside)));
+  }
+
+  // colOf is the column that a row stands for, ownerRow the row of its table,
+  // and rowNamed the row of the table listed as name.
+  const colOf = (li) => side.open[li.dataset.of].cols[Number(li.dataset.i)];
+  const rowNamed = (name) => [...els.tables.querySelectorAll("li[data-name]:not([data-ri])")].find((li) => li.dataset.name === name);
+  const ownerRow = (li) => rowNamed(li.dataset.of);
+
+  // redrawTables is drawTables for rows that come or go under a table: the
+  // selected row stays selected, with the keyboard if it had it, and the list
+  // where it was scrolled.
+  function redrawTables() {
+    const sel = els.tables.querySelector("li.sel"), had = els.tables.contains(document.activeElement), top = els.tables.scrollTop;
+    const same = (li) => li.dataset.name === sel.dataset.name && li.dataset.ri === sel.dataset.ri &&
+      li.dataset.section === sel.dataset.section && li.dataset.of === sel.dataset.of && li.dataset.i === sel.dataset.i;
+    drawTables();
+    els.tables.scrollTop = top;
+    if (!sel) return;
+    const now = [...els.tables.querySelectorAll('li[tabindex]')].find(same) || (sel.dataset.of && ownerRow(sel));
+    if (now) selectRow(now, had);
+  }
+
+  // openCols opens or folds a table's columns.
+  function openCols(name, open) {
+    if (colsOpen(name) === open) return;
+    if (!open) delete side.open[name];
+    else side.open = Object.assign({}, side.open, { [name]: { cols: null, note: "reading the columns…" } });
+    redrawTables();
+    askCols({ name, open });
+  }
+
+  // askCols has the server open or fold a table (body), or, without one, tell
+  // again of those that are open. The questions go one at a time: two at once
+  // could reach the server in the other order, and the first answer would lack
+  // the second's table. An answer for a tab or a list that is gone is dropped,
+  // and so is any but the last question's.
+  let colsAsk = 0, colsTurn = Promise.resolve();
+  function askCols(body) {
+    const t = state.tab, of = side, ask = ++colsAsk;
+    if (!t || !t.ws) return;
+    const path = dbc.wsPath("/opencols"); // this tab's, whichever is on screen when its turn comes
+    colsTurn = colsTurn.then(() => answerCols(t, of, ask, path, body));
+  }
+  async function answerCols(t, of, ask, path, body) {
+    try {
+      const got = await api(body ? "POST" : "GET", path, body);
+      if (t !== state.tab || of !== side || ask !== colsAsk) return;
+      side.open = got.open || {};
+      redrawTables();
+      if (got.later) setTimeout(() => { if (t === state.tab && of === side && ask === colsAsk) askCols(); }, 1000);
+    } catch (e) {
+      log("err", e.message);
+    }
+  }
+
+  // insertCol puts a column's name at the editor's caret, quoted where SQL
+  // needs it. One right after another, with nothing typed or moved in between,
+  // makes a list: "id, name, placed". A click goes on in the editor, where one
+  // types on; Enter leaves the keyboard on the row, for the next, and so does a
+  // click in the drawer of a narrow window, which covers the editor.
+  let lastCol = null; // where the last one went: the document, its text, the caret
+  function insertCol(li, clicked) {
+    const c = colOf(li), ed = dbc.editor, tab = state.tab;
+    if (tab.design || tab.pipeline || tab.job) { // a canvas is over the editor
+      setStatus("a column's name goes into a query tab's editor — Copy name, in its menu, works from here", "warn");
+      return;
+    }
+    const here = () => ({ doc: ed.docKey(), at: ed.caret(), text: ed.text() });
+    const now = here(), next = lastCol && !ed.selection() && Object.keys(now).every((k) => now[k] === lastCol[k]);
+    ed.insert((next ? ", " : "") + c.insert, !clicked || narrow.matches);
+    lastCol = here();
+    setStatus("inserted " + c.insert + " — " + li.dataset.of + "." + c.name + ": " + c.words);
+  }
+
+  // colMenu is a column's right-click menu.
+  function colMenu(x, y, li) {
+    const c = colOf(li), of = li.dataset.of;
+    dbc.menu.open(x, y, [
+      { head: of + "." + c.name },
+      { label: "Insert the name at the caret", key: "Enter", act: () => insertCol(li, true) },
+      { label: "Copy name", act: () => dbc.clip.copyText(c.insert, "the column name") },
+      { head: of },
+      { label: "Preview rows", act: () => preview(of) },
+      { label: "Show columns", key: "c", act: () => columns(of) },
+      { label: "Diagram around it (ERD)", key: "e", act: () => dbc.erd.open(of) },
+      { label: "Fold its columns", act: () => openCols(of, false) },
+    ]);
+  }
+
+  // sideways is → and ← in the list, as in a tree. → opens a folded table or
+  // section, and in an open one goes on to the first row under it. ← goes from a
+  // column to its table, folds the table, goes to the section's header, folds it.
+  function sideways(li, right) {
+    const sec = li.dataset.section, name = li.dataset.name, table = name !== undefined && li.dataset.ri === undefined;
+    const open = sec ? sectionOpen(sec) : table && colsOpen(name);
+    if (right) {
+      if (sec && !open) setSection(sec, true);
+      else if (table && !open) openCols(name, true);
+      else if (open) { // a row under it, which there is none of while they are read
+        const n = rowStep(li, 1);
+        if (n && (sec ? !n.dataset.section : n.dataset.of === name)) pickTable(n);
+      }
+      return;
+    }
+    if (sec) { if (open) setSection(sec, false); return; }
+    if (li.dataset.of) { pickTable(ownerRow(li)); return; }
+    if (open) { openCols(name, false); return; }
+    let up = li;
+    while (up && !up.dataset.section) up = up.previousElementSibling;
+    if (up) pickTable(up);
   }
 
   // setSection folds or unfolds a section, optimistic as the rows box is:
@@ -1299,12 +1436,15 @@
     // a section's header folds on one click, as a disclosure triangle does
     const head = e.target.closest("li.shead");
     if (head) { selectRow(head, true); toggleSection(head.dataset.section); return; }
-    const li = e.target.closest("li[data-name]");
-    if (li) pickTable(li);
+    const li = e.target.closest("li[data-name], li.col");
+    if (!li) return;
+    pickTable(li);
+    if (e.target.closest(".tw")) openCols(li.dataset.name, !colsOpen(li.dataset.name));
+    else if (li.dataset.of && e.detail < 2) insertCol(li, true); // once for a double-click
   });
   els.tables.addEventListener("dblclick", (e) => {
     const li = e.target.closest("li[data-name]");
-    if (li) openRow(li);
+    if (li && !e.target.closest(".tw")) openRow(li);
   });
   // rowStep is the row after (d 1) or before (d -1) li that the arrows
   // stop on: a name or a section's header, never a note ("no views").
@@ -1315,6 +1455,12 @@
   }
 
   els.tables.addEventListener("keydown", (e) => {
+    const at = e.target.closest("li[tabindex]");
+    if (at && (e.key === "ArrowRight" || e.key === "ArrowLeft") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      sideways(at, e.key === "ArrowRight");
+      return;
+    }
     const head = e.target.closest("li.shead");
     if (head) {
       // a header's keys: Enter or Space folds it, the arrows move on
@@ -1323,10 +1469,12 @@
       if (next) { e.preventDefault(); pickTable(next); }
       return;
     }
-    const li = e.target.closest("li[data-name]");
+    const col = e.target.closest("li.col");
+    // c, e and D on a column are its table's
+    const li = col ? ownerRow(col) : e.target.closest("li[data-name]");
     if (!li) return;
     let next = null;
-    if (e.key === "Enter") { e.preventDefault(); openRow(li); return; }
+    if (e.key === "Enter") { e.preventDefault(); if (col) insertCol(col, false); else openRow(li); return; }
     // plain c only: a chord with it (⌘C copying a selection) is not ours
     if ((e.key === "c" || e.key === "e") && !e.ctrlKey && !e.metaKey && !e.altKey && li.dataset.ri !== undefined) {
       e.preventDefault();
@@ -1348,8 +1496,8 @@
     if (e.key === "e" && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault(); dbc.erd.open(li.dataset.name); return;
     }
-    if (e.key === "ArrowDown") next = rowStep(li, 1);
-    else if (e.key === "ArrowUp") next = rowStep(li, -1);
+    if (e.key === "ArrowDown") next = rowStep(col || li, 1);
+    else if (e.key === "ArrowUp") next = rowStep(col || li, -1);
     if (next) { e.preventDefault(); pickTable(next); return; }
     // Typing on a row finds a table: / goes to the find box, keeping its
     // find, and any other character a table name is made of starts a new
@@ -1384,16 +1532,18 @@
       dbc.menu.open(e.clientX, e.clientY, foldItems());
       return;
     }
-    const li = e.target.closest("li[data-name]");
+    const li = e.target.closest("li[data-name], li.col");
     if (!li) return;
     e.preventDefault();
     pickTable(li);
+    if (li.dataset.of) { colMenu(e.clientX, e.clientY, li); return; }
     if (li.dataset.ri !== undefined) { routineMenu(e.clientX, e.clientY, li); return; }
     const name = li.dataset.name, view = viewOf(li);
     dbc.menu.open(e.clientX, e.clientY, [
       { head: name },
       ...(view ? [{ label: "Show DDL", key: "D", act: () => showViewDDL(view) }] : []),
       { label: "Preview rows", key: "Enter", act: () => preview(name) },
+      { label: (colsOpen(name) ? "Fold" : "Open") + " its columns", key: colsOpen(name) ? "←" : "→", act: () => openCols(name, !colsOpen(name)) },
       { label: "Show columns", key: "c", act: () => columns(name) },
       { label: "Diagram around it (ERD)", key: "e", act: () => dbc.erd.open(name) },
       { label: "Design a query from it", key: keyOf("design"), act: () => newDesign(name) },

@@ -17,6 +17,10 @@ type list struct {
 	descCol int
 
 	view Rect // item area as last drawn, for hit-testing
+
+	// colsLater says that rows of open tables are still to be read, or read
+	// again (Model.openCols). No list but the Tables pane's sets it.
+	colsLater bool
 }
 
 // listItem is one row. mark is a one-cell glyph drawn before the label (the
@@ -37,6 +41,12 @@ type listItem struct {
 	// subMin is what of sub must not be lost: drawn in its place where a
 	// tag leaves too little room for the whole of it.
 	subMin string
+	// indent moves the row to the right by so many cells: a table under its
+	// section's header, a column under its table.
+	indent int
+	// subCut has sub give way to the label, where the label otherwise does:
+	// a column's name is what one is after, and its type may be cut.
+	subCut bool
 	desc   string // muted text after the label (at list.descCol), cut before sub
 	muted  bool   // drawn dim — e.g. a view among tables
 	// head is a row that cannot be picked: a section heading or a note
@@ -201,13 +211,13 @@ func (l *list) draw(s Surface, st styles, bg Style, focused bool, empty string) 
 		if it.muted {
 			ls = rs.WithFg(st.muted.Fg)
 		}
-		x := 1
+		x := 1 + it.indent
 		if it.mark != "" {
 			fg := st.accent.Fg
 			if it.markSt != nil {
 				fg = it.markSt.Fg
 			}
-			x = row.Put(0, 0, it.mark, rs.WithFg(fg))
+			x = row.Put(it.indent, 0, it.mark, rs.WithFg(fg))
 			x++
 		}
 		if it.labelSt != nil {
@@ -221,6 +231,9 @@ func (l *list) draw(s Surface, st styles, bg Style, focused bool, empty string) 
 		sub := it.sub
 		if tagW > 0 && x+width(it.label)+tagW+width(sub)+2 > row.W() {
 			sub = it.subMin // the label gives way to it, as it does to the tag
+		}
+		if it.subCut {
+			sub = truncate(sub, max(row.W()-x-width(it.label)-3, 0))
 		}
 		if sub != "" {
 			subW = width(sub) + 1

@@ -93,23 +93,29 @@ func (m *Model) catalogItems(r *model.Result) []listItem {
 	// since a list of one schema of many still needs schema.name to work
 	// off the search_path.
 	idx := m.ws.TableIndex()
+	open, ready := m.ws.OpenTables()
+	m.tables.colsLater = !ready
 	var tables, views []listItem
 	for _, ref := range db.TableRefs(r.Rows) {
 		qualified := idx.Display(ref)
-		it := listItem{label: qualified, data: qualified}
+		it := listItem{label: qualified, data: qualified, mark: "▸", markSt: &m.st.muted, indent: tableIndent}
+		cols, isOpen := open[qualified]
+		if isOpen {
+			it.mark = "▾"
+		}
 		if ref.View {
-			views = append(views, it)
+			views = append(append(views, it), openedItems(qualified, cols)...)
 			continue
 		}
 		if c, ok := counts[ref]; ok {
 			it.sub = c.Short()
 		}
-		tables = append(tables, it)
+		tables = append(append(tables, it), openedItems(qualified, cols)...)
 	}
 	ws := m.ws
-	items := sectionItems(workspace.SectionTables, "Tables", fmt.Sprint(len(tables)),
+	items := sectionItems(workspace.SectionTables, "Tables", fmt.Sprint(countNames(tables, false)),
 		ws.SectionOpen(workspace.SectionTables), tables, "no tables")
-	items = append(items, sectionItems(workspace.SectionViews, "Views", fmt.Sprint(len(views)),
+	items = append(items, sectionItems(workspace.SectionViews, "Views", fmt.Sprint(countNames(views, false)),
 		ws.SectionOpen(workspace.SectionViews), views, "no views")...)
 	if cc, ok := m.cfg.ConnByName(ws.Active()); ok && db.HasRoutines(cc.Driver) {
 		rs, count, empty := ws.Routines(), "", "no routines"

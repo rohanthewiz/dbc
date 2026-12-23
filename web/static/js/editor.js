@@ -122,15 +122,16 @@
       const sel = ed.getSelection();
       return sel ? ed.getModel().getValueInRange(sel) : "";
     },
-    // insert replaces the selection (or inserts at the caret) with s
-    insert(s) {
+    // insert replaces the selection (or inserts at the caret) with s, and
+    // takes the keyboard to the editor, or with stay leaves it where it is
+    insert(s, stay) {
       if (ed) {
         ed.executeEdits("dbc", [{ range: ed.getSelection(), text: s, forceMoveMarkers: true }]);
         ed.pushUndoStop();
-        ed.focus();
+        if (!stay) ed.focus();
         return;
       }
-      ta.focus();
+      if (!stay) ta.focus();
       ta.setRangeText(s, ta.selectionStart, ta.selectionEnd, "end");
       ta.dispatchEvent(new Event("input"));
     },

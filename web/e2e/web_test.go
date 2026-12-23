@@ -62,6 +62,7 @@ func TestWeb(t *testing.T) {
 		{"disconnect and reconnect", disconnect},
 		{"refresh a connection", refreshConn},
 		{"sidebar sections: tables, views, routines", sidebarSections},
+		{"columns in the sidebar", sidebarColumns},
 		{"connection form fields and DSN", connForm},
 		{"introspect off: an unread sidebar", introspectOff},
 		{"a connection's label and colour", connCare},
@@ -535,7 +536,7 @@ func copyChordsOnTable(t *testing.T, _ *env, p *rod.Page) {
 	eval(t, p, `() => {
 	  const li = document.querySelector('#tables li[data-name="cats"]');
 	  const r = document.createRange();
-	  r.selectNodeContents(li.firstChild.nodeType === 3 ? li : li.querySelector("span") || li);
+	  r.selectNodeContents(li);
 	  const s = getSelection(); s.removeAllRanges(); s.addRange(r);
 	}`)
 	setClipboard(t, p, "sentinel")

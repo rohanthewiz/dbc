@@ -343,8 +343,8 @@ func TestDragSplitterResizes(t *testing.T) {
 func TestTablesSidebarPreview(t *testing.T) {
 	m := newTestModel(t)
 	frame(m)
-	x, y := m.lay.tables.X+3, m.lay.tables.Y+2 // under the Tables header
-	if !strings.Contains(frame(m).Line(y), "│  cats") { // indented under its header
+	x, y := m.lay.tables.X+4, m.lay.tables.Y+2 // under the Tables header, past the row's ▸
+	if !strings.Contains(frame(m).Line(y), "│ ▸ cats") { // indented under its header
 		t.Fatalf("tables list row = %q", frame(m).Line(y))
 	}
 	click(t, m, x, y)
@@ -414,7 +414,7 @@ func TestTablesSidebarRowCounts(t *testing.T) {
 	found := false
 	for y := r.Y; y < r.Y+r.H; y++ {
 		line := []rune(c.Line(y))
-		row := strings.Trim(string(line[r.X:min(len(line), r.X+r.W)]), " │")
+		row := strings.Trim(string(line[r.X:min(len(line), r.X+r.W)]), " │▸")
 		if strings.HasPrefix(row, "cats ") {
 			found = true
 			if !strings.HasSuffix(row, " 8") {

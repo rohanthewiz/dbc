@@ -208,12 +208,16 @@ func (m *Model) connPicked() tea.Cmd {
 // the history like a typed one — it is what the user would have typed — but
 // NOT into the editor, whose contents are the user's.
 //
-// On a routine the pick is its DDL instead, and on a section's header
+// On a column the pick puts its name in the editor (tablecols.go), on a
+// routine the pick is its DDL instead, and on a section's header
 // the pick folds it (sections.go). A view previews as a table does: it is
 // queried as one, and its DDL is the menu's.
 func (m *Model) tablePicked() tea.Cmd {
 	if s, ok := m.currentSection(); ok {
 		return m.toggleSection(s)
+	}
+	if c, ok := m.currentColumn(); ok {
+		return m.insertColumn(c, false)
 	}
 	if _, ok := m.currentRoutine(); ok {
 		return m.routinePicked()

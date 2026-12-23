@@ -834,6 +834,10 @@ type sideState struct {
 	// or a reload draws them as they were left.
 	TablesOpen bool `json:"tablesOpen"`
 	ViewsOpen  bool `json:"viewsOpen"`
+	// Open is the tables open to their columns, by the names in Tables, and
+	// OpenLater says that some are still to be read (tablecols.go).
+	Open      map[string]workspace.TableCols `json:"open,omitempty"`
+	OpenLater bool                           `json:"openLater,omitempty"`
 	// Console is the database the connection is on, as a set of SQL
 	// consoles: the page swaps the tab's console when it changes. nil with
 	// no connection (the tab keeps the console it had) or consoles off.
@@ -892,6 +896,8 @@ func sidebar(cfg *config.Config, ws *workspace.Workspace) sideState {
 		return st
 	}
 	st.Base, st.Navigable, st.HasRoutines = active, db.Navigable(cc.Driver), db.HasRoutines(cc.Driver)
+	open, ready := ws.OpenTables()
+	st.Open, st.OpenLater = open, !ready
 	if cc.Base != "" {
 		st.Base = cc.Base
 	}

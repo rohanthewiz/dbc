@@ -534,7 +534,9 @@ with no database picker.
 | connections | right-click (or the toolbar's `● conn ▾`) | **Disconnect** the active connection, **Refresh** it (read its databases, schemas and tables again, for what another client created or dropped — the session and any open transaction stay), then the list to connect to; on a row, **New query console on** it (a new query tab on that connection with a new, empty console; the tab you are in keeps its connection), **Edit…** and **Remove…** for a connection added in dbc (below), and **Stop container** on one Postgres in Docker made; **Dump database…** on a Postgres one ([below](#dumping-a-database)); **Add a connection…**; **Postgres in Docker…** ([below](#postgres-in-docker)) |
 | tables | click `⛁ db ▾` / `◫ schema ▾` | *(Postgres; MySQL has `⛁ db` only)* pick another of the server's databases / another schema, from a list you can type into |
 | tables | click / double-click / right-click | select / preview the first 100 rows / show columns, diagram it, diagram all tables, copy the ERD as Mermaid, insert name, copy name |
-| tables | `c` on the selected table | show its columns: its `information_schema.columns` rows (name, type, nullable, default, length) in the grid, ready to copy |
+| tables | click its `▸` · `→` · `←` | open a table to its columns under it, with their types and keys (`PK`, `↗`) · fold it — see [Columns in the sidebar](#everything-else) |
+| a column there | click · `Enter` | put its name in the editor at the caret, quoted where it must be; one after another makes a list (`id, name, placed`) |
+| tables | `c` on the selected table | show its columns in full: its `information_schema.columns` rows (name, type, nullable, default, length) in the grid, ready to copy |
 | tables | `#` | show or hide each table's row count (an exact `count(*)` per table; off by default) |
 | tables | `e` on the selected table | diagram it and its neighbours (an ERD, below), saved as a PNG and opened |
 | tables | `f` | *(Postgres, MySQL)* list the schema's functions and procedures in place of its tables, and back |
@@ -1464,6 +1466,15 @@ the assistant all go by the rows kept, and the words of a copy or an export say
 so. **Export all rows** is the exception: it is the statement's every row. A
 rerun keeps the filter, as it does the sort, and each result tab has its own.
 
+**Columns in the sidebar.** A click on a table's `▸`, or `→` on its row, lists its
+columns under it, with their types, `PK` for the primary key and `↗` for a
+foreign key; `←` folds it. A click on a column, or `Enter`, puts its name in the
+editor at the caret, quoted where SQL needs it, and a second right after it adds a
+comma: `id, name, placed`. The columns come from the schema that completion reads,
+so opening a table asks nothing more of the database, and they follow a run that
+changes the table. **Show columns** (`c`) is still the full listing, with
+defaults, lengths and the rest, in the grid.
+
 **What a column is.** Under each column's name the browser has its type, and the
 TUI has it beside the name where there is room, and always in the strip under the
 rows for the cursor's column. When the result is of one table, `PK` marks its
@@ -2201,6 +2212,7 @@ file's connections are changed in the file. The TUI has the same form —
 | `/` · `n` / `N` | in the grid: find a cell by its text, any case, in every row and not only those drawn; `Enter` / `Shift+Enter` step, `Esc` closes · the next / previous match |
 | `f` | in the grid: filter the rows in hand by a text; `Enter` keeps the filter, `Esc` clears it |
 | `d` | in the grid: go to the row that a foreign key's value (`↗`) points to, in a result tab of its own |
+| `→` · `←` · click its `▸` | on a table in the sidebar: open it to its columns, with their types and keys · fold it. `Enter` or a click on a column puts its name in the editor |
 | `z` · double-click the results bar | give the results the whole column, but for three lines of the editor, and back. Dragging the bar under the editor, or `Alt+M` for the log, ends it too |
 | `t` · `s` · `-` · `+` · `=` · `p` | in the grid: transpose · sort by the column · hide it · show every hidden one · fit it · over to the plan |
 | `e` · `a` · `y` · `Y` · `m` · `s` · `b` · `A` · `p` | in the plan: explain again · analyze · copy as text · the engine's own output · as Mermaid · save as an image or PDF · open as a page · ask the assistant · back to the results |

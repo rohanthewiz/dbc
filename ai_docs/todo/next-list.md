@@ -220,6 +220,183 @@ and `raised`.
   group's chip, says it is not connected, is saved there across a restart,
   and connects once Docker is up when it is looked at again (or Refresh /
   a click on the connection).
+- **N-215** · raised `2026-1014-1603-encrypt-saved-passwords` · value medium
+  Saved DSNs are encrypted now, and a plain `connections.toml` is
+  rewritten encrypted by `LoadSaved` at the first start of a new build. It
+  is tested on a throwaway HOME only; the real file has not been through
+  it. Rebuild every dbc in use (the repo's `./dbc`, `dbc.app` via
+  `mac-install.sh`: an older build would read `enc:v1:…` as the DSN), start
+  one, and check that `~/.config/dbc/connections.toml` shows `enc:v1:` for
+  each postgres/mysql entry, that `connections.key` is there and `0600`,
+  and that each saved connection still connects. Check in the TUI and in
+  dbc web, plus one edit that leaves the password empty (keep-password)
+  and still connects.
+- **N-217** · raised `2026-1014-1945-editor-context-menu` · value low
+  The web editor's right-click menu replaces Monaco's (`editor.js
+  bindMenu`, `contextmenu: false`). Its **Paste** reads through
+  `navigator.clipboard.readText`, and **Cut** writes before deleting; both
+  are checked only in headless Chrome with clipboard permission granted
+  (e2e step "editor menu"). Check in a real Chrome (first-paste permission
+  prompt), Safari (its "Paste" pop-up) and `dbc.app`'s WKWebView, where
+  `readText` may be missing or refused — the row should then log "paste
+  with Ctrl+V", never fail silently. Also try a right-click inside the find
+  box (Ctrl+F): the browser's own menu should still open there.
+- **N-221** · raised `2026-1019-1757-build-badge` · value low
+  Release binaries (`.goreleaser.yml`) are built without
+  `scripts/stamp.sh`, so dbc web's build badge on a released dbc shows the
+  hash and commit time (from the toolchain's VCS info) but no commit
+  subject. goreleaser has no template for the subject; release.yml could
+  run `sh scripts/stamp.sh` into an env var and goreleaser's `ldflags` take
+  it via `{{ .Env.… }}`. Only matters if the subject is wanted on releases,
+  whose head commit is "Release vX.Y.Z" anyway.
+  Updated 2026-12-02: done as sketched, and moved here from Open. A
+  "Stamp build badge" step in release.yml, after the bump commit and just
+  before GoReleaser, writes `DBC_STAMP=$(sh scripts/stamp.sh)` to
+  `$GITHUB_ENV`; an empty stamp is a `::warning::`, not a failure.
+  `.goreleaser.yml`'s ldflags gained `{{ index .Env "DBC_STAMP" }}`.
+  `index` is needed because goreleaser templates run with
+  `missingkey=error`, so `.Env.DBC_STAMP` would fail any build without the
+  variable, and `tmpl.NonEmpty()` then drops the empty entry (read in
+  goreleaser v2.20.3's source). Checked: the step's script, run under bash
+  against a scratch `$GITHUB_ENV`, wrote one `DBC_STAMP=` line. A Go
+  reproduction of goreleaser's template options gave `-s -w` with the
+  variable unset, failed the dot form, and joined the stamp in when set.
+  dbc built with that exact `-ldflags=` served `__buildInfo` with the
+  subject. Not run: goreleaser itself (auto mode refused to run a
+  downloaded binary). Check either `goreleaser build --snapshot --clean
+  --single-target` with and without `DBC_STAMP` (then `rm -rf dist`), or
+  the next release: its run log prints the stamp, and the released
+  binary's badge card names "Release vX.Y.Z [skip ci]".
+- **N-223** · raised `2026-1022-1450-auto-tab-groups-per-connection` · value low
+  Hand-check automatic tab groups per connection in a real terminal (and
+  inside cats) and in a real browser. Open a second tab, then move tabs
+  across connections with long names (`reporting-mysql` → `repm`). Each
+  connection's chip should appear at the second tab, and go when its last
+  tab leaves or one tab is left. A renamed group should stay as an idle
+  chip. Ungroup should keep a connection ungrouped across a TUI restart
+  and a page reload, and *New connection group* should turn it back on.
+  Also judge whether the abbreviations read well on real connection names.
+- **N-224** · raised `2026-1024-1437-sql-format` · value medium
+  Hand-check Format in a real terminal (and inside cats) and a real
+  browser. In the TUI press ⌥⇧F with Option sending Meta (iTerm2,
+  Terminal.app, Ghostty) and confirm it arrives as `alt+shift+f`; the unit
+  test only drives the key message. Paste a real logged query (quoted, `\n`
+  escapes, a label in front) and judge the layout on real queries — long
+  SELECT lists, CASE, window functions, MySQL and SQLite dialect bits.
+- **N-227** · raised `2026-1027-1934-live-snippets` · value medium
+  Hand-check live snippets in a real terminal (and inside cats) and in a
+  real browser and `dbc.app`. The unit tests, the TUI pty e2e step and the
+  web e2e step "live snippets" pass. Not seen by a person:
+  - The TUI's ⌥S arriving with Option as Meta (iTerm2, Terminal.app,
+    Ghostty).
+  - The stop marks reading clearly: the current stop lit and underlined,
+    the later ones underlined, under a cats theme as well as the built-in
+    dark one.
+  - The dialog's preview and its ⇲ and ⚠ glyphs.
+  - In Safari and WKWebView: Alt+S, and the dialog's Alt+N, Alt+E and
+    Alt+D. These match on `e.code`, since a Mac's Option types a
+    character.
+  - Two dbc processes at once: a snippet saved in dbc web expanding in a
+    running TUI, which re-reads `snippets.bytdb` when its stat changes.
+  - Whether the five starters are worth keeping as they are.
+- **N-234** · raised `2026-1028-1242-query-designer` · value medium
+  Hand-check the query designer by a person. Only rod-driven Chrome has run
+  it: the e2e step "query designer", and screenshots reviewed in the
+  session. Checks:
+  - Safari, Firefox and `dbc.app` (WKWebView): dragging cards and
+    columns, panning with a trackpad, and Alt+D (Option types a character
+    on a Mac).
+  - The light and dark themes.
+  - A real Postgres or MySQL database with large tables:
+    - Do the index rules (10K "big", 100K "huge") help, or are they noise?
+    - Do the plan badges and the full-scan count match EXPLAIN as run by
+      hand?
+    - Does the catalog read stay quick on a big catalog?
+  - Whether the story and the guide's wording read well to someone who
+    did not write them.
+- **N-246** · raised `2026-1103-1915-n218-tui-editor-menu-parity` · value low
+  The TUI editor menu's Paste (`tui/paste.go`) has only unit tests, with
+  the clipboard reader stubbed. Check it in the real binary: locally (macOS
+  pbpaste; on Linux wl-paste or xclip), and over SSH, where it falls back
+  to an OSC 52 read. Note which terminals answer that read (kitty and
+  Ghostty ask first; iTerm2 and tmux refuse by default and so never answer,
+  which leaves only the log line).
+- **N-308** · raised `2026-1110-1909-rpu-phase-1` · value low
+  Three tests fail in a full run, none from a product change, found while
+  running the live suites for N-251–N-253 (each also fails on `e62b012`,
+  before that day's work, except the flake):
+  - `tui.TestLiveNavigatorPostgres` wants 2 sidebar items for a schema of
+    two tables and gets 5: the sidebar's foldable sections (`4d5600c`,
+    2026-11-03) add header rows, and this opt-in test was not updated.
+    Fixed 2026-11-12 in `8ffc279`
+    (`2026-1112-1538-lazy-catalog-after-connect`): it counts the names
+    (`tableNames`), and the whole test passes on postgres:17.
+  - `workspace.TestLiveWorkspaceCompletionRoutines/postgres` wants an
+    overloaded routine's detail to start with its one-argument form;
+    Postgres 17 listed the two-argument one first. Either the catalog
+    read should order overloads, or the test should not depend on it.
+  - `jobs.TestJobFailurePolicies/stop` hung for 10 minutes once under
+    `go test -race ./...` (passes alone, five times under -race): it
+    waits on `cDone`, closed by pipeline c's action, but under the stop
+    policy b can fail before c starts, and c is then canceled without
+    running. Have b fail only once c has started. Fixed 2026-11-10 in its
+    own commit after N-252: b waits (5 s at most) for c's action to
+    start. Reproduced first: the old test hung at the same line within
+    200 runs under `-race -cpu 1`; the fixed one passed 200.
+  And `TestLiveDesigner/postgres` failed once when the live packages ran
+  in parallel on the one database (passes alone): run the live suites
+  with `-p 1`, as the live-db-tests note says for a full run.
+  Both seen again 2026-11-12 (`2026-1112-1634-n289-rows-by-result`, on
+  postgres:17): the routines test fails the same way on the tree before
+  that session's change, and `TestLiveDesigner/postgres` failed once in
+  a full `-race ./...` run with both servers (line 366, "the pattern
+  index should find the prefix and not the range"), then passed five
+  times, alone and in a `-race` run of the package.
+  One more, unexplained: `go test ./userdata ./workspace ./web ./tui`
+  failed once in `tui` on 2026-11-10 (after N-256), its only output a
+  "pipeline slow … was stopped" line from a jobs test's cleanup; the
+  failing test's name was cut off. Nine more runs of the package (five
+  in a row, four in that combination) and ten `-race` runs of its job
+  and run tests passed. Watch for it.
+  And one in the web e2e suite: it failed once when run right after the
+  full `-race` and live suites (end of RPU phase 1, 2026-11-10), in a step
+  around a console switch ("connecting to lite… console-2" are its last
+  log lines); the failure's own message was cut by a `| tail`. Three
+  clean runs followed, one under concurrent load. Run it with its full
+  output kept when it next fails.
+  Updated 2026-11-18 (`2026-1118-0133-n294-n296-n297-low-color-empty-loads-dry-runs`): one more, on CI's Linux runner (run 44258040615, commit 2476452). `web.TestDumpOneAtATimeAndStop` failed after 10.03 s with "stream closed waiting for "dump"": the test client's 10 s timeout ended the event stream before the stopped dump's end event. It passed five times under `-race` here and in a `golang:1.26.1` Linux container, old and new. The fake pg_dump now `exec`s its sleep, so the stop signals the sleeping process as it would signal pg_dump. A non-interactive `sh` waiting on a foreground child holds a SIGINT until the child ends (measured: dash and macOS sh, 6 s for a 6 s sleep, 0.5 s with exec), so the old fake could leave the stop to `cmd.WaitDelay` (10 s). Watch the next CI runs.
+  Updated 2026-11-18 (`2026-1118-0158-n313-n320-n322-picker-loading-select-into-brace-warnings`): the "pipeline slow … was stopped" failure in `tui` was seen again, in a full `go test ./...` after N-320's change (which touched `workspace/run.go`, not `tui`). Its output was cut by a `| tail` once more, so the failing test's name is still unknown. `./tui` alone then passed three times, and two full runs with the whole output kept (`> file`) passed. Next time, keep the whole log.
+  Updated 2026-11-18 (`2026-1118-0219-n309-n310-n308-same-db-writer-script-abandon-overloads`, commit `2d9d4df`): the second bullet is fixed in the read. The Postgres routines query ordered by schema and name only, so overloads came in the server's storage order, the one-argument form first on one server and not on another. It now orders by `p.pronargs` and then the argument text (`db/routines.go`), so the form completion shows first is the one with the fewest arguments, everywhere. `TestLiveWorkspaceCompletionRoutines` passed six runs on postgres:17, which listed the one-argument form first even before the change. What is left in this item is unexplained: the `tui` "pipeline slow … was stopped" failure (seen again today, no name), the web e2e console-switch failure, and `TestLiveDesigner/postgres` failing once with the live packages run in parallel.
+  Updated 2026-11-18 (`2026-1118-0349-n338-n166-n334-folds-lex-light-field-csv-options`): neither open flake was seen again. Every full `go test ./...` for N-300, N-307, N-327, N-328, N-338 and N-334 passed, each with its whole log kept, and there was no "pipeline slow … was stopped" failure in `tui`. Every one of the 14 full web e2e runs got past the console-switch steps; its failures that day were N-220, N-337, N-225 and N-245, all fixed. Still a watch item.
+  Updated 2026-12-23 (`2026-1223-1241-n376-n379-n380-n213-targets-gap-end-of-run`): none of the three left came up in the
+  UI/UX run (N-347 to N-380), which ran the unit, browser and terminal suites
+  in parallel parts after nearly every item with each part's whole log kept,
+  the live suites with `-p 1` on postgres:17 and mysql:8.4, and at its end the
+  unit suites under `-race`. That last one found a test of a finished export's
+  download that looked for the removed file too soon (fixed, `28dab02`). Still
+  a watch item.
+- **N-312** · raised `2026-1112-1538-lazy-catalog-after-connect` · value low
+  Hand checks of the gap between a connect landing and its catalog
+  landing (`8ffc279`), which local databases close in milliseconds and no
+  test holds open in a browser or on a real terminal. Wants a database
+  whose catalog is slow to list (ProdDr, or a Postgres with another
+  session holding `LOCK TABLE pg_catalog.pg_namespace`):
+  - TUI: the Tables pane says `loading tables…`, the database and schema
+    rows appear when the catalog lands without the cursor jumping, and a
+    statement run meanwhile lands and keeps its status-bar summary.
+  - dbc web: the same; and whether `■ Stop` / `Ctrl+K` can be reached to
+    stop the read while no run is in flight (the workspace's `Cancel`
+    stops it; whether the page offers the button then was not looked at).
+  - dbc web: switch to a query tab whose catalog is still loading. The
+    page leaves the pickers undrawn while `side.loading` (`showSide`), so
+    for that moment they may show the tab before's database and schema.
+    If they do, and it reads wrong, raise it.
+  - A statement running on real Postgres while the catalog read is
+    stalled: `TestLiveConnectLandsAheadOfABlockedCatalog` cannot show it
+    (pgx prepares what it runs, and preparing even `SELECT 1` resolves
+    `search_path` through the locked `pg_namespace`); SQLite's
+    `TestConnectLandsBeforeItsCatalog` does. A catalog slow by size
+    rather than by lock would.
 - **N-315** · raised `2026-1112-1610-n311-introspection-levels` · value low
   Hand checks of the levels of introspection (N-311) on a database whose
   schema summary really is slow (ProdDr); the tests force the timeout
@@ -574,183 +751,6 @@ written up in the session docs themselves.
   scrollbars on "When scrolling" and on "Always": does a click on a tab's
   lower half, or its ✕, still land? If not, raise it as a defect (room for
   the scrollbar below the tabs, or a strip that does not scroll that way).
-- **N-215** · raised `2026-1014-1603-encrypt-saved-passwords` · value medium
-  Saved DSNs are encrypted now, and a plain `connections.toml` is
-  rewritten encrypted by `LoadSaved` at the first start of a new build. It
-  is tested on a throwaway HOME only; the real file has not been through
-  it. Rebuild every dbc in use (the repo's `./dbc`, `dbc.app` via
-  `mac-install.sh`: an older build would read `enc:v1:…` as the DSN), start
-  one, and check that `~/.config/dbc/connections.toml` shows `enc:v1:` for
-  each postgres/mysql entry, that `connections.key` is there and `0600`,
-  and that each saved connection still connects. Check in the TUI and in
-  dbc web, plus one edit that leaves the password empty (keep-password)
-  and still connects.
-- **N-217** · raised `2026-1014-1945-editor-context-menu` · value low
-  The web editor's right-click menu replaces Monaco's (`editor.js
-  bindMenu`, `contextmenu: false`). Its **Paste** reads through
-  `navigator.clipboard.readText`, and **Cut** writes before deleting; both
-  are checked only in headless Chrome with clipboard permission granted
-  (e2e step "editor menu"). Check in a real Chrome (first-paste permission
-  prompt), Safari (its "Paste" pop-up) and `dbc.app`'s WKWebView, where
-  `readText` may be missing or refused — the row should then log "paste
-  with Ctrl+V", never fail silently. Also try a right-click inside the find
-  box (Ctrl+F): the browser's own menu should still open there.
-- **N-221** · raised `2026-1019-1757-build-badge` · value low
-  Release binaries (`.goreleaser.yml`) are built without
-  `scripts/stamp.sh`, so dbc web's build badge on a released dbc shows the
-  hash and commit time (from the toolchain's VCS info) but no commit
-  subject. goreleaser has no template for the subject; release.yml could
-  run `sh scripts/stamp.sh` into an env var and goreleaser's `ldflags` take
-  it via `{{ .Env.… }}`. Only matters if the subject is wanted on releases,
-  whose head commit is "Release vX.Y.Z" anyway.
-  Updated 2026-12-02: done as sketched, and moved here from Open. A
-  "Stamp build badge" step in release.yml, after the bump commit and just
-  before GoReleaser, writes `DBC_STAMP=$(sh scripts/stamp.sh)` to
-  `$GITHUB_ENV`; an empty stamp is a `::warning::`, not a failure.
-  `.goreleaser.yml`'s ldflags gained `{{ index .Env "DBC_STAMP" }}`.
-  `index` is needed because goreleaser templates run with
-  `missingkey=error`, so `.Env.DBC_STAMP` would fail any build without the
-  variable, and `tmpl.NonEmpty()` then drops the empty entry (read in
-  goreleaser v2.20.3's source). Checked: the step's script, run under bash
-  against a scratch `$GITHUB_ENV`, wrote one `DBC_STAMP=` line. A Go
-  reproduction of goreleaser's template options gave `-s -w` with the
-  variable unset, failed the dot form, and joined the stamp in when set.
-  dbc built with that exact `-ldflags=` served `__buildInfo` with the
-  subject. Not run: goreleaser itself (auto mode refused to run a
-  downloaded binary). Check either `goreleaser build --snapshot --clean
-  --single-target` with and without `DBC_STAMP` (then `rm -rf dist`), or
-  the next release: its run log prints the stamp, and the released
-  binary's badge card names "Release vX.Y.Z [skip ci]".
-- **N-223** · raised `2026-1022-1450-auto-tab-groups-per-connection` · value low
-  Hand-check automatic tab groups per connection in a real terminal (and
-  inside cats) and in a real browser. Open a second tab, then move tabs
-  across connections with long names (`reporting-mysql` → `repm`). Each
-  connection's chip should appear at the second tab, and go when its last
-  tab leaves or one tab is left. A renamed group should stay as an idle
-  chip. Ungroup should keep a connection ungrouped across a TUI restart
-  and a page reload, and *New connection group* should turn it back on.
-  Also judge whether the abbreviations read well on real connection names.
-- **N-224** · raised `2026-1024-1437-sql-format` · value medium
-  Hand-check Format in a real terminal (and inside cats) and a real
-  browser. In the TUI press ⌥⇧F with Option sending Meta (iTerm2,
-  Terminal.app, Ghostty) and confirm it arrives as `alt+shift+f`; the unit
-  test only drives the key message. Paste a real logged query (quoted, `\n`
-  escapes, a label in front) and judge the layout on real queries — long
-  SELECT lists, CASE, window functions, MySQL and SQLite dialect bits.
-- **N-227** · raised `2026-1027-1934-live-snippets` · value medium
-  Hand-check live snippets in a real terminal (and inside cats) and in a
-  real browser and `dbc.app`. The unit tests, the TUI pty e2e step and the
-  web e2e step "live snippets" pass. Not seen by a person:
-  - The TUI's ⌥S arriving with Option as Meta (iTerm2, Terminal.app,
-    Ghostty).
-  - The stop marks reading clearly: the current stop lit and underlined,
-    the later ones underlined, under a cats theme as well as the built-in
-    dark one.
-  - The dialog's preview and its ⇲ and ⚠ glyphs.
-  - In Safari and WKWebView: Alt+S, and the dialog's Alt+N, Alt+E and
-    Alt+D. These match on `e.code`, since a Mac's Option types a
-    character.
-  - Two dbc processes at once: a snippet saved in dbc web expanding in a
-    running TUI, which re-reads `snippets.bytdb` when its stat changes.
-  - Whether the five starters are worth keeping as they are.
-- **N-234** · raised `2026-1028-1242-query-designer` · value medium
-  Hand-check the query designer by a person. Only rod-driven Chrome has run
-  it: the e2e step "query designer", and screenshots reviewed in the
-  session. Checks:
-  - Safari, Firefox and `dbc.app` (WKWebView): dragging cards and
-    columns, panning with a trackpad, and Alt+D (Option types a character
-    on a Mac).
-  - The light and dark themes.
-  - A real Postgres or MySQL database with large tables:
-    - Do the index rules (10K "big", 100K "huge") help, or are they noise?
-    - Do the plan badges and the full-scan count match EXPLAIN as run by
-      hand?
-    - Does the catalog read stay quick on a big catalog?
-  - Whether the story and the guide's wording read well to someone who
-    did not write them.
-- **N-246** · raised `2026-1103-1915-n218-tui-editor-menu-parity` · value low
-  The TUI editor menu's Paste (`tui/paste.go`) has only unit tests, with
-  the clipboard reader stubbed. Check it in the real binary: locally (macOS
-  pbpaste; on Linux wl-paste or xclip), and over SSH, where it falls back
-  to an OSC 52 read. Note which terminals answer that read (kitty and
-  Ghostty ask first; iTerm2 and tmux refuse by default and so never answer,
-  which leaves only the log line).
-- **N-308** · raised `2026-1110-1909-rpu-phase-1` · value low
-  Three tests fail in a full run, none from a product change, found while
-  running the live suites for N-251–N-253 (each also fails on `e62b012`,
-  before that day's work, except the flake):
-  - `tui.TestLiveNavigatorPostgres` wants 2 sidebar items for a schema of
-    two tables and gets 5: the sidebar's foldable sections (`4d5600c`,
-    2026-11-03) add header rows, and this opt-in test was not updated.
-    Fixed 2026-11-12 in `8ffc279`
-    (`2026-1112-1538-lazy-catalog-after-connect`): it counts the names
-    (`tableNames`), and the whole test passes on postgres:17.
-  - `workspace.TestLiveWorkspaceCompletionRoutines/postgres` wants an
-    overloaded routine's detail to start with its one-argument form;
-    Postgres 17 listed the two-argument one first. Either the catalog
-    read should order overloads, or the test should not depend on it.
-  - `jobs.TestJobFailurePolicies/stop` hung for 10 minutes once under
-    `go test -race ./...` (passes alone, five times under -race): it
-    waits on `cDone`, closed by pipeline c's action, but under the stop
-    policy b can fail before c starts, and c is then canceled without
-    running. Have b fail only once c has started. Fixed 2026-11-10 in its
-    own commit after N-252: b waits (5 s at most) for c's action to
-    start. Reproduced first: the old test hung at the same line within
-    200 runs under `-race -cpu 1`; the fixed one passed 200.
-  And `TestLiveDesigner/postgres` failed once when the live packages ran
-  in parallel on the one database (passes alone): run the live suites
-  with `-p 1`, as the live-db-tests note says for a full run.
-  Both seen again 2026-11-12 (`2026-1112-1634-n289-rows-by-result`, on
-  postgres:17): the routines test fails the same way on the tree before
-  that session's change, and `TestLiveDesigner/postgres` failed once in
-  a full `-race ./...` run with both servers (line 366, "the pattern
-  index should find the prefix and not the range"), then passed five
-  times, alone and in a `-race` run of the package.
-  One more, unexplained: `go test ./userdata ./workspace ./web ./tui`
-  failed once in `tui` on 2026-11-10 (after N-256), its only output a
-  "pipeline slow … was stopped" line from a jobs test's cleanup; the
-  failing test's name was cut off. Nine more runs of the package (five
-  in a row, four in that combination) and ten `-race` runs of its job
-  and run tests passed. Watch for it.
-  And one in the web e2e suite: it failed once when run right after the
-  full `-race` and live suites (end of RPU phase 1, 2026-11-10), in a step
-  around a console switch ("connecting to lite… console-2" are its last
-  log lines); the failure's own message was cut by a `| tail`. Three
-  clean runs followed, one under concurrent load. Run it with its full
-  output kept when it next fails.
-  Updated 2026-11-18 (`2026-1118-0133-n294-n296-n297-low-color-empty-loads-dry-runs`): one more, on CI's Linux runner (run 44258040615, commit 2476452). `web.TestDumpOneAtATimeAndStop` failed after 10.03 s with "stream closed waiting for "dump"": the test client's 10 s timeout ended the event stream before the stopped dump's end event. It passed five times under `-race` here and in a `golang:1.26.1` Linux container, old and new. The fake pg_dump now `exec`s its sleep, so the stop signals the sleeping process as it would signal pg_dump. A non-interactive `sh` waiting on a foreground child holds a SIGINT until the child ends (measured: dash and macOS sh, 6 s for a 6 s sleep, 0.5 s with exec), so the old fake could leave the stop to `cmd.WaitDelay` (10 s). Watch the next CI runs.
-  Updated 2026-11-18 (`2026-1118-0158-n313-n320-n322-picker-loading-select-into-brace-warnings`): the "pipeline slow … was stopped" failure in `tui` was seen again, in a full `go test ./...` after N-320's change (which touched `workspace/run.go`, not `tui`). Its output was cut by a `| tail` once more, so the failing test's name is still unknown. `./tui` alone then passed three times, and two full runs with the whole output kept (`> file`) passed. Next time, keep the whole log.
-  Updated 2026-11-18 (`2026-1118-0219-n309-n310-n308-same-db-writer-script-abandon-overloads`, commit `2d9d4df`): the second bullet is fixed in the read. The Postgres routines query ordered by schema and name only, so overloads came in the server's storage order, the one-argument form first on one server and not on another. It now orders by `p.pronargs` and then the argument text (`db/routines.go`), so the form completion shows first is the one with the fewest arguments, everywhere. `TestLiveWorkspaceCompletionRoutines` passed six runs on postgres:17, which listed the one-argument form first even before the change. What is left in this item is unexplained: the `tui` "pipeline slow … was stopped" failure (seen again today, no name), the web e2e console-switch failure, and `TestLiveDesigner/postgres` failing once with the live packages run in parallel.
-  Updated 2026-11-18 (`2026-1118-0349-n338-n166-n334-folds-lex-light-field-csv-options`): neither open flake was seen again. Every full `go test ./...` for N-300, N-307, N-327, N-328, N-338 and N-334 passed, each with its whole log kept, and there was no "pipeline slow … was stopped" failure in `tui`. Every one of the 14 full web e2e runs got past the console-switch steps; its failures that day were N-220, N-337, N-225 and N-245, all fixed. Still a watch item.
-  Updated 2026-12-23 (`2026-1223-1241-n376-n379-n380-n213-targets-gap-end-of-run`): none of the three left came up in the
-  UI/UX run (N-347 to N-380), which ran the unit, browser and terminal suites
-  in parallel parts after nearly every item with each part's whole log kept,
-  the live suites with `-p 1` on postgres:17 and mysql:8.4, and at its end the
-  unit suites under `-race`. That last one found a test of a finished export's
-  download that looked for the removed file too soon (fixed, `28dab02`). Still
-  a watch item.
-- **N-312** · raised `2026-1112-1538-lazy-catalog-after-connect` · value low
-  Hand checks of the gap between a connect landing and its catalog
-  landing (`8ffc279`), which local databases close in milliseconds and no
-  test holds open in a browser or on a real terminal. Wants a database
-  whose catalog is slow to list (ProdDr, or a Postgres with another
-  session holding `LOCK TABLE pg_catalog.pg_namespace`):
-  - TUI: the Tables pane says `loading tables…`, the database and schema
-    rows appear when the catalog lands without the cursor jumping, and a
-    statement run meanwhile lands and keeps its status-bar summary.
-  - dbc web: the same; and whether `■ Stop` / `Ctrl+K` can be reached to
-    stop the read while no run is in flight (the workspace's `Cancel`
-    stops it; whether the page offers the button then was not looked at).
-  - dbc web: switch to a query tab whose catalog is still loading. The
-    page leaves the pickers undrawn while `side.loading` (`showSide`), so
-    for that moment they may show the tab before's database and schema.
-    If they do, and it reads wrong, raise it.
-  - A statement running on real Postgres while the catalog read is
-    stalled: `TestLiveConnectLandsAheadOfABlockedCatalog` cannot show it
-    (pgx prepares what it runs, and preparing even `SELECT 1` resolves
-    `search_path` through the locked `pg_namespace`); SQLite's
-    `TestConnectLandsBeforeItsCatalog` does. A catalog slow by size
-    rather than by lock would.
   closed 2026-12-23, `2026-1223-1241-n376-n379-n380-n213-targets-gap-end-of-run`: its cause is gone. The strip has had no scrollbar since the tabs became findable (`scrollbar-width: none`; the wheel scrolls it, and ▾ lists every tab), whatever macOS's setting. The browser step "many tabs stay findable" now asks what lies at the middle and 3 px above the bottom of every tab in sight, with the strip overflowing at 1400, 900 and 420 px: the tab. That is Chrome. Safari and `dbc.app` were not opened: Safari has the property since 18.2, and a `::-webkit-scrollbar` rule was added for those before it.
 
 - **N-380** · raised `2026-1223-1241-n376-n379-n380-n213-targets-gap-end-of-run` · value medium

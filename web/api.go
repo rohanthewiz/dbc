@@ -614,10 +614,45 @@ type runReq struct {
 	Selection string `json:"selection"`
 	All       bool   `json:"all"`
 	OK        string `json:"ok"` // the key of the question a yes answered (workspace.Ask)
+	// Values are the parameters' (workspace.ParamAsk), by its fields' keys.
+	Values map[string]string `json:"values"`
+	// Console is the one the buffer is of, if it is one's: its values are
+	// remembered with it.
+	Console *consoleName `json:"console"`
 	// Driver is the page's state.driver, read by handlePicks alone (as
 	// stmtReq's): a run splits as its workspace's connection reads strings
 	// (Workspace.Dialect), whatever the page says.
 	Driver string `json:"driver"`
+}
+
+// consoleName names a console, as its routes do.
+type consoleName struct {
+	userdata.ConsoleDB
+	Name string `json:"name"`
+}
+
+// editorOf is the editor a request describes. A console that is not one, or
+// with consoles off, is none (ConsolePath checks the names, so nothing from the
+// page reaches the filesystem as another path): only where values are kept
+// hangs on it.
+func (s *Server) editorOf(r runReq) workspace.Editor {
+	ed := workspace.Editor{Text: r.Buffer, Caret: byteOffset(r.Buffer, r.Caret), Selection: r.Selection}
+	if c := r.Console; c != nil && s.opt.ConsolesDir != "" {
+		ed.Console = userdata.ConsolePath(s.opt.ConsolesDir, c.ConsoleDB, c.Name)
+	}
+	return ed
+}
+
+// answers are what the page has answered of the run's questions.
+func (r runReq) answers() workspace.Answers {
+	return workspace.Answers{OK: r.OK, Values: r.Values}
+}
+
+// isQuestion reports whether err asks something of the user. That is the
+// page's to put, not news for the log.
+func isQuestion(err error) bool {
+	r, ok := asRefusal(err)
+	return ok && (r.Ask != nil || r.Params != nil)
 }
 
 // handleRun is Ctrl+Enter / Ctrl+Shift+Enter. Busy → 409 with the TUI's
@@ -633,12 +668,11 @@ func (s *Server) handleRun(ctx rweb.Context) error {
 	if err = decode(ctx, &req); err != nil {
 		return fail(ctx, err)
 	}
-	ed := workspace.Editor{Text: req.Buffer, Caret: byteOffset(req.Buffer, req.Caret), Selection: req.Selection}
-	st, err := t.ws.RunAsked(ed, req.All, req.OK)
+	st, err := t.ws.RunAsked(s.editorOf(req), req.All, req.answers())
 	if err != nil {
 		t.notes(st.Notes) // a refused run is still recorded in history, with its notes
-		if r, isRefusal := asRefusal(err); isRefusal && r.Ask == nil {
-			t.notes([]workspace.Note{r.Note}) // a question is the page's to put, not news for the log
+		if r, isRefusal := asRefusal(err); isRefusal && !isQuestion(err) {
+			t.notes([]workspace.Note{r.Note})
 		}
 		return fail(ctx, err)
 	}

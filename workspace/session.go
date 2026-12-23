@@ -67,11 +67,11 @@ func (w *Workspace) onSession(ctx context.Context, conn string, f func(*db.Sessi
 // success or failure. They are taken inside f, before onSession can drop
 // the session, and a retried attempt's replace the first's: only the
 // attempt whose outcome is returned is the one that ran.
-func (w *Workspace) runOnSession(ctx context.Context, conn, stmt string) (*model.Result, []db.Notice, error) {
+func (w *Workspace) runOnSession(ctx context.Context, conn, stmt string, args ...any) (*model.Result, []db.Notice, error) {
 	var res *model.Result
 	var notices []db.Notice
 	err := w.onSession(ctx, conn, func(s *db.Session) (err error) {
-		res, err = s.Run(ctx, stmt)
+		res, err = s.Run(ctx, stmt, args...)
 		notices = s.Notices()
 		return err
 	})

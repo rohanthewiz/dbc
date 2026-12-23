@@ -349,12 +349,14 @@ func offsetsIn(ed Editor, d sqlsplit.Dialect, all bool) []int {
 
 // spotFor is the Spot of a run's failure at its statement i, or nil for a run
 // that was stopped. from is offsetsIn's, for a run from the editor, and part
-// that it was of a selection.
-func spotFor(err error, stmts []string, i int, from []int, part bool, driver string) *Spot {
+// that it was of a selection. bound is the statement as it was sent, whose
+// parameters had other names (params.go): the engine's place is in that.
+func spotFor(err error, stmts []string, i int, from []int, part bool, driver string, bound sqlsplit.Bound) *Spot {
 	if err == nil || errors.Is(err, db.ErrCanceled) || i >= len(stmts) {
 		return nil
 	}
-	s := spotOf(err, stmts[i], driver)
+	s := spotOf(err, bound.SQL, driver)
+	s.Stmt, s.From, s.To, s.Caret = stmts[i], bound.Offset(s.From), bound.Offset(s.To), bound.Offset(s.Caret)
 	if len(from) == len(stmts) {
 		s.At, s.Part = from[i], part
 	}

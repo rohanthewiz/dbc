@@ -121,7 +121,7 @@ func (m *Model) giveStarter(i int) tea.Cmd {
 		} else {
 			m.appendSQL(workspace.SampleSQL)
 		}
-		return m.runEditor(false, "")
+		return m.runQuery()
 	case "docker":
 		r := m.lay.starts[i]
 		return m.pgDockerList(r.X+3, r.Y+1)

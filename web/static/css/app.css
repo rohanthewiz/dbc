@@ -1779,6 +1779,10 @@ body.insp-dragging { cursor: col-resize; user-select: none; }
   background: color-mix(in srgb, var(--warn) 10%, transparent); }
 .idiag.error { border-left-color: var(--err); background: color-mix(in srgb, var(--err) 10%, transparent); }
 .pparams .ifield { min-width: 360px; }
+/* the values of a statement's parameters: names as the SQL has them */
+.confirm.askvalues { max-width: none; }
+.askvalues .iname, .askvalues input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.askvalues .hint.bad { color: var(--err); }
 
 /* ── DAG cards: a job's steps (jobs.js on the canvas, runs.js on a run page)
    A card per step, placed by the server's layout (package dag); an SVG of

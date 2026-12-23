@@ -49,6 +49,7 @@ const (
 	Nothing                        // nothing to run or explain
 	Invalid                        // the request cannot be carried out as asked
 	NeedsOK                        // it would be regretted: Refusal.Ask is the question (ask.go)
+	NeedsValues                    // it has parameters: Refusal.Params asks for their values (params.go)
 )
 
 // Refusal is a request the workspace declined, with the reason in words for
@@ -57,7 +58,8 @@ const (
 type Refusal struct {
 	Reason Reason
 	Note   Note
-	Ask    *Ask // with NeedsOK, the question to put; nil otherwise
+	Ask    *Ask      // with NeedsOK, the question to put; nil otherwise
+	Params *ParamAsk // with NeedsValues, the form to fill in; nil otherwise
 }
 
 func (r *Refusal) Error() string { return r.Note.Text }
@@ -221,7 +223,8 @@ type RunDone struct {
 	// Refresh and a schema pick.
 	Relist Job
 
-	spot *Spot // where the statement that failed went wrong (errspot.go)
+	vals []stmtValues // what the statements' parameters were given
+	spot *Spot        // where the statement that failed went wrong (errspot.go)
 }
 
 // ExplainDone lands an explain.
@@ -235,6 +238,8 @@ type ExplainDone struct {
 	Stale   bool
 	Notes   []Note
 	Status  string // as RunDone's: set on failure only
+
+	vals stmtValues // what the statement's parameters were given
 }
 
 // ScriptShow is a script's s.Show, mid-run: a result to put in the grid —

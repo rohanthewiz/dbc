@@ -57,7 +57,8 @@ func job(j workspace.Job) tea.Cmd {
 // the title and the assistant's context chip each call on every frame.
 func (m *Model) editorState() workspace.Editor {
 	sel, _, _ := m.editor.Selection()
-	return workspace.Editor{Text: m.editor.Text(), Caret: m.editor.Caret(), Selection: sel, Split: m.editor.Stmts}
+	return workspace.Editor{Text: m.editor.Text(), Caret: m.editor.Caret(), Selection: sel, Split: m.editor.Stmts,
+		Console: m.console}
 }
 
 // note writes one of the workspace's notes to the log.
@@ -353,17 +354,24 @@ func (m *Model) allStmts() (stmts []string, tag string) {
 
 // runQuery is Ctrl+R.
 func (m *Model) runQuery() tea.Cmd {
-	return m.runEditor(false, "")
+	return m.runEditor(false, workspace.Answers{})
 }
 
 // runEditor runs what the editor holds, or puts the question the run needs
-// answered first (workspace.Ask). ok is the answered question's key.
-func (m *Model) runEditor(all bool, ok string) tea.Cmd {
-	st, err := m.ws.RunAsked(m.editorState(), all, ok)
+// answered first: the values of its parameters (workspace.ParamAsk), then
+// whether it should (workspace.Ask). ans is what was answered so far.
+func (m *Model) runEditor(all bool, ans workspace.Answers) tea.Cmd {
+	st, err := m.ws.RunAsked(m.editorState(), all, ans)
 	var r *workspace.Refusal
-	if errors.As(err, &r) && r.Ask != nil {
+	if errors.As(err, &r) && (r.Params != nil || r.Ask != nil) {
 		m.showWork() // the question is about a statement: have it in sight
-		m.askRun(r.Ask, all)
+		if r.Params != nil {
+			m.askValues(r.Params, func(m *Model, vals map[string]string) tea.Cmd {
+				return m.runEditor(all, workspace.Answers{Values: vals})
+			})
+		} else {
+			m.askRun(r.Ask, all, ans)
+		}
 		return nil
 	}
 	return m.startRun(st, err)
@@ -373,8 +381,9 @@ func (m *Model) runEditor(all bool, ok string) tea.Cmd {
 // confirms are (a rerun's, a closed tab's): the statements as headings,
 // then Cancel under the cursor, so Enter pressed twice runs nothing. Any
 // other key closes it, which is a no too.
-func (m *Model) askRun(a *workspace.Ask, all bool) {
+func (m *Model) askRun(a *workspace.Ask, all bool, ans workspace.Answers) {
 	fit := func(s string) string { return truncate(s, max(m.w-10, 20)) }
+	ans.OK = a.Key // what "Run it" answers
 	items := []menuItem{heading(fit(a.Title))}
 	for _, it := range a.Items {
 		items = append(items, heading(fit(it.Why)), heading(fit("  "+it.SQL)))
@@ -387,7 +396,7 @@ func (m *Model) askRun(a *workspace.Ask, all bool) {
 			m.setStatus("not run")
 			return nil
 		}},
-		menuItem{label: a.Yes, act: func(m *Model) tea.Cmd { return m.runEditor(all, a.Key) }},
+		menuItem{label: a.Yes, act: func(m *Model) tea.Cmd { return m.runEditor(all, ans) }},
 		heading(fit(a.Hint)))
 	m.openMenu(m.lay.editor.X+3, m.lay.editor.Y+2, items)
 }
@@ -398,7 +407,7 @@ func (m *Model) askRun(a *workspace.Ask, all bool) {
 // first failure, last result shown — so Ctrl+R keeps its one-statement
 // default and a scratchpad of unrelated queries is never run by accident.
 func (m *Model) runAll() tea.Cmd {
-	return m.runEditor(true, "")
+	return m.runEditor(true, workspace.Answers{})
 }
 
 // listTables is Ctrl+T: the active driver's catalog query, through the same

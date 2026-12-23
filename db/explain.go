@@ -55,6 +55,9 @@ import (
 type ExplainOptions struct {
 	// Analyze runs the statement to measure it (see the table above).
 	Analyze bool
+	// Args are the values of the statement's parameters, as for Session.Run.
+	// Without them Postgres can only plan for values unknown (GENERIC_PLAN).
+	Args []any
 }
 
 // Explain describes how the session's database runs stmt. A stmt that is
@@ -114,9 +117,9 @@ func (s *Session) explain(ctx context.Context, stmt string, opt ExplainOptions) 
 	case explain.MySQL:
 		p, err = s.explainMySQL(ctx, stmt, opt)
 	case explain.SQLite:
-		p, err = s.explainSQLite(ctx, stmt)
+		p, err = s.explainSQLite(ctx, stmt, opt.Args)
 	case explain.Bytdb:
-		p, err = s.explainBytdb(ctx, stmt)
+		p, err = s.explainBytdb(ctx, stmt, opt.Args)
 	default:
 		return nil, serr.New("EXPLAIN is not supported for this driver", "driver", cc.Driver)
 	}
@@ -130,7 +133,7 @@ func (s *Session) explain(ctx context.Context, stmt string, opt ExplainOptions) 
 		s.state = true
 	}
 	if opt.Analyze && (engine == explain.SQLite || engine == explain.Bytdb) {
-		if err = s.measure(ctx, stmt, p); err != nil {
+		if err = s.measure(ctx, stmt, opt.Args, p); err != nil {
 			return nil, err
 		}
 	}
@@ -166,7 +169,7 @@ func (m *Manager) Explain(ctx context.Context, name, stmt string, opt ExplainOpt
 func (s *Session) explainPostgres(ctx context.Context, stmt string, opt ExplainOptions, read bool) (*explain.Plan, error) {
 	opts := []string{"FORMAT JSON"}
 	var notes []string
-	if hasParams(stmt) {
+	if hasParams(stmt) && len(opt.Args) == 0 {
 		// $1 has no value to plan with. Postgres 16 can plan it generically,
 		// as a prepared statement would be; analyzing needs real values.
 		if opt.Analyze {
@@ -181,6 +184,17 @@ func (s *Session) explainPostgres(ctx context.Context, stmt string, opt ExplainO
 	cmd := "EXPLAIN (" + strings.Join(opts, ", ") + ") "
 
 	run := func() (*explain.Plan, error) {
+		if len(opt.Args) > 0 {
+			// values go by the extended protocol only
+			_, rows, err := s.queryText(ctx, cmd+stmt, opt.Args...)
+			if err != nil {
+				return nil, err
+			}
+			if len(rows) == 0 || len(rows[0]) == 0 {
+				return nil, serr.New("EXPLAIN returned nothing", "conn", s.name)
+			}
+			return explain.ParsePostgresJSON([]byte(rows[0][0]))
+		}
 		out, err := s.pgSimple(ctx, cmd+stmt)
 		if err != nil {
 			return nil, err
@@ -337,16 +351,11 @@ func (s *Session) pgSimple(ctx context.Context, q string) (string, error) {
 // not a pgx one.
 func (s *Session) pgTxStatus() byte { return pgTxStatusOf(s.conn) }
 
-// hasParams reports whether stmt holds a bind parameter ($1, ?, :name).
+// hasParams reports whether stmt holds a bind parameter ($1, :name).
 // Its one caller is the Postgres explain, so stmt is read as Postgres
 // reads strings: a $1 after a 'a\' is outside the string.
 func hasParams(stmt string) bool {
-	for _, t := range sqlsplit.Postgres.Lex(stmt) {
-		if t.Kind == sqlsplit.TokParam {
-			return true
-		}
-	}
-	return false
+	return len(sqlsplit.Postgres.Params(stmt)) > 0
 }
 
 // ---------------------------------------------------------------------------
@@ -360,7 +369,7 @@ func hasParams(stmt string) bool {
 // fallback's error is the one reported.
 func (s *Session) explainMySQL(ctx context.Context, stmt string, opt ExplainOptions) (*explain.Plan, error) {
 	tree := func(cmd string) (*explain.Plan, error) {
-		_, rows, err := s.queryText(ctx, cmd+stmt)
+		_, rows, err := s.queryText(ctx, cmd+stmt, opt.Args...)
 		if err != nil {
 			return nil, err
 		}
@@ -374,7 +383,7 @@ func (s *Session) explainMySQL(ctx context.Context, stmt string, opt ExplainOpti
 		return p, err
 	}
 	table := func(cmd string) (*explain.Plan, error) {
-		cols, rows, err := s.queryText(ctx, cmd+stmt)
+		cols, rows, err := s.queryText(ctx, cmd+stmt, opt.Args...)
 		if err != nil {
 			return nil, err
 		}
@@ -396,7 +405,7 @@ func (s *Session) explainMySQL(ctx context.Context, stmt string, opt ExplainOpti
 		} else if errors.Is(err, ErrCanceled) {
 			return nil, err
 		}
-		p, err := s.explainMySQL(ctx, stmt, ExplainOptions{})
+		p, err := s.explainMySQL(ctx, stmt, ExplainOptions{Args: opt.Args})
 		if p != nil {
 			p.Notes = append(p.Notes, "this server cannot EXPLAIN ANALYZE (MySQL 8.0.18+ can) — showing the estimate")
 		}
@@ -414,8 +423,8 @@ func (s *Session) explainMySQL(ctx context.Context, stmt string, opt ExplainOpti
 // SQLite and bytdb
 // ---------------------------------------------------------------------------
 
-func (s *Session) explainSQLite(ctx context.Context, stmt string) (*explain.Plan, error) {
-	cols, rows, err := s.queryText(ctx, "EXPLAIN QUERY PLAN "+stmt)
+func (s *Session) explainSQLite(ctx context.Context, stmt string, args []any) (*explain.Plan, error) {
+	cols, rows, err := s.queryText(ctx, "EXPLAIN QUERY PLAN "+stmt, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -427,8 +436,8 @@ func (s *Session) explainSQLite(ctx context.Context, stmt string) (*explain.Plan
 	return p, nil
 }
 
-func (s *Session) explainBytdb(ctx context.Context, stmt string) (*explain.Plan, error) {
-	_, rows, err := s.queryText(ctx, "EXPLAIN "+stmt)
+func (s *Session) explainBytdb(ctx context.Context, stmt string, args []any) (*explain.Plan, error) {
+	_, rows, err := s.queryText(ctx, "EXPLAIN "+stmt, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -450,12 +459,12 @@ func (s *Session) explainBytdb(ctx context.Context, stmt string) (*explain.Plan,
 // cannot time their steps. Every row is fetched (so the time is the whole
 // statement's, not the first row's) and counted, but none is kept: this is a
 // stopwatch, not a query, and max_rows does not apply.
-func (s *Session) measure(ctx context.Context, stmt string, p *explain.Plan) error {
+func (s *Session) measure(ctx context.Context, stmt string, args []any, p *explain.Plan) error {
 	if !isRead(stmt, s.m.dialect(s.name)) {
 		return nil
 	}
 	start := time.Now()
-	rows, err := s.conn.QueryContext(ctx, stmt)
+	rows, err := s.conn.QueryContext(ctx, stmt, args...)
 	if err != nil {
 		return wrapRunErr(ctx, err, s.name, "op", "explain measure")
 	}
@@ -540,8 +549,8 @@ func quoteIdent(name string) string {
 // bypasses Run's result building because pgx decodes a json column into Go
 // maps, which the renderer would print as "map[…]" — here it is turned back
 // into the JSON it was.
-func (s *Session) queryText(ctx context.Context, q string) ([]string, [][]string, error) {
-	rows, err := s.conn.QueryContext(ctx, q)
+func (s *Session) queryText(ctx context.Context, q string, args ...any) ([]string, [][]string, error) {
+	rows, err := s.conn.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, nil, wrapRunErr(ctx, err, s.name, "op", "explain")
 	}

@@ -335,7 +335,7 @@ func TestRefusals(t *testing.T) {
 	w := newTestWorkspace(t)
 	_, err := w.RunEditor(Editor{Text: "  "}, false)
 	refusal(t, err, Nothing)
-	_, err = w.ExplainEditor(Editor{Text: "SELECT 1; SELECT 2", Selection: "SELECT 1; SELECT 2"}, false)
+	_, err = w.ExplainEditor(Editor{Text: "SELECT 1; SELECT 2", Selection: "SELECT 1; SELECT 2"}, false, Answers{})
 	refusal(t, err, Invalid)
 
 	w.mu.Lock()

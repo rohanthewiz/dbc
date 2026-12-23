@@ -181,3 +181,50 @@ func TestConsoleRev(t *testing.T) {
 		t.Error("revisions must tell texts apart, empty included")
 	}
 }
+
+// The values given to a console's parameters are the user's alone, are added to
+// by name, and go where the console goes.
+func TestConsoleValues(t *testing.T) {
+	root := t.TempDir()
+	d := ConsoleDB{Host: "h", Database: "db"}
+	a, b := ConsolePath(root, d, "a"), ConsolePath(root, d, "b")
+	if got := LoadConsoleValues(a); len(got) != 0 {
+		t.Errorf("before any: %v", got)
+	}
+	if err := SaveBuffer(a, "SELECT :x"); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []map[string]string{{":x": "1", ":y": "O'Brien"}, {":x": "2"}} {
+		if err := SaveConsoleValues(a, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := LoadConsoleValues(a); len(got) != 2 || got[":x"] != "2" || got[":y"] != "O'Brien" {
+		t.Errorf("saved twice: %v", got)
+	}
+	if fi, err := os.Stat(valuesPath(a)); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Errorf("the file: %v %v", fi, err)
+	}
+	if names := ListConsoles(root, d, ""); len(names) != 1 {
+		t.Errorf("the consoles: %v", names)
+	}
+	if err := RenameConsole(root, d, "a", "b"); err != nil {
+		t.Fatal(err)
+	}
+	if len(LoadConsoleValues(a)) != 0 || LoadConsoleValues(b)[":x"] != "2" {
+		t.Errorf("renamed: %v, %v", LoadConsoleValues(a), LoadConsoleValues(b))
+	}
+	if err := DeleteConsole(root, d, "b"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(valuesPath(b)); !os.IsNotExist(err) {
+		t.Errorf("deleted, its values are still there: %v", err)
+	}
+	// what cannot be read is no values
+	if err := os.WriteFile(valuesPath(a), []byte("{not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := LoadConsoleValues(a); got == nil || len(got) != 0 {
+		t.Errorf("a broken file: %v", got)
+	}
+}

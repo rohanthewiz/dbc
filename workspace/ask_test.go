@@ -13,7 +13,7 @@ import (
 // when it started (it is then run to its end).
 func askOf(t *testing.T, w *Workspace, buf string, all bool, ok string) *Ask {
 	t.Helper()
-	st, err := w.RunAsked(Editor{Text: buf}, all, ok)
+	st, err := w.RunAsked(Editor{Text: buf}, all, Answers{OK: ok})
 	if err == nil {
 		if ev := st.Job().(*RunDone); ev.Err != nil {
 			t.Fatalf("%q: %v", buf, ev.Err)
@@ -111,7 +111,7 @@ func TestAskFollowsTheConnection(t *testing.T) {
 		t.Error("off: a DELETE asked")
 	}
 	set(config.Care{ReadOnly: true})
-	st, err := w.RunAsked(Editor{Text: "DELETE FROM cats"}, false, "")
+	st, err := w.RunAsked(Editor{Text: "DELETE FROM cats"}, false, Answers{})
 	if err != nil {
 		t.Fatalf("read-only: %v, want a run that says why it failed", err)
 	}

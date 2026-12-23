@@ -38,12 +38,6 @@ ten session docs in `ai_docs/claude_sessions/`
 
 ## Open
 
-- **N-371** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
-  Parameters. A statement with `:name` or `$1` asks for values before it
-  runs, remembers the last ones per console, and binds them rather than
-  pasting text. The scanner has to tell `:name` from `::type`, strings and a
-  slice, so `sqlsplit` finds them. (UI/UX plan U-27, phase 5)
-
 - **N-372** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   A history worth searching. Record outcome, duration and row count (new
   optional fields on `userdata.Entry`, so old files still read). Show the
@@ -769,6 +763,13 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-371** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  Parameters. A statement with `:name` or `$1` asks for values before it
+  runs, remembers the last ones per console, and binds them rather than
+  pasting text. The scanner has to tell `:name` from `::type`, strings and a
+  slice, so `sqlsplit` finds them. (UI/UX plan U-27, phase 5)
+  closed 2026-12-23, `SESSION`: a statement with `:name`, `$1` or, on MySQL and SQLite, `?` asks for its values before it runs or is explained, in one form in both UIs with the last ones filled in; Enter goes on, and a blank is not sent (`''` is the empty text). `sqlsplit.Params` finds them and leaves casts, slices, strings, `:=`, function bodies and `EXPLAIN (GENERIC_PLAN)` alone; `Bind` writes each engine's own placeholders and the driver binds the values. Values come before the `confirm_writes` question, which shows them and whose yes is to them. The tab keeps its own for a rerun, "Get more" and "Export all rows", and an error's place is mapped back to the SQL as typed. Kept beside the console in `<console>.values.json` (0600), moved and deleted with it. Checked on all four engines (numbers, decimals, dates, booleans, NULL, `LIMIT`, `IN`, a quote in a value, and MySQL's prepared cells against its plain ones), at 100×30, 80×24, 1400, 900 and 420 px. `:naïve` is one name here, though the editor still colours only `:na`.
 
 - **N-370** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   Point at the error. Postgres sends the character position; mark it in both

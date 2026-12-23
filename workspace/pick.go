@@ -17,6 +17,10 @@ type Editor struct {
 	Caret     int
 	Selection string
 
+	// Console is the file of the console that Text is of, "" for none: the
+	// values given to its parameters are remembered with it (params.go).
+	Console string
+
 	// Split, when set, returns Text split into statements as d reads it —
 	// the UI's own split, kept per edit, in place of one made here per
 	// call. The TUI sets it (tui/editor.go's Stmts): it asks for the

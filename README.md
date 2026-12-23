@@ -235,6 +235,39 @@ confirm_writes = "all"       # risky (the default) | all | off
 pipelines, jobs and headless runs never ask, wherever they are started
 from: use [`read_only`](#read-only-connections) to hold those back.
 
+### Values for a statement
+
+A statement with a parameter in it, `:name` or `$1` (and on MySQL and SQLite
+`?`), asks for the value before it runs or is explained:
+
+```sql
+SELECT * FROM orders WHERE customer_id = :customer AND placed >= :since
+```
+
+A form has a box for each, holding the value given last time, so running it
+again is one more Enter. A name used twice is asked for once, and running
+several statements asks for all of their names in one go; a `$1` is each
+statement's own.
+
+| Typed | Is |
+| --- | --- |
+| `5`, `1.5`, `true` | a number, a boolean |
+| `NULL` | null |
+| `2026-03-04`, `O'Brien` | text (which a date column reads as a date) |
+| `'5'`, `'NULL'`, `''` | that text, and the empty one |
+
+The values are bound by the driver, never pasted into the SQL, so a quote in
+one is only a quote. The SQL in the history and on the result's tab keeps its
+`:name`; the log says what it was given, and so does the tab (its card in the
+browser, its menu in the terminal). A rerun, **Get more** and an export of
+every row use the tab's values without asking.
+
+The last values are kept beside the [console](#consoles-and-multi-statement-buffers) they were given in, as
+`<console>.values.json`, readable by you alone; outside of a console, until dbc
+is closed. A `::type` cast, an array's slice (`a[1:n]`), a string, a comment and
+the body of a function are not parameters. Scripts, pipelines, jobs and headless
+runs have parameters of their own and never ask.
+
 ### Levels of introspection
 
 `introspect` says how much of a database dbc reads without being asked: on
@@ -1063,7 +1096,7 @@ What that means depends on the engine, and on whether the statement writes:
 
 | Engine | Plan | Analyze a read | Analyze a write |
 | --- | --- | --- | --- |
-| Postgres | `EXPLAIN (FORMAT JSON)`; a `$1` statement gets a generic plan (16+) | per-step time, rows, loops, buffers — inside the same rolled-back transaction, as a query can write through a function it calls | inside a transaction dbc **rolls back** — or a savepoint, if you have one open, so your own work survives |
+| Postgres | `EXPLAIN (FORMAT JSON)`; a `$1` statement is planned for the [values given](#values-for-a-statement), and headless, where there are none, gets a generic plan (16+) | per-step time, rows, loops, buffers — inside the same rolled-back transaction, as a query can write through a function it calls | inside a transaction dbc **rolls back** — or a savepoint, if you have one open, so your own work survives |
 | MySQL | `EXPLAIN FORMAT=TREE`, else the classic table (MariaDB) | `EXPLAIN ANALYZE` (8.0.18+) | not run — the estimate, with a note |
 | SQLite | `EXPLAIN QUERY PLAN`, plus each table's size | the whole statement, timed | not run — the estimate, with a note |
 | bytdb | `EXPLAIN` | the whole statement, timed | not run — the estimate, with a note |

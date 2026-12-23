@@ -154,7 +154,7 @@ func TestSpotInTheEditor(t *testing.T) {
 	if at, ok := w.Failure().Spot.Find(text, sqlsplit.Generic.Split(text)); !ok || at != first {
 		t.Errorf("a rerun: at %d, %v", at, ok)
 	}
-	if spotFor(db.ErrCanceled, []string{"SELECT 1"}, 0, nil, false, "sqlite") != nil {
+	if spotFor(db.ErrCanceled, []string{"SELECT 1"}, 0, nil, false, "sqlite", sqlsplit.Bound{SQL: "SELECT 1"}) != nil {
 		t.Error("a stopped run has a spot")
 	}
 }

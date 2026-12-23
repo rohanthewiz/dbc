@@ -169,6 +169,10 @@ type Workspace struct {
 	// memory, kept here so each tab has its own, as showRoutines is.
 	tablesFolded bool
 	opened       openTables // the tables opened to their columns (tablecols.go)
+	// params are the last values given to parameters outside of a console, by
+	// connection and name (params.go); valuesWarned, that they could not be saved
+	params       map[string]map[string]string
+	valuesWarned bool
 	showViews    bool
 
 	// sets are the results pane's contents, one result set per connection

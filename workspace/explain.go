@@ -20,8 +20,12 @@ import (
 
 // ExplainEditor is Ctrl+X (estimate) and Alt+X (analyze): explain the
 // statement under the caret, or the selected one.
-func (w *Workspace) ExplainEditor(ed Editor, analyze bool) (Start, error) {
-	stmts, where := Pick(ed, w.Dialect())
+//
+// A statement with parameters is planned for the values given, so it asks for
+// them as a run does (params.go); ans has them the second time.
+func (w *Workspace) ExplainEditor(ed Editor, analyze bool, ans Answers) (Start, error) {
+	d := w.Dialect()
+	stmts, where := Pick(ed, d)
 	switch {
 	case len(stmts) == 0:
 		return Start{}, refuse(Nothing, Warn, "nothing to explain — type a query first")
@@ -29,13 +33,40 @@ func (w *Workspace) ExplainEditor(ed Editor, analyze bool) (Start, error) {
 		return Start{}, refuse(Invalid, Warn,
 			"the selection holds %d statements — select one to explain, or put the caret in it", len(stmts))
 	}
-	return w.Explain(stmts[0], where, analyze)
+	if !w.canRun() {
+		return w.explain(stmts[0], where, analyze, nil) // which says why not
+	}
+	vals, form := w.valuesFor(ed, stmts, d, ans, "Explain")
+	if form != nil {
+		return Start{}, form.refusal()
+	}
+	st, err := w.explain(stmts[0], where, analyze, valuesAt(vals, 0))
+	if err == nil {
+		if n, ok := w.keepValues(ed, vals); ok {
+			st.Notes = append(st.Notes, n)
+		}
+	}
+	return st, err
 }
 
 // Explain explains one statement on the active connection. where is how
 // the statement was picked ("statement 2/4", "selection"), folded into the
 // tag; "" or "query" adds nothing. The Job's event is an *ExplainDone.
+//
+// It is how the plan on screen is explained again, with the values it was of.
 func (w *Workspace) Explain(stmt, where string, analyze bool) (Start, error) {
+	w.mu.Lock()
+	var vals stmtValues
+	for conn, s := range w.sets { // a plan may be explained again on another connection
+		if s.plan != nil && (s.planStmt == stmt || s.plan.Statement == stmt) && (vals == nil || conn == w.active) {
+			vals = s.planVals
+		}
+	}
+	w.mu.Unlock()
+	return w.explain(stmt, where, analyze, vals)
+}
+
+func (w *Workspace) explain(stmt, where string, analyze bool, vals stmtValues) (Start, error) {
 	tag := "explain"
 	if analyze {
 		tag = "explain analyze"
@@ -53,19 +84,27 @@ func (w *Workspace) Explain(stmt, where string, analyze bool) (Start, error) {
 		return Start{}, err
 	}
 	conn, gen := w.active, w.runGen
-	notes := []Note{notef(Info, "%s on %s — %s", tag, conn, Preview(stmt))}
+	notes := []Note{notef(Info, "%s on %s — %s", tag, conn, Preview(stmt)+withValues(vals))}
 	if analyze {
 		if n, ok := w.analyzeWarning(conn, stmt); ok {
 			notes = append(notes, n)
 		}
 	}
+	bound, args := bindStmt(stmt, vals, w.dialectLocked())
 	job := func() Event {
 		var p *explain.Plan
 		err := w.onSession(ctx, conn, func(s *db.Session) (err error) {
-			p, err = s.Explain(ctx, stmt, db.ExplainOptions{Analyze: analyze})
+			p, err = s.Explain(ctx, bound.SQL, db.ExplainOptions{Analyze: analyze, Args: args})
 			return err
 		})
-		ev := &ExplainDone{Tag: tag, Conn: conn, Stmt: stmt, Plan: p, Err: err}
+		if p != nil && len(args) > 0 {
+			p.Statement = stmt // as the user has it, to be explained again
+			if inner, _, ok := explain.Strip(stmt); ok {
+				p.Statement = inner
+			}
+			p.Notes = append(p.Notes, "planned for "+vals.String())
+		}
+		ev := &ExplainDone{Tag: tag, Conn: conn, Stmt: stmt, Plan: p, Err: err, vals: vals}
 		w.landExplain(ev, gen)
 		return ev
 	}
@@ -110,7 +149,7 @@ func (w *Workspace) landExplain(ev *ExplainDone, gen int) {
 	if ev.Stmt == set.lastStmt {
 		set.lastErr = ""
 	}
-	set.plan, set.planStmt = ev.Plan, ev.Stmt
+	set.plan, set.planStmt, set.planVals = ev.Plan, ev.Stmt, ev.vals
 }
 
 // SharePlan shares the active connection's plan with the assistant, or

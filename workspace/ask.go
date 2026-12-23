@@ -16,11 +16,11 @@ import (
 // they draw it, with Cancel focused, and on a yes run the same thing again
 // with the Key:
 //
-//	RunAsked(ed, all, "") ── nothing risky ──────────────► runs
+//	RunAsked(ed, all, {}) ── nothing risky ──────────────► runs
 //	      │ risky
 //	      ▼
 //	Refusal{NeedsOK, Ask} ─► the UI asks ─► Cancel: nothing was recorded or run
-//	                                    └► yes: RunAsked(ed, all, Ask.Key)
+//	                                    └► yes: RunAsked(ed, all, {OK: Ask.Key})
 //	                                              │ same connection and statements?
 //	                                              ├ yes ─► runs
 //	                                              └ no ──► asks again, about these
@@ -60,7 +60,10 @@ const maxAskItems = 5
 // none does, or when ok already answers it. It asks nothing about a run
 // that will be refused anyway (no connection, one in flight, a write on a
 // read-only connection): the refusal is the answer to give.
-func (w *Workspace) askFor(stmts []string, ok string) *Ask {
+//
+// vals are the values its parameters were given: the question shows them, and
+// a yes is to them too.
+func (w *Workspace) askFor(stmts []string, vals []stmtValues, ok string) *Ask {
 	w.mu.Lock()
 	conn, idle, d := w.active, !w.busy, w.dialectLocked()
 	w.mu.Unlock()
@@ -71,7 +74,11 @@ func (w *Workspace) askFor(stmts []string, ok string) *Ask {
 	if care.ReadOnly {
 		return nil
 	}
-	a := &Ask{Key: askKey(conn, stmts)}
+	about := stmts
+	for i := range vals {
+		about = append(about[:len(about):len(about)], vals[i].String())
+	}
+	a := &Ask{Key: askKey(conn, about)}
 	if ok == a.Key {
 		return nil
 	}
@@ -87,7 +94,7 @@ func (w *Workspace) askFor(stmts []string, ok string) *Ask {
 		if len(stmts) > 1 {
 			why = fmt.Sprintf("%d of %d: %s", i+1, len(stmts), why)
 		}
-		a.Items = append(a.Items, AskItem{Why: why, SQL: Preview(st)})
+		a.Items = append(a.Items, AskItem{Why: why, SQL: Preview(st) + withValues(valuesAt(vals, i))})
 	}
 	if len(a.Items) == 0 {
 		return nil

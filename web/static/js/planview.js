@@ -60,15 +60,9 @@
   });
 
   // ── explaining ─────────────────────────────────────────────────────────
-  async function explain(analyze, fromPlan) {
-    const body = Object.assign(dbc.cmd.editorState(), { analyze, again: !!fromPlan });
-    try {
-      await api("POST", dbc.wsPath("/explain"), body);
-    } catch (e) {
-      // the server logged the refusal's words already
-      setStatus(e.message, e.status === 409 ? "warn" : "err");
-    }
-  }
+  // (postRun asks for the values of a statement's parameters, as for a run)
+  const explain = (analyze, fromPlan) =>
+    dbc.cmd.postRun(dbc.wsPath("/explain"), Object.assign(dbc.cmd.editorState(), { analyze, again: !!fromPlan }));
 
   // explainAgain is e / a on the plan: its own statement when it has one;
   // a plan detected in a result has none, so the editor's is explained.

@@ -160,12 +160,11 @@ func (s *Server) handleExplain(ctx rweb.Context) error {
 		}
 		st, err = t.ws.Explain(p.Statement, "", req.Analyze)
 	} else {
-		ed := workspace.Editor{Text: req.Buffer, Caret: byteOffset(req.Buffer, req.Caret), Selection: req.Selection}
-		st, err = t.ws.ExplainEditor(ed, req.Analyze)
+		st, err = t.ws.ExplainEditor(s.editorOf(req.runReq), req.Analyze, req.answers())
 	}
 	if err != nil {
 		t.notes(st.Notes)
-		if r, isRefusal := asRefusal(err); isRefusal {
+		if r, isRefusal := asRefusal(err); isRefusal && !isQuestion(err) {
 			t.notes([]workspace.Note{r.Note})
 		}
 		return fail(ctx, err)

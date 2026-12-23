@@ -480,6 +480,11 @@ func (m *Model) resultTabItems() []menuItem {
 	case t.Writes:
 		rerun.label = "↻ Rerun query — it writes again"
 	}
+	if t.Values != "" {
+		// two tabs of one statement differ in this alone, and the strip has
+		// no room for it
+		rerun.label += " · with " + truncate(t.Values, 40)
+	}
 	// copy puts the tab's whole statement on the clipboard, as it was run
 	// (t.Stmt — not the title, which is a cut preview or the user's name
 	// for the tab). It sits under rerun: both act on the tab's query. No

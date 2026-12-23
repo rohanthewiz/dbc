@@ -2346,8 +2346,14 @@
   }
 
   // editorState is what a run or an explain sends: the buffer, the caret
-  // and the selection. The server picks the statement from them.
-  const editorState = () => ({ buffer: dbc.editor.text(), caret: dbc.editor.caret(), selection: dbc.editor.selection() });
+  // and the selection. The server picks the statement from them. console is
+  // the one the buffer is of, beside which it keeps the values that its
+  // statements' parameters are given.
+  const editorState = () => {
+    const t = state.tab;
+    return { buffer: dbc.editor.text(), caret: dbc.editor.caret(), selection: dbc.editor.selection(),
+      console: t && t.console && t.cdb ? { host: t.cdb.host, database: t.cdb.database, name: t.console } : null };
+  };
 
   async function run(all) {
     if (state.tab && state.tab.script) { runScriptTab(state.tab); return; }
@@ -2360,15 +2366,18 @@
     await postRun(dbc.wsPath("/run"), Object.assign(editorState(), { all }));
   }
 
-  // postRun sends a run, and puts the question the server may answer it
-  // with: a statement confirm_writes covers is not run without a yes
-  // (workspace/ask.go). The yes sends the same body again, to the same
-  // query tab, with the question's key; the server runs it only if it is
-  // still those statements on that connection, and asks again if not.
+  // postRun sends a run or an explain, and puts the questions the server may
+  // answer it with: the values of the statement's parameters
+  // (workspace/params.go), then whether to run what confirm_writes covers
+  // (workspace/ask.go). An answer sends the same body again, to the same
+  // query tab, with the values or the question's key; the server takes a yes
+  // only if it is still those statements on that connection, and asks again
+  // if not.
   async function postRun(path, body) {
     try {
       await api("POST", path, body);
     } catch (e) {
+      if (e.params) { askValues(e.params, (values) => postRun(path, Object.assign({}, body, { values }))); return; }
       if (e.ask) { askRun(e.ask, () => postRun(path, Object.assign({}, body, { ok: e.ask.key }))); return; }
       // the server logged the refusal's words already (busy, nothing to run)
       setStatus(e.message, e.status === 409 ? "warn" : "err");
@@ -2389,6 +2398,44 @@
     body.append(el("p", "hint", ask.hint));
     dbc.modal.open({ title: ask.title, focus: no, body, foot: el("div", "mfoot", go, no),
       onClose: () => { if (!picked) setStatus("not run", ""); dbc.editor.focus(); } });
+  }
+
+  // askValues draws the form for a statement's parameters, a box for each with
+  // the value last given in this console. Enter goes on from any of them, so
+  // running again with the same values is one key more than without; with one
+  // still blank it goes there instead, since a blank would mean an empty text
+  // to the engine and seldom does to the user.
+  function askValues(ask, go) {
+    const boxes = ask.fields.map((f) => el("input", { type: "text", value: f.value, "data-k": f.key, "aria-label": f.label,
+      spellcheck: "false", autocomplete: "off", autocapitalize: "off", "aria-describedby": "values-note" }));
+    const note = el("p", { class: "hint", id: "values-note", role: "status" }, ask.hint);
+    const yes = el("button", { type: "button", class: "primary", id: "values-go" }, ask.yes);
+    const no = el("button", { type: "button", id: "values-cancel" }, "Cancel");
+    let done = false;
+    const submit = () => {
+      const i = boxes.findIndex((b) => b.value === "");
+      if (i >= 0) {
+        note.textContent = ask.fields[i].label + " needs a value: '' is empty text";
+        note.classList.add("bad");
+        boxes[i].focus();
+        return;
+      }
+      done = true;
+      dbc.modal.close();
+      go(Object.fromEntries(boxes.map((b) => [b.dataset.k, b.value])));
+    };
+    yes.addEventListener("click", submit);
+    no.addEventListener("click", () => dbc.modal.close());
+    for (const b of boxes) {
+      b.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); submit(); } });
+      b.addEventListener("focus", () => b.select()); // typing replaces the last one
+      b.addEventListener("input", () => { note.textContent = ask.hint; note.classList.remove("bad"); });
+    }
+    dbc.modal.open({ title: ask.title, focus: boxes.find((b) => b.value === "") || boxes[0],
+      body: el("div", "confirm askvalues",
+        ...ask.fields.map((f, i) => el("label", "ifield", el("span", "iname", f.label), boxes[i])), note),
+      foot: el("div", "mfoot", yes, no),
+      onClose: () => { if (!done) setStatus("not run", ""); dbc.editor.focus(); } });
   }
 
   async function preview(name) {
@@ -2606,7 +2653,7 @@
 
   Object.assign(dbc.cmd, {
     dismissNote, // Esc in the grid; false with no note to take down
-    run, stop, history, preview, editorState, scripts, help, newTab, pickTab, connect, disconnect, refresh, connRenamed,
+    run, stop, history, preview, editorState, postRun, scripts, help, newTab, pickTab, connect, disconnect, refresh, connRenamed,
     save: () => saveNow(state.tab), check: () => checkNow(state.tab), openScript,
     runs: (id) => runsKit.open(id),
     closeTab: () => closeTab(state.tab),
@@ -4577,6 +4624,8 @@
       head ? el("span", "hc-title", head) : null,
       el("span", "hc-what", resultWhat(r))));
     if (sql) frag.append(cardSQL(sql));
+    // all that two tabs of one statement may differ in
+    if (r.values) frag.append(el("div", "hc-note hc-values", el("span", "g", "="), "With " + r.values));
     // what the tab's marks mean: each line only when the tab has the mark
     const note = (cls, glyph, text) => el("div", "hc-note", el("span", "g " + cls, glyph), text);
     if (r.released) frag.append(note("", "○", "Released — its rows were dropped to free memory while the browser tab was closed; " +

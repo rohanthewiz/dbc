@@ -174,7 +174,7 @@ func (w *Workspace) FetchRest(id int, all bool) (Start, error) {
 	if !all && r.Next > 0 {
 		tag, rows = "fetch of "+export.Count(r.Next)+" rows", r.Next
 	}
-	return w.runLocked([]string{t.stmt}, tag, runHow{again: t, rows: rows})
+	return w.runLocked([]string{t.stmt}, tag, runHow{again: t, rows: rows, vals: []stmtValues{t.vals}})
 }
 
 // Saved is the file a run wrote its rows to (ExportRest).
@@ -239,11 +239,12 @@ func (w *Workspace) ExportRest(id int, to RestFile) (Start, error) {
 	}
 	conn, gen, stmt := w.active, w.runGen, t.stmt
 	dialect, opts := w.dialectLocked(), w.cfg.CSVOptions()
+	bound, args := bindStmt(stmt, t.vals, dialect)
 	was := slices.Clone(t.res.Columns)
 	job := func() Event {
 		bw := bufio.NewWriterSize(out, 64<<10)
 		sink := &viewSink{RowStream: export.NewRowStream(bw, f, opts), was: was, view: to.View}
-		_, notices, err := w.runOnSession(db.StreamRows(db.CapRows(ctx, 0), sink), conn, stmt)
+		_, notices, err := w.runOnSession(db.StreamRows(db.CapRows(ctx, 0), sink), conn, bound.SQL, args...)
 		if werr := sink.Err(); werr != nil {
 			err = werr // a full disk stopped it: the statement only echoes that
 		}
@@ -269,7 +270,7 @@ func (w *Workspace) ExportRest(id int, to RestFile) (Start, error) {
 		return ev
 	}
 	return Start{Tag: tag, Gen: gen, Job: job,
-		Notes: []Note{notef(Info, "running %s on %s as %s, to %s — %s", tag, conn, f, name, Preview(stmt))}}, nil
+		Notes: []Note{notef(Info, "running %s on %s as %s, to %s — %s", tag, conn, f, name, Preview(stmt)+withValues(t.vals))}}, nil
 }
 
 // savedNote closes an ExportRest in the log, and is its status.

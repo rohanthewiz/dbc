@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -40,9 +41,23 @@ const (
 )
 
 // explainQuery is Ctrl+X (estimate) and Alt+X (analyze): explain the
-// statement under the caret, or the selected one.
+// statement under the caret, or the selected one, for the values asked for if
+// it has parameters.
 func (m *Model) explainQuery(analyze bool) tea.Cmd {
-	return m.startRun(m.ws.ExplainEditor(m.editorState(), analyze))
+	return m.explainWith(analyze, workspace.Answers{})
+}
+
+func (m *Model) explainWith(analyze bool, ans workspace.Answers) tea.Cmd {
+	st, err := m.ws.ExplainEditor(m.editorState(), analyze, ans)
+	var r *workspace.Refusal
+	if errors.As(err, &r) && r.Params != nil {
+		m.showWork()
+		m.askValues(r.Params, func(m *Model, vals map[string]string) tea.Cmd {
+			return m.explainWith(analyze, workspace.Answers{Values: vals})
+		})
+		return nil
+	}
+	return m.startRun(st, err)
 }
 
 // explainStmt explains one statement on the active connection. The

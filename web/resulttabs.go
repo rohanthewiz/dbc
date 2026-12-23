@@ -51,8 +51,9 @@ type resultTabRef struct {
 	ID        int    `json:"id"`
 	Seq       int    `json:"seq"`
 	Title     string `json:"title"`
-	Named     bool   `json:"named,omitempty"` // Title is the user's name for it (op rename)
-	Stmt      string `json:"stmt,omitempty"`  // the whole statement, for the tooltip
+	Named     bool   `json:"named,omitempty"`  // Title is the user's name for it (op rename)
+	Stmt      string `json:"stmt,omitempty"`   // the whole statement, for the tooltip
+	Values    string `json:"values,omitempty"` // what its parameters were given, ":id = 5"
 	Pinned    bool   `json:"pinned"`
 	Rows      int    `json:"rows"`                // the result's rows (fetched, not shown)
 	Truncated bool   `json:"truncated,omitempty"` // … and there were more: cut at max_rows
@@ -131,7 +132,7 @@ func resultTabsOf(ws *workspace.Workspace) resultTabsState {
 	out := resultTabsState{ResultTabs: make([]resultTabRef, len(tabs)), ResultTabMax: ws.ResultTabLimit(),
 		CanShare: ws.CanShareResults()}
 	for i, t := range tabs {
-		ref := resultTabRef{ID: t.ID, Seq: t.Seq, Title: t.Title, Named: t.Named, Stmt: t.Stmt, Pinned: t.Pinned, Shows: t.Shows,
+		ref := resultTabRef{ID: t.ID, Seq: t.Seq, Title: t.Title, Named: t.Named, Stmt: t.Stmt, Values: t.Values, Pinned: t.Pinned, Shows: t.Shows,
 			Shared: t.Shared, Writes: t.Writes, RerunOf: t.RerunOf, Released: t.Released}
 		if r := t.Result; r != nil {
 			ref.Rows, ref.Exec, ref.Affected = len(r.Rows), r.IsExec, r.Affected

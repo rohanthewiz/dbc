@@ -3,8 +3,10 @@ package userdata
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -339,6 +341,8 @@ func RenameConsole(root string, d ConsoleDB, from, to string) error {
 	if err := os.Rename(src, dst); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return serr.Wrap(err, "from", from, "to", to)
 	}
+	// its values go along; without them it only asks again
+	_ = os.Rename(valuesPath(src), valuesPath(dst))
 	return nil
 }
 
@@ -352,5 +356,58 @@ func DeleteConsole(root string, d ConsoleDB, name string) error {
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return serr.Wrap(err, "name", name)
 	}
+	if err := os.Remove(valuesPath(path)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return serr.Wrap(err, "name", name, "file", "values")
+	}
 	return nil
+}
+
+// ---------------------------------------------------------------------------
+// The values last given to a console's parameters
+// ---------------------------------------------------------------------------
+
+// maxConsoleValues bounds the names kept for one console. They are never
+// cleaned up otherwise: a statement may come back.
+const maxConsoleValues = 200
+
+// valuesPath is the file beside a console's that has the values last given to
+// its statements' parameters: reports.sql has reports.values.json.
+func valuesPath(console string) string {
+	return strings.TrimSuffix(console, ".sql") + ".values.json"
+}
+
+// LoadConsoleValues is the last value given to each parameter in the console at
+// path, by its name in the SQL (":id", "$1"). A file that is missing or cannot
+// be read is no values: they are only what a form starts with.
+func LoadConsoleValues(path string) map[string]string {
+	out := map[string]string{}
+	if path == "" {
+		return out
+	}
+	bs, err := os.ReadFile(valuesPath(path))
+	if err != nil || json.Unmarshal(bs, &out) != nil || out == nil {
+		return map[string]string{}
+	}
+	return out
+}
+
+// SaveConsoleValues adds vals to the console's, over the same names. The file
+// is the user's alone, as the console is: a value can be as private as the SQL.
+func SaveConsoleValues(path string, vals map[string]string) error {
+	if path == "" || len(vals) == 0 {
+		return nil
+	}
+	all := LoadConsoleValues(path)
+	for k := range all {
+		if len(all) < maxConsoleValues {
+			break
+		}
+		delete(all, k) // any: which was used last is not worth keeping
+	}
+	maps.Copy(all, vals)
+	bs, err := json.MarshalIndent(all, "", "  ")
+	if err != nil {
+		return serr.Wrap(err, "op", "encode a console's values")
+	}
+	return SaveBuffer(valuesPath(path), string(bs)+"\n")
 }

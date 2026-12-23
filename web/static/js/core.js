@@ -62,7 +62,8 @@
     if (!res.ok || !env.success) {
       const err = new Error(env.error || res.status + " " + res.statusText);
       err.status = res.status;
-      err.ask = env.ask; // a run's question, which app.js's postRun puts
+      err.ask = env.ask; // a run's questions, which app.js's postRun puts
+      err.params = env.params;
       throw err;
     }
     return env.data;

@@ -126,7 +126,8 @@ type resultTab struct {
 	// another query's rows would mislabel them. Kept apart from title so
 	// clearing it brings the generated title back.
 	name   string
-	stmt   string // the statement whose result it is ("" for a script's)
+	stmt   string     // the statement whose result it is ("" for a script's)
+	vals   stmtValues // what its parameters were given, which a rerun gives again
 	pinned bool
 	res    *model.Result // what the tab shows
 	seq    int           // res's number; see SEQ above
@@ -198,6 +199,7 @@ func (t *resultTab) label() string {
 // landing is one result a run puts in a tab: what placeRunLocked takes.
 type landing struct {
 	title, stmt string
+	vals        stmtValues
 	res         *model.Result
 	n           int // the statement's number in the run, 1-based (0: not a statement's)
 	// set of sets: which of its statement's result sets res is, when the
@@ -233,6 +235,7 @@ type resultSet struct {
 	// one, or the EXPLAIN the user typed for a plan detected in a result
 	// (whose Plan.Statement is "") — what a shared plan is framed with.
 	planStmt string
+	planVals stmtValues // what its parameters were given
 	// planShared is the plan shared with the assistant (SharePlan): the
 	// set's plan goes with every question asked on this connection,
 	// whatever the caret is on, until it is unshared. The SLOT is shared,
@@ -420,7 +423,7 @@ func (w *Workspace) placeRunLocked(conn string, target *resultTab, run int, grou
 			} else {
 				t.name = "" // another question: the user's name was for the last one's rows
 			}
-			t.title, t.stmt, t.res, t.seq, t.run = l.title, l.stmt, l.res, w.resSeq, run
+			t.title, t.stmt, t.vals, t.res, t.seq, t.run = l.title, l.stmt, l.vals, l.res, w.resSeq, run
 			t.set, t.sets, t.nth = l.set, l.sets, l.n
 			t.shows, t.cut, t.released = nil, 0, false
 			t.rows = w.runCap
@@ -437,7 +440,7 @@ func (w *Workspace) placeRunLocked(conn string, target *resultTab, run int, grou
 			}
 		}
 		w.tabSeq++
-		t := &resultTab{id: w.tabSeq, title: l.title, stmt: l.stmt, res: l.res, seq: w.resSeq, run: run,
+		t := &resultTab{id: w.tabSeq, title: l.title, stmt: l.stmt, vals: l.vals, res: l.res, seq: w.resSeq, run: run,
 			set: l.set, sets: l.sets, nth: l.n, rows: w.runCap}
 		s.tabs = slices.Insert(s.tabs, at, t)
 		placed = append(placed, t)
@@ -558,6 +561,7 @@ type ResultTab struct {
 	Title  string // what it is called: the user's name (Named), else what produced it — a statement's preview, "preview cats", "script x.go"
 	Named  bool   // Title is the user's (RenameResultTab), not generated
 	Stmt   string // the whole statement, for a tooltip ("" for a script's)
+	Values string // what its parameters were given, ":id = 5, :to = 9"; "" without any
 	Pinned bool
 	// Result is the result the tab shows. Shared: read it, never write it.
 	Result *model.Result
@@ -590,7 +594,7 @@ func (w *Workspace) ResultTabs() (tabs []ResultTab, cur int) {
 	tabs = make([]ResultTab, len(s.tabs))
 	shared, _ := s.sharedTab()
 	for i, t := range s.tabs {
-		tabs[i] = ResultTab{ID: t.id, Seq: t.seq, Title: t.label(), Named: t.name != "", Stmt: t.stmt, Pinned: t.pinned,
+		tabs[i] = ResultTab{ID: t.id, Seq: t.seq, Title: t.label(), Named: t.name != "", Stmt: t.stmt, Values: t.vals.String(), Pinned: t.pinned,
 			Result: t.res, Shows: len(t.shows), Shared: t == shared,
 			Writes: t.stmt != "" && db.ChangesRows(t.stmt), RerunOf: t.rerunOf, Released: t.released}
 	}
@@ -667,7 +671,7 @@ func (w *Workspace) RerunResultTab(id int) (Start, error) {
 		return Start{}, refuse(Invalid, Warn,
 			"result %d holds a script's results, not a statement's — run the script again to refresh them", i+1)
 	}
-	return w.runLocked([]string{t.stmt}, "rerun "+t.label(), runHow{again: t, rows: t.rows})
+	return w.runLocked([]string{t.stmt}, "rerun "+t.label(), runHow{again: t, rows: t.rows, vals: []stmtValues{t.vals}})
 }
 
 // MaxResultTabName caps a result tab's name, in runes: a strip label, not

@@ -113,11 +113,12 @@ func (e *testEnv) req(method, path, body string, hdr map[string]string) *http.Re
 }
 
 type testEnvelope struct {
-	Success bool            `json:"success"`
-	Data    json.RawMessage `json:"data"`
-	Error   string          `json:"error"`
-	Stopped bool            `json:"stopped"`
-	Ask     *workspace.Ask  `json:"ask"`
+	Success bool                `json:"success"`
+	Data    json.RawMessage     `json:"data"`
+	Error   string              `json:"error"`
+	Stopped bool                `json:"stopped"`
+	Ask     *workspace.Ask      `json:"ask"`
+	Params  *workspace.ParamAsk `json:"params"`
 }
 
 // api makes an authenticated request and decodes the envelope, failing the

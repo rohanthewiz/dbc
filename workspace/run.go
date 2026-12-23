@@ -46,11 +46,12 @@ import (
 // A statement confirm_writes covers is not run: the error is then a
 // *Refusal with the question in it (ask.go).
 func (w *Workspace) RunEditor(ed Editor, all bool) (Start, error) {
-	return w.RunAsked(ed, all, "")
+	return w.RunAsked(ed, all, Answers{})
 }
 
-// RunAsked is RunEditor after a yes to its question: ok is the Ask's Key.
-func (w *Workspace) RunAsked(ed Editor, all bool, ok string) (Start, error) {
+// RunAsked is RunEditor with the answers to the questions it refused with: the
+// values of the parameters (params.go), then the yes (ask.go).
+func (w *Workspace) RunAsked(ed Editor, all bool, ans Answers) (Start, error) {
 	d := w.Dialect()
 	stmts, tag := Pick(ed, d)
 	if all {
@@ -58,10 +59,31 @@ func (w *Workspace) RunAsked(ed Editor, all bool, ok string) (Start, error) {
 	}
 	// before RunStmts, which records them in the history: a no leaves
 	// nothing behind, and a yes records them once
-	if a := w.askFor(stmts, ok); a != nil {
+	var vals []stmtValues
+	if w.canRun() { // or it is refused anyway, and that is the answer to give
+		var form *ParamAsk
+		if vals, form = w.valuesFor(ed, stmts, d, ans, "Run"); form != nil {
+			return Start{}, form.refusal()
+		}
+	}
+	if a := w.askFor(stmts, vals, ans.OK); a != nil {
 		return Start{}, a.refusal()
 	}
-	return w.runStmts(stmts, tag, runHow{from: offsetsIn(ed, d, all), part: !all && ed.Selection != ""})
+	st, err := w.runStmts(stmts, tag, runHow{from: offsetsIn(ed, d, all), part: !all && ed.Selection != "", vals: vals})
+	if err == nil {
+		if n, ok := w.keepValues(ed, vals); ok {
+			st.Notes = append(st.Notes, n)
+		}
+	}
+	return st, err
+}
+
+// canRun reports whether a run could start: there is a connection, and nothing
+// is running on it.
+func (w *Workspace) canRun() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.active != "" && !w.busy
 }
 
 // RunStmts records statements in the history and runs them. It is how
@@ -208,6 +230,9 @@ type runHow struct {
 	// failure to point there (errspot.go); nil for a run from elsewhere.
 	from []int
 	part bool // they are a selection's
+	// vals are the values of the statements' parameters, one entry for each
+	// statement (params.go); nil without parameters.
+	vals []stmtValues
 }
 
 // runLocked is Run with mu held.
@@ -280,7 +305,8 @@ func (w *Workspace) runLocked(stmts []string, tag string, how runHow) (Start, er
 		for i, stmt := range stmts {
 			w.stepTo(gen, i+1)
 			var notices []db.Notice
-			res, notices, err = w.runOnSession(ctx, conn, stmt)
+			bound, args := bindStmt(stmt, valuesAt(how.vals, i), dialect)
+			res, notices, err = w.runOnSession(ctx, conn, bound.SQL, args...)
 			notes = append(notes, noticeNotes(notices)...)
 			// A failed statement may still have written (a stop
 			// mid-INSERT on a driver without transactional DDL, a
@@ -292,7 +318,7 @@ func (w *Workspace) runLocked(stmts []string, tag string, how runHow) (Start, er
 			}
 			if err != nil {
 				if !bare {
-					spot = spotFor(err, stmts, i, how.from, how.part, cc.Driver)
+					spot = spotFor(err, stmts, i, how.from, how.part, cc.Driver, bound)
 				}
 				if len(stmts) > 1 {
 					err = serr.Wrap(err, "statement", fmt.Sprintf("%d/%d", i+1, len(stmts)))
@@ -310,7 +336,7 @@ func (w *Workspace) runLocked(stmts []string, tag string, how runHow) (Start, er
 				// "· 2/3" on the title
 				sets := res.Sets()
 				for k, set := range sets {
-					l := landing{title: titleOf(stmt), stmt: stmt, res: set, n: i + 1}
+					l := landing{title: titleOf(stmt), stmt: stmt, vals: valuesAt(how.vals, i), res: set, n: i + 1}
 					if len(sets) > 1 {
 						l.set, l.sets = k+1, len(sets)
 						l.title += setSuffix(l.set, l.sets)
@@ -336,13 +362,13 @@ func (w *Workspace) runLocked(stmts []string, tag string, how runHow) (Start, er
 		// The notices go in first: landRun appends the closing "completed"
 		// or failure note after them, so the log reads in the order things
 		// happened, the RAISE lines before the run's outcome.
-		ev := &RunDone{Tag: tag, Conn: conn, Stmts: stmts, Result: res, Err: err, Notes: notes, Bare: bare, spot: spot}
+		ev := &RunDone{Tag: tag, Conn: conn, Stmts: stmts, Result: res, Err: err, Notes: notes, Bare: bare, vals: how.vals, spot: spot}
 		w.landRun(ev, gen, eff, rows, over)
 		return ev
 	}
 	return Start{
 		Tag: tag, Gen: gen, Job: job,
-		Notes: []Note{notef(Info, "running %s on %s — %s", tag, conn, Preview(strings.Join(stmts, "; ")))},
+		Notes: []Note{notef(Info, "running %s on %s — %s", tag, conn, Preview(strings.Join(stmts, "; "))+withValues(how.vals...))},
 	}, nil
 }
 
@@ -753,7 +779,7 @@ func (w *Workspace) landRun(ev *RunDone, gen int, eff runEffects, rows []landing
 		if title == "" {
 			title = resultTitle(ev.Tag, last)
 		}
-		rows = []landing{{title: title, stmt: last, res: ev.Result, n: len(ev.Stmts)}}
+		rows = []landing{{title: title, stmt: last, vals: valuesAt(ev.vals, len(ev.Stmts)-1), res: ev.Result, n: len(ev.Stmts)}}
 	}
 	shown := 0
 	if len(rows) > 0 {
@@ -780,7 +806,7 @@ func (w *Workspace) landRowsLocked(ev *RunDone, set *resultSet, gen int, rows []
 	// it should be the one beside the grid.
 	cc, _ := w.cfg.ConnByName(last.res.Conn)
 	if p, ok := explain.Detect(last.res, cc.Driver); ok {
-		ev.Plan, set.plan, set.planStmt = p, p, last.stmt
+		ev.Plan, set.plan, set.planStmt, set.planVals = p, p, last.stmt, last.vals
 	}
 	return last.n
 }

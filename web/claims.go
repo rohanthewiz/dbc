@@ -38,6 +38,18 @@ import (
 // the map, harmless, until another window takes the tab (or the reaper
 // forgets the window).
 //
+// A CLOSED TAB STAYS CLOSED. A page closes a tab with a DELETE, and a save of
+// it sent a moment earlier (its connection had just landed) may still be on
+// the way, on a connection of its own:
+//
+//	PUT /tabs/k ───────────────────┐
+//	DELETE /tabs/k ──► forgotten   └──► written: k is back at the next reload
+//
+// So the keys closed are kept (hub.closed), and a save of one is taken without
+// being written. It is no error: nothing is lost, and there is nothing the page
+// could mend. A page never uses a key twice (it is the time), and the few bytes
+// a key takes go with the process, which outlives any save on its way.
+//
 // Why not a lock in the store: the store is shared by every window of ONE
 // process (a second process already gets a memory-only store — see
 // OpenStore), so the contest is between windows, which only the hub knows.

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"sync"
 	"testing"
 	"time"
 )
@@ -212,5 +213,45 @@ func TestMergeTabKeys(t *testing.T) {
 		if got := mergeTabKeys(c.given, c.old, c.elsewhere); got != c.want {
 			t.Errorf("mergeTabKeys(%q, %q) = %q, want %q", c.given, c.old, got, c.want)
 		}
+	}
+}
+
+// A closed tab stays closed: its last save, sent just before it was closed and
+// taken after, does not put it back.
+func TestLateSaveOfClosedTab(t *testing.T) {
+	e := newTestEnv(t)
+	saved := func() []string {
+		var ids []string
+		for _, tab := range decodeData[[]Tab](t, e.api("GET", "/api/v1/tabs", "", 200)) {
+			ids = append(ids, tab.ID)
+		}
+		return ids
+	}
+	body := `{"title":"Query 2","buffer":"SELECT 1"}`
+	e.api("PUT", "/api/v1/tabs/late", body, 200)
+	e.api("DELETE", "/api/v1/tabs/late", "", 200)
+	e.api("PUT", "/api/v1/tabs/late", body, 200) // nothing went wrong that the page could mend
+	if got := saved(); len(got) != 0 {
+		t.Fatalf("the late save put back %v", got)
+	}
+
+	// and the two at the same moment, whichever is taken first
+	for i := range 40 {
+		id := "/api/v1/tabs/t" + itoa(i)
+		e.api("PUT", id, body, 200)
+		var wg sync.WaitGroup
+		for _, method := range []string{"PUT", "DELETE"} {
+			wg.Go(func() {
+				if method == "PUT" {
+					e.api(method, id, body, 200)
+				} else {
+					e.api(method, id, "", 200)
+				}
+			})
+		}
+		wg.Wait()
+	}
+	if got := saved(); len(got) != 0 {
+		t.Errorf("back after they were closed: %v", got)
 	}
 }

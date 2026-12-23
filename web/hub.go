@@ -100,6 +100,12 @@ type hub struct {
 	claims     map[string]*window
 	claimGrace time.Duration
 
+	// tabMu has the saves and the closes of saved tabs take turns, and closed
+	// is the keys of those closed, which a late save must not put back
+	// (claims.go). tabMu is taken before mu, never after it.
+	tabMu  sync.Mutex
+	closed map[string]bool
+
 	// newWorkspace builds a query tab's workspace, wired to send its mid-run
 	// events (a script's output) to the window's stream.
 	newWorkspace func(sink func(workspace.Event)) *workspace.Workspace
@@ -183,7 +189,7 @@ type tab struct {
 func newHub(newWS func(sink func(workspace.Event)) *workspace.Workspace, releaseAfter time.Duration) *hub {
 	return &hub{
 		wins: map[string]*window{}, tabs: map[string]*tab{}, newWorkspace: newWS,
-		claims: map[string]*window{}, claimGrace: claimGrace,
+		claims: map[string]*window{}, claimGrace: claimGrace, closed: map[string]bool{},
 		releaseAfter: releaseAfter, forgetAfter: forgetAfter,
 	}
 }

@@ -175,6 +175,11 @@ func (s *Server) saveTab(winID string, t Tab) error {
 			return err
 		}
 	}
+	s.hub.tabMu.Lock()
+	defer s.hub.tabMu.Unlock()
+	if s.hub.closed[t.ID] {
+		return nil // sent before it was closed, and overtaken (claims.go)
+	}
 	if err := s.hub.claimOne(winID, t.ID); err != nil {
 		return err
 	}
@@ -187,12 +192,15 @@ func (s *Server) saveTab(winID string, t Tab) error {
 // only closing its stale copy, and the other window's tab stays saved.
 func (s *Server) handleDeleteTab(ctx rweb.Context) error {
 	id := ctx.Request().PathParam("id")
+	s.hub.tabMu.Lock()
+	defer s.hub.tabMu.Unlock()
 	if err := s.hub.claimOne(ctx.Request().QueryParam("win"), id); err != nil {
 		return fail(ctx, err)
 	}
 	if err := s.store.DeleteTab(id); err != nil {
 		return fail(ctx, err)
 	}
+	s.hub.closed[id] = true
 	s.hub.unclaim(id)
 	return ok(ctx, nil)
 }

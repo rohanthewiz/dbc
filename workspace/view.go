@@ -157,6 +157,9 @@ func Project(src *model.Result, rows, cols []int) *model.Result {
 		Truncated: src.Truncated && len(rows) == len(src.Rows)}
 	for _, rc := range cols {
 		out.Columns = append(out.Columns, src.Columns[rc])
+		if rc < len(src.Types) {
+			out.Types = append(out.Types, src.Types[rc])
+		}
 	}
 	for _, ri := range rows {
 		if ri < 0 || ri >= len(src.Rows) {

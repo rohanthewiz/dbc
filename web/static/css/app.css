@@ -627,6 +627,13 @@ body.side-dragging { cursor: col-resize; user-select: none; }
 }
 .grid:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); }
 .gh { position: sticky; top: 0; height: 22px; z-index: 3; background: var(--panel2); border-bottom: 1px solid var(--line); }
+/* what a column is (its type, the marks of its keys) under its name, when any
+   has one: HEAD_H in grid.js */
+.gh.typed, .gh.typed .hc, .gh.typed .hrn { height: 36px; }
+.gh.typed .hn { display: block; height: 20px; overflow: hidden; text-overflow: ellipsis; }
+.ht { color: var(--muted); font-weight: 400; font-size: .83em; }
+.gh .ht { display: block; line-height: 12px; overflow: hidden; text-overflow: ellipsis; }
+.fn .ht { margin-left: 8px; }
 .gb { position: relative; }
 .gr { position: absolute; left: 0; right: 0; height: 22px; }
 .gr.odd { background: var(--panel); }

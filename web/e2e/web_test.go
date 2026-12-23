@@ -106,6 +106,7 @@ func TestWeb(t *testing.T) {
 		{"the rest of a cut result", restOfCut},
 		{"filter the rows in hand", filterRows},
 		{"a range's totals", rangeTotals},
+		{"columns that explain", columnsExplained},
 		{"a run going or failed says so over the grid", runNote},
 		{"keys dialog: scrolls down, filters", keysDialog},
 		{"SQL colours are dbc's, and one row is a row", sqlColours},
@@ -611,7 +612,7 @@ func transposeGrid(t *testing.T, _ *env, p *rod.Page) {
 	  document.getElementById("flip-btn").getAttribute("aria-pressed") === "true" &&
 	  document.getElementById("grid-info").textContent.includes("transposed") &&
 	  document.querySelectorAll("#grid .gh .hc.rec").length === 3`)
-	if names := evalStr(t, p, `() => [...document.querySelectorAll("#grid .gb .rn.fn")].map((d) => d.textContent).join(",")`); names != "id,name,age" {
+	if names := evalStr(t, p, `() => [...document.querySelectorAll("#grid .gb .rn.fn")].map((d) => d.firstChild.textContent).join(",")`); names != "id,name,age" {
 		t.Fatalf("gutter names = %q, want id,name,age", names)
 	}
 

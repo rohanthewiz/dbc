@@ -67,3 +67,16 @@ func TestTotalsBudget(t *testing.T) {
 		t.Errorf("adding up 100,000 cells took %s", best)
 	}
 }
+
+// Digits in a column of text are codes; in one of no known type they may be a
+// decimal a driver hands over as text.
+func TestTotalsOfText(t *testing.T) {
+	r := &model.Result{Columns: []string{"zip", "total"}, Types: []string{"varchar(5)", ""},
+		Rows: [][]string{{"90210", "1.50"}, {"10001", "2.50"}}, Raw: [][]any{{"90210", "1.50"}, {"10001", "2.50"}}}
+	if p := TotalsOf(r, []int{0, 1}, []int{0}).Parts(); p != nil {
+		t.Errorf("zips came to %v", p)
+	}
+	if p := strings.Join(TotalsOf(r, []int{0, 1}, []int{0, 1}).Parts(), " · "); p != "4 cells · 2 numbers · sum 4.00 · avg 2.00 · min 1.50 · max 2.50" {
+		t.Errorf("both: %s", p)
+	}
+}

@@ -84,6 +84,13 @@ type grid struct {
 	userW   []int  // per result column, a width set by hand (drag, keys); 0 = auto
 	numeric []bool // per result column: right-align these
 
+	// info is what each result column is, once described (describe.go):
+	// infoOf is the result it was said of, and infoAll that there is no more
+	// to come.
+	info    []workspace.ColInfo
+	infoOf  *model.Result
+	infoAll bool
+
 	cur, anc cell2 // cursor, and the other corner of a range selection
 	sel      bool
 	// totals are what the range's numbers come to (totals.go), adding says
@@ -256,12 +263,12 @@ func (g *grid) drawn(n int) int {
 	return n
 }
 
-// contentWidth measures result column c: its header (plus room for the sort
-// arrow) and its values (valuesWidth), text values no further than limit.
+// contentWidth measures result column c: its header (headWidth) and its
+// values (valuesWidth), text values no further than limit.
 // Auto-sizing caps it at maxColWidth; a double-click on the border (fit)
 // asks for maxUserWidth, the widest a column can be.
 func (g *grid) contentWidth(c, limit int) int {
-	return max(width(g.res.Columns[c])+2, g.valuesWidth(c, limit)) // +2: room for the sort arrow
+	return max(g.headWidth(c), g.valuesWidth(c, limit))
 }
 
 // valuesWidth measures result column c's values alone — the first
@@ -1213,9 +1220,13 @@ func (g *grid) Draw(s Surface, st styles, focused bool, empty string) {
 		}
 		cs := s.Sub(Rect{cx - area.X, 0, g.colW[i], 1})
 		label := truncate(name, g.colWidth(rc)-width(arrow)) + arrow
+		// beside the name, away from the edge that the values line up on
+		what, wst := g.beside(rc, g.colWidth(rc)-width(label)), st.header.WithFg(st.muted.Fg)
 		if g.numeric[rc] {
 			cs.PutRight(cs.W()-1, 0, label, hst)
+			cs.PutRight(cs.W()-2-width(label), 0, what, wst)
 		} else {
+			cs.Put(2+width(label), 0, what, wst)
 			cs.Put(1, 0, label, hst)
 		}
 		sep, sst := "│", rule
@@ -1303,6 +1314,8 @@ func (g *grid) Draw(s Surface, st styles, focused bool, empty string) {
 	}
 	if g.sel {
 		x = g.drawRange(strip, x+2, st, fmt.Sprintf("%d×%d selected", r1-r0+1, c1-c0+1))
+	} else {
+		x = g.drawWhat(strip, x+2, st)
 	}
 	if g.sortCol >= 0 {
 		dir := "asc"

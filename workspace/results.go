@@ -324,13 +324,14 @@ func resultTitle(tag, stmt string) string {
 }
 
 // targetLocked picks the tab a run on conn will land in: the current tab
-// when it is not kept (pinned or shared), else nil (a new one). It refuses
+// when it is not kept (pinned or shared), else nil (a new one), which fresh
+// asks for either way. It refuses
 // when a new tab is needed and there is no room for one: every tab kept,
 // at the cap.
-func (w *Workspace) targetLocked(conn string) (*resultTab, error) {
+func (w *Workspace) targetLocked(conn string, fresh bool) (*resultTab, error) {
 	s := w.sets[conn]
 	cur := s.current()
-	if cur != nil && !s.kept(cur) {
+	if cur != nil && !s.kept(cur) && !fresh {
 		return cur, nil
 	}
 	if s == nil {
@@ -534,7 +535,7 @@ func (w *Workspace) ShowResult(key, title string, r *model.Result) error {
 		w.outKey, w.outTab = key, nil
 	}
 	if w.outTab == nil {
-		target, err := w.targetLocked(w.active)
+		target, err := w.targetLocked(w.active, false)
 		if err != nil {
 			return err
 		}
@@ -666,7 +667,7 @@ func (w *Workspace) RerunResultTab(id int) (Start, error) {
 		return Start{}, refuse(Invalid, Warn,
 			"result %d holds a script's results, not a statement's — run the script again to refresh them", i+1)
 	}
-	return w.runCappedLocked([]string{t.stmt}, "rerun "+t.label(), t, false, t.rows)
+	return w.runLocked([]string{t.stmt}, "rerun "+t.label(), runHow{again: t, rows: t.rows})
 }
 
 // MaxResultTabName caps a result tab's name, in runes: a strip label, not

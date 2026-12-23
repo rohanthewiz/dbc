@@ -174,7 +174,7 @@ func (w *Workspace) FetchRest(id int, all bool) (Start, error) {
 	if !all && r.Next > 0 {
 		tag, rows = "fetch of "+export.Count(r.Next)+" rows", r.Next
 	}
-	return w.runCappedLocked([]string{t.stmt}, tag, t, false, rows)
+	return w.runLocked([]string{t.stmt}, tag, runHow{again: t, rows: rows})
 }
 
 // Saved is the file a run wrote its rows to (ExportRest).

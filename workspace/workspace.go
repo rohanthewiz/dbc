@@ -700,7 +700,7 @@ func (w *Workspace) EndTx(commit bool) (Start, error) {
 	stmt := db.EndTx(commit)
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return w.runLocked([]string{stmt}, strings.ToLower(stmt), nil, true)
+	return w.runLocked([]string{stmt}, strings.ToLower(stmt), runHow{bare: true})
 }
 
 // ---------------------------------------------------------------------------

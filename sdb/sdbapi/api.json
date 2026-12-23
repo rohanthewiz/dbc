@@ -1461,17 +1461,22 @@
         {
           "name": "Conn",
           "type": "string",
-          "doc": "connection it ran on"
+          "doc": "its connection"
         },
         {
           "name": "Query",
           "type": "string",
-          "doc": "the statement text"
+          "doc": "the statement"
         },
         {
           "name": "Columns",
           "type": "[]string",
           "doc": "column names"
+        },
+        {
+          "name": "Types",
+          "type": "[]string",
+          "doc": "SQL types, if known"
         },
         {
           "name": "Rows",
@@ -1486,12 +1491,12 @@
         {
           "name": "Duration",
           "type": "time.Duration",
-          "doc": "wall time for the statement"
+          "doc": "wall time"
         },
         {
           "name": "Truncated",
           "type": "bool",
-          "doc": "cut at max_rows, or at the cap Asked"
+          "doc": "cut at max_rows or a cap Asked"
         },
         {
           "name": "Asked",
@@ -1501,7 +1506,7 @@
         {
           "name": "IsExec",
           "type": "bool",
-          "doc": "not a query (INSERT/UPDATE/...)"
+          "doc": "no query (INSERT/UPDATE/...)"
         },
         {
           "name": "Affected",

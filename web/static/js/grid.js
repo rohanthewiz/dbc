@@ -48,6 +48,7 @@
   const el = dbc.el;
 
   const ROW_H = 22;      // px per row; fixed, which is what makes the virtual scroll arithmetic
+  const HEAD_H = 36;     // px of a header with the types under the names (.gh.typed)
   const PAGE = 200;      // rows per fetch
   const OVERSCAN = 6;    // rows drawn beyond the view each way, so a scroll step rarely shows blanks
   const PAD = 18;        // a cell's padding (8 + 8) and its border (1), plus 1 px of slack, so a value that fits is not ellipsized
@@ -76,6 +77,7 @@
     seq: 0,            // the result on show (the server's number); 0 = none
     conn: "",
     cols: [], numeric: [], auto: [], content: [],
+    info: [],          // what each column is: { type, key, ref, to, of } (workspace.ColInfo)
     total: 0,          // display rows (max_display_rows applied)
     rows: 0,           // the result's rows
     more: "",          // cut at max_rows: where the rest is ("more on the server"); "" = rows is all of them
@@ -183,6 +185,35 @@
     viewChanged();
   }
 
+  // describe asks what the columns are once more, for a result whose first
+  // page came before the server had read the schema: the marks of its keys and
+  // the way along a foreign key. The server answers within a moment, and says
+  // when the reading goes on for longer; it is then asked again, a few times
+  // and less and less often.
+  async function describe(seq, tries) {
+    let d;
+    try { d = await dbc.api("GET", dbc.wsPath("/describe?seq=" + seq)); } catch (_) { return; } // the types stay
+    if (seq !== g.seq || !d.info) return;
+    g.info = d.info;
+    layout(); // the marks may want room
+    render();
+    if (d.later && tries < 5) setTimeout(() => { if (seq === g.seq) describe(seq, tries + 1); }, 1000 * 2 ** tries);
+  }
+
+  // What the header says of result column rc: its marks and type, "PK int4",
+  // and the same in words for the title.
+  const infoOf = (rc) => g.info[rc] || {};
+  const marksOf = (c) => (c.key ? "PK" : "") + (c.ref ? "↗" : "");
+  const underName = (rc) => { const c = infoOf(rc); return [marksOf(c), c.type].filter(Boolean).join(" "); };
+  const inWords = (rc) => {
+    const c = infoOf(rc), w = [c.type, c.key && "primary key", c.ref && "→ " + c.ref].filter(Boolean).join(", ");
+    return g.cols[rc] + (w ? ": " + w : "");
+  };
+  // The header has a line for them when any column has one. On its side, the
+  // grid has them beside the names in the gutter.
+  const typed = () => g.info.some((_, rc) => underName(rc));
+  const headH = () => (!g.flip && typed() ? HEAD_H : ROW_H);
+
   // sameCols: two results' columns are the same names in the same order —
   // what makes a view's column indexes (hidden, widths, sort) mean the
   // same columns on both.
@@ -200,7 +231,7 @@
   function adopt(d, filter) {
     const same = sameCols(g.cols, d.columns);
     Object.assign(g, {
-      seq: d.seq, conn: d.conn, cols: d.columns, numeric: d.numeric, auto: d.widths, content: d.content,
+      seq: d.seq, conn: d.conn, cols: d.columns, numeric: d.numeric, auto: d.widths, content: d.content, info: d.info || [],
       total: d.total, rows: d.rows, more: d.truncated ? d.more : "", rest: d.rest || [], sort: d.sort, desc: d.desc,
       cur: { row: 0, col: 0 }, anc: { row: 0, col: 0 }, sel: false,
     });
@@ -208,6 +239,7 @@
     g.pages = new Map([[0, pageOf(d)]]);
     g.pending = new Set();
     filtered(d, filter);
+    if (d.infoLater) describe(d.seq, 0);
     if (d.exec) {
       // affected is omitempty on the wire (web/grid.go): a DDL, or a write
       // that matched nothing, arrives without it, which is 0 rows
@@ -395,7 +427,11 @@
   }
 
   // ── columns ────────────────────────────────────────────────────────────
-  const widthOf = (rc) => g.userW.get(rc) || Math.round(g.auto[rc] * charW) + PAD;
+  // An auto width has room for what is under the name too, in its smaller
+  // letters (.ht), but for a type as long as an enum's list of values.
+  const TYPE_EM = 0.85, TYPE_CH = 16;
+  const widthOf = (rc) => g.userW.get(rc) ||
+    Math.round(Math.max(g.auto[rc], Math.min(underName(rc).length, TYPE_CH) * TYPE_EM) * charW) + PAD;
   const clampW = (px) => Math.max(MIN_CH * charW + PAD, Math.min(px, MAX_CH * charW + PAD));
 
   // rebuildVis recomputes vis from hidden, keeping the cursor and the
@@ -436,7 +472,8 @@
     // already capped, so one long TEXT value cannot make every record wide
     let nameCh = 0, recCh = String(Math.max(g.total, 1)).length + 1;
     for (const rc of g.vis) {
-      nameCh = Math.max(nameCh, g.cols[rc].length + 2);
+      const u = underName(rc);
+      nameCh = Math.max(nameCh, g.cols[rc].length + 2 + (u ? u.length + 1 : 0));
       recCh = Math.max(recCh, g.auto[rc]);
     }
     g.fnW = g.fnFit || Math.round(Math.min(nameCh, NAME_CH) * charW) + PAD;
@@ -470,7 +507,7 @@
     while (c1 < g.vis.length - 1 && g.colX[c1 + 1] < left + vw) c1++;
 
     // the rows in view
-    const top = root.scrollTop, vh = root.clientHeight - ROW_H;
+    const top = root.scrollTop, vh = root.clientHeight - headH();
     const r0 = Math.max(0, Math.floor(top / ROW_H) - OVERSCAN);
     const r1 = Math.min(g.total - 1, Math.ceil((top + vh) / ROW_H) + OVERSCAN);
 
@@ -479,6 +516,7 @@
 
     // header
     setCounts(g.total + 1, g.vis.length + 1);
+    head.classList.toggle("typed", typed());
     let h = '<div class="rn hrn" role="columnheader" aria-colindex="1" style="width:' + g.rnW + 'px">#</div>';
     for (let c = c0; c <= c1; c++) {
       const rc = g.vis[c];
@@ -491,8 +529,8 @@
       h += '<div class="' + cls + '" role="columnheader" aria-colindex="' + (c + 2) + '"' +
         (rc === g.sort ? ' aria-sort="' + (g.desc ? "descending" : "ascending") + '"' : "") +
         ' data-c="' + c + '" style="left:' + (g.rnW + g.colX[c]) + "px;width:" + g.colW[c] +
-        'px" title="' + esc(g.cols[rc]) + ' — click to sort, right-click for more"><span class="hn">' + esc(g.cols[rc]) + arrow +
-        '</span><span class="rz" data-rz="' + c + '" title="Drag to resize · double-click to fit"></span></div>';
+        'px" title="' + esc(inWords(rc)) + ' — click to sort, right-click for more"><span class="hn">' + esc(g.cols[rc]) + arrow +
+        '</span>' + typeSpan(rc) + '<span class="rz" data-rz="' + c + '" title="Drag to resize · double-click to fit"></span></div>';
     }
     // written only when it changed: replacing nodes needlessly would
     // detach the one under a pointer mid-gesture
@@ -529,6 +567,10 @@
     activeCell();
     drawInfo();
   }
+
+  // typeSpan is what a column is, under its name. Not for a screen reader,
+  // which has it in the title's words and would hear the marks read out.
+  const typeSpan = (rc) => { const u = underName(rc); return u ? '<span class="ht" aria-hidden="true">' + esc(u) + "</span>" : ""; };
 
   // ── ARIA bookkeeping (see head and body, above) ───────────────────────
   // setCounts writes the root's aria-rowcount / aria-colcount — the whole
@@ -567,6 +609,7 @@
   // on a header does.
   function drawFlip() {
     const W = g.recW, gw = g.fnW, nf = g.vis.length;
+    head.classList.remove("typed");
     head.style.width = body.style.width = gw + g.total * W + "px";
     body.style.height = nf * ROW_H + "px";
 
@@ -615,8 +658,8 @@
       b += '<div class="gr' + (i % 2 ? " odd" : "") + (hiddenAfter(i) ? " gap" : "") + '" role="row" aria-rowindex="' + (i + 2) +
         '" style="top:' + i * ROW_H + 'px"><div class="' + ncls + '" role="rowheader" aria-colindex="1"' +
         (rc === g.sort ? ' aria-sort="' + (g.desc ? "descending" : "ascending") + '"' : "") +
-        ' style="width:' + gw + 'px" data-fn="' + i + '" title="' + esc(g.cols[rc]) +
-        ' — click to sort, right-click for more">' + esc(g.cols[rc]) + arrow + "</div>";
+        ' style="width:' + gw + 'px" data-fn="' + i + '" title="' + esc(inWords(rc)) +
+        ' — click to sort, right-click for more">' + esc(g.cols[rc]) + arrow + typeSpan(rc) + "</div>";
       const inCols = i >= sc0 && i <= sc1;
       for (let j = j0; j <= j1; j++) {
         const pg = g.pages.get(Math.floor(j / PAGE));
@@ -749,7 +792,7 @@
       else if (x + w > root.scrollLeft + vw) root.scrollLeft = Math.min(x, x + w - vw);
       return;
     }
-    const y = g.cur.row * ROW_H, vh = root.clientHeight - ROW_H;
+    const y = g.cur.row * ROW_H, vh = root.clientHeight - headH();
     if (y < root.scrollTop) root.scrollTop = y;
     else if (y + ROW_H > root.scrollTop + vh) root.scrollTop = y + ROW_H - vh;
     const x = g.colX[g.cur.col], w = g.colW[g.cur.col], vw = root.clientWidth - g.rnW;
@@ -1029,6 +1072,33 @@
     });
   }
 
+  // refHere is the way from the cursor's value along its foreign key: what
+  // the menu calls the row it points to, and why there is none. null where
+  // the column is no foreign key, or a part of it is not in the result.
+  function refHere() {
+    const c = infoOf(g.vis[g.cur.col]);
+    if (!c.to || !g.total) return null;
+    const pg = g.pages.get(Math.floor(g.cur.row / PAGE)), row = pg && pg.cells[g.cur.row % PAGE];
+    if (!row) return null;
+    const none = c.of.find((rc) => row[rc] === null);
+    if (none !== undefined) return { label: c.to, why: g.cols[none] + " is NULL here, so it points to no row" };
+    let v = c.of.map((rc) => row[rc]).join(", ").trim().replace(/\s+/g, " ");
+    if (v.length > 24) v = v.slice(0, 23) + "…";
+    return { label: c.to + " " + v, why: "" };
+  }
+
+  // follow opens that row in a result tab of its own. The server has the
+  // whole of the value and writes the statement.
+  function follow() {
+    const go = refHere();
+    if (!go || go.why) {
+      dbc.tell("warn", go ? go.why : "no foreign key here that dbc knows of, so there is no row to go to");
+      return;
+    }
+    dbc.api("POST", dbc.wsPath("/follow"), { seq: g.seq, sort: g.sort, desc: g.desc, filter: g.filter || {}, row: g.cur.row, col: g.vis[g.cur.col] })
+      .catch((e) => dbc.tell("warn", e.message));
+  }
+
   // ── menus ──────────────────────────────────────────────────────────────
   const why = () => (g.seq ? "" : NO_RESULT);
   const copyItems = (scope) => FORMATS.map(([label, f]) => ({ label, why: why(), act: () => copy(f, scope) }));
@@ -1044,6 +1114,8 @@
       items.push({ label: "Copy value", key: "y", why: why(), act: () => copy("plain", "sel") },
         { label: "Copy row", key: dbc.commands.keyOf("copy-row"), why: why(), act: () => copy("plain", "row") },
         { label: "Inspect value", key: dbc.commands.keyOf("inspect"), why: why(), act: inspect });
+      const go = refHere();
+      if (go) items.push({ label: "Go to " + go.label, key: dbc.commands.keyOf("go-ref"), why: go.why, act: follow });
     }
     items.push({ head: wholeHead() }, ...copyItems("whole"),
       { head: "" }, { label: "Find…", key: dbc.commands.keyOf("find-cell"), why: why(), act: openFind },
@@ -1199,7 +1271,7 @@
     // past an edge: scroll that way, so a range can outgrow the view
     const r = root.getBoundingClientRect();
     if (e.clientY > r.bottom - 4) root.scrollTop += ROW_H;
-    else if (e.clientY < r.top + ROW_H + 4) root.scrollTop -= ROW_H;
+    else if (e.clientY < r.top + headH() + 4) root.scrollTop -= ROW_H;
     // on its side the rows run sideways, so a range grows past the side edges too
     if (g.flip && e.clientX > r.right - 4) root.scrollLeft += g.recW;
     else if (g.flip && e.clientX < r.left + g.fnW + 4) root.scrollLeft -= g.recW;
@@ -1553,7 +1625,7 @@
   root.addEventListener("keydown", (e) => {
     if (!g.seq || e.defaultPrevented) return;
     const k = e.key, shift = e.shiftKey, mod = e.ctrlKey || e.metaKey;
-    const pageRows = Math.max(1, Math.floor((root.clientHeight - ROW_H) / ROW_H) - 1);
+    const pageRows = Math.max(1, Math.floor((root.clientHeight - headH()) / ROW_H) - 1);
     // The arrows follow the SCREEN: down is the next line, whatever that
     // is. Upright a line is a row; transposed it is a column, and the rows
     // run across. vert/horiz move n that way (moveTo clamps, so ±Infinity
@@ -1589,6 +1661,7 @@
         else done = !!(dbc.cmd.dismissNote && dbc.cmd.dismissNote());
         break;
       case "Enter": inspect(); break;
+      case "d": follow(); break;
       case "y": copy("plain", "sel"); break;
       case "Y": copy("plain", "row"); break;
       case "-": hide(); break;
@@ -1604,7 +1677,7 @@
             r.top + ROW_H * (g.cur.col + 2) - root.scrollTop);
         } else {
           gridMenu(r.left + g.rnW + g.colX[g.cur.col] - root.scrollLeft + 10,
-            r.top + ROW_H * (g.cur.row + 2) - root.scrollTop);
+            r.top + headH() + ROW_H * (g.cur.row + 1) - root.scrollTop);
         }
         break;
       }
@@ -1628,6 +1701,8 @@
     getRest: (id) => getRest(id, ...under(document.getElementById("export-btn"))),
     transpose, byCell, unfilter,
     isFiltered: () => !!g.filter,
+    hasRef: () => !!refHere(),
+    info: () => g.info,
     // the view, for tests and for the assistant's context (chat.js)
     view: () => ({ seq: g.seq, sort: g.sort, desc: g.desc, filter: g.filter, total: g.total, hidden: [...g.hidden], vis: g.vis.slice(), flip: g.flip, recW: g.recW, fnW: g.fnW,
       cur: Object.assign({}, g.cur), sel: g.sel, bounds: bounds(), widths: g.vis.map(widthOf) }),

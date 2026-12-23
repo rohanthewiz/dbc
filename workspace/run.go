@@ -68,6 +68,16 @@ func (w *Workspace) RunAsked(ed Editor, all bool, ok string) (Start, error) {
 // anything the user asked to run by hand gets run: Ctrl+R, run all, a
 // table preview.
 func (w *Workspace) RunStmts(stmts []string, tag string) (Start, error) {
+	return w.runStmts(stmts, tag, runHow{})
+}
+
+// runNewTab is RunStmts into a result tab of its own, whatever the one on
+// screen is: for a run that is asked for from a result, to be read beside it.
+func (w *Workspace) runNewTab(stmts []string, tag string) (Start, error) {
+	return w.runStmts(stmts, tag, runHow{fresh: true})
+}
+
+func (w *Workspace) runStmts(stmts []string, tag string, how runHow) (Start, error) {
 	if len(stmts) == 0 {
 		return Start{}, refuse(Nothing, Warn, "nothing to run — type a query first")
 	}
@@ -79,7 +89,9 @@ func (w *Workspace) RunStmts(stmts []string, tag string) (Start, error) {
 			notes = append(notes, n)
 		}
 	}
-	st, err := w.Run(stmts, tag)
+	w.mu.Lock()
+	st, err := w.runLocked(stmts, tag, how)
+	w.mu.Unlock()
 	st.Notes = append(notes, st.Notes...)
 	return st, err
 }
@@ -174,22 +186,29 @@ func (w *Workspace) ShowColumns(qname string) (Start, error) {
 func (w *Workspace) Run(stmts []string, tag string) (Start, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return w.runLocked(stmts, tag, nil, false)
+	return w.runLocked(stmts, tag, runHow{})
 }
 
-// runLocked is Run with mu held. again is the result tab the run is a
-// rerun of (RerunResultTab), or nil for any other run: with it, the run
-// lands in that tab whatever the tab on screen is, kept or not, and its
-// result keeps the tab's title. bare is dbc's own statement (EndTx): it
-// lands no result, so it needs no tab to land in and the one on screen
-// stays.
-func (w *Workspace) runLocked(stmts []string, tag string, again *resultTab, bare bool) (Start, error) {
-	return w.runCappedLocked(stmts, tag, again, bare, 0)
+// runHow is what sets a run apart from the user's own of the editor, which
+// the zero value is.
+type runHow struct {
+	// again is the result tab the run is a rerun of (RerunResultTab): the run
+	// lands in that tab whatever the tab on screen is, kept or not, and its
+	// result keeps the tab's title.
+	again *resultTab
+	// fresh gives the run a new tab, whatever the one on screen is.
+	fresh bool
+	// bare is dbc's own statement (EndTx): it lands no result, so it needs no
+	// tab to land in and the one on screen stays.
+	bare bool
+	// rows is the row cap in place of max_rows (db.CapRows), 0 for max_rows
+	// itself: the rest of a cut result (rest.go).
+	rows int
 }
 
-// runCappedLocked is runLocked with rows as the row cap in place of max_rows
-// (db.CapRows), 0 for max_rows itself: the rest of a cut result (rest.go).
-func (w *Workspace) runCappedLocked(stmts []string, tag string, again *resultTab, bare bool, rows int) (Start, error) {
+// runLocked is Run with mu held.
+func (w *Workspace) runLocked(stmts []string, tag string, how runHow) (Start, error) {
+	again, bare, rows := how.again, how.bare, how.rows
 	if w.active == "" {
 		return Start{}, refuse(NoConnection, Warn, "no active connection — pick one in the sidebar")
 	}
@@ -203,7 +222,7 @@ func (w *Workspace) runCappedLocked(stmts []string, tag string, again *resultTab
 	target := again
 	if again == nil && !bare {
 		var err error
-		if target, err = w.targetLocked(w.active); err != nil {
+		if target, err = w.targetLocked(w.active, how.fresh); err != nil {
 			return Start{}, err
 		}
 	}
@@ -434,7 +453,7 @@ func (w *Workspace) RunScript(path string) (Start, error) {
 	}
 	// its shows land as a run's result would: in the tab on screen now,
 	// unless pinned (results.go); refused when they could land nowhere
-	target, err := w.targetLocked(w.active)
+	target, err := w.targetLocked(w.active, false)
 	if err != nil {
 		return Start{}, err
 	}

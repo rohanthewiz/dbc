@@ -55,6 +55,7 @@ const (
 	NeedCats   Need = "cats"   // dbc runs inside a Cats pane
 	NeedCut    Need = "cut"    // the result on screen was cut at max_rows
 	NeedFilter Need = "filter" // the grid's rows are filtered
+	NeedRef    Need = "ref"    // the grid's cursor is on a foreign key's value
 )
 
 var why = map[Need]string{
@@ -69,6 +70,7 @@ var why = map[Need]string{
 	NeedCats:   "only inside Cats",
 	NeedCut:    "the result has every row",
 	NeedFilter: "the rows are not filtered",
+	NeedRef:    "the cursor is on no foreign key's value",
 }
 
 // Why is what is said of a command whose need n is not met.
@@ -177,6 +179,7 @@ var All = []Command{
 	{ID: "ddl", Name: "Show the view's DDL", Also: "create source", In: Tables, TUI: "D", Needs: needs(NeedConn)},
 
 	{ID: "inspect", Name: "Inspect the value", Also: "cell full json", In: Results, TUI: "enter", Web: "enter", Needs: needs(NeedResult)},
+	{ID: "go-ref", Name: "Go to the row a foreign key points to", Also: "reference parent follow open related", In: Results, TUI: "d", Web: "d", Needs: needs(NeedResult, NeedRef)},
 	{ID: "copy", Name: "Copy the value or range", Also: "clipboard cell yank", In: Results, TUI: "y", Web: "y", Needs: needs(NeedResult)},
 	{ID: "copy-row", Name: "Copy the row", Also: "clipboard yank", In: Results, TUI: "Y", Web: "Y", Needs: needs(NeedResult)},
 	{ID: "copy-as", Name: "Copy the result as…", Also: "clipboard csv json html markdown menu", In: Results, TUI: "c", Web: "c", Needs: needs(NeedResult)},

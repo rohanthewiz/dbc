@@ -188,6 +188,11 @@ type resultPage struct {
 	Widths  []int    `json:"widths"`  // auto widths, in characters, capped
 	Content []int    `json:"content"` // content widths for "fit", up to cellClip (past the page's MAX_CH)
 
+	// Info says what each column is, on the first page only, and InfoLater
+	// that the schema is still to be read for it (handleDescribe).
+	Info      []workspace.ColInfo `json:"info,omitempty"`
+	InfoLater bool                `json:"infoLater,omitempty"`
+
 	Total int `json:"total"` // display rows: the result's rows, max_display_rows applied
 	Rows  int `json:"rows"`  // the result's rows
 	// Kept is the title's count under a filter ("2 of 1000 rows"), and Tests
@@ -267,6 +272,11 @@ func (s *Server) handleResult(ctx rweb.Context) error {
 		From: from, Cells: make([][]*string, 0, to-from),
 	}
 	pg.Widths, pg.Content = v.widths, v.content
+	if from == 0 && !r.IsExec {
+		all := false
+		pg.Info, all = t.ws.Describe(r)
+		pg.InfoLater = !all
+	}
 	if v.filter.On() {
 		pg.Kept = workspace.KeptRows(r, len(v.order))
 		if total < len(v.order) {

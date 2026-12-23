@@ -86,10 +86,13 @@ func palette(t *testing.T, e *env, p *rod.Page) {
 	gone()
 
 	before := gridSeq(t, p)
-	e.dbc(t, "lite", "DROP TABLE IF EXISTS pal_things; CREATE TABLE pal_things (id int, label text); INSERT INTO pal_things VALUES (1,'a'),(2,'b')")
+	e.dbc(t, "lite", "DROP TABLE IF EXISTS pal_things; CREATE TABLE pal_things (id int, label text); INSERT INTO pal_things VALUES (1,'a'),(2,'b');"+
+		"DROP TABLE IF EXISTS pal_refs; CREATE TABLE pal_refs (id int, at INTEGER PRIMARY KEY REFERENCES pal_refs (at)); INSERT INTO pal_refs VALUES (1, 5)")
 	// the wait is for a read of the page's still going (the tab come back to
 	// re-reads its tables); a transaction left open outlasts it
-	t.Cleanup(func() { e.dbc(t, "lite", "PRAGMA busy_timeout = 3000; DROP TABLE IF EXISTS pal_things") })
+	t.Cleanup(func() {
+		e.dbc(t, "lite", "PRAGMA busy_timeout = 3000; DROP TABLE IF EXISTS pal_things; DROP TABLE IF EXISTS pal_refs")
+	})
 	eval(t, p, `() => dbc.cmd.refresh()`)
 	waitFor(t, p, "the table in the sidebar", `() => !!document.querySelector('#tables li[data-name="pal_things"]')`)
 	find("pal_th", "pal_things")
@@ -174,6 +177,7 @@ func palette(t *testing.T, e *env, p *rod.Page) {
 		"unfold":       `dbc.editor.trigger("editor.fold")`,
 		"plan-back":    `dbc.cmd.showPlan()`,
 		"fetch-more":   `await done(cut)`, "fetch-all": `await done(cut)`, "export-all": `await done(cut)`,
+		"go-ref":   `await done("SELECT * FROM pal_refs"); press("ArrowRight"); await until(() => dbc.grid.hasRef())`,
 		"unfilter": `press("Home"); dbc.grid.byCell(false); await until(() => dbc.grid.isFiltered())`,
 	}
 	after := map[string]string{
@@ -188,6 +192,7 @@ func palette(t *testing.T, e *env, p *rod.Page) {
 		"suggest":    `await until(() => document.querySelector(".suggest-widget.visible .monaco-list-row")); dbc.editor.trigger("hideSuggestWidget"); await sleep(100)`,
 		"disconnect": `document.querySelector('#conns .conn-item[data-conn="lite"]').click()`,
 		"fetch-more": `await done(rows)`, "fetch-all": `await done(rows)`, "export-all": `await done(rows)`,
+		"go-ref": `await done(rows)`,
 		"filter": `dbc.editor.focus()`, "only-value": `dbc.grid.unfilter()`, "not-value": `dbc.grid.unfilter()`,
 	}
 	var ids []string

@@ -316,7 +316,9 @@ func (g *grid) drawFlip(s Surface, st styles, focused bool) {
 			ns = ns.Underline()
 		}
 		s.Sub(Rect{0, y + 1, gw - 1, 1}).Fill(st.header)
-		s.Put(1, y+1, truncate(g.res.Columns[rc], nw-width(arrow))+arrow, ns)
+		label := truncate(g.res.Columns[rc], nw-width(arrow)) + arrow
+		s.Put(2+width(label), y+1, g.beside(rc, nw-width(label)), st.header.WithFg(st.muted.Fg))
+		s.Put(1, y+1, label, ns)
 		sep, sst := "│", st.border
 		if g.hiddenAfter(c) {
 			sep, sst = "║", st.accent // hidden columns sit between this line and the next
@@ -381,6 +383,8 @@ func (g *grid) drawFlip(s Surface, st styles, focused bool) {
 	}
 	if g.sel {
 		x = g.drawRange(strip, x+2, st, fmt.Sprintf("%s × %s selected", plural(r1-r0+1, "row"), plural(c1-c0+1, "column")))
+	} else {
+		x = g.drawWhat(strip, x+2, st)
 	}
 	if g.sortCol >= 0 {
 		dir := "asc"

@@ -3,6 +3,7 @@ package workspace
 import (
 	"math"
 	"math/big"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -18,7 +19,8 @@ import (
 // A number is told by its text and not by its Go type: Postgres hands NUMERIC
 // over as text, and MySQL everything, and money is what gets summed most. Added
 // up as decimals, too, so 0.10 + 0.20 is 0.30 and a balance of eighteen digits
-// keeps its cents. A text with a leading zero ("007") is a code and no number.
+// keeps its cents. What is a code is no number: every text of a column whose type
+// says text, and in a column of no known type one with a leading zero ("007").
 
 // Totals is what the numbers among some cells come to.
 type Totals struct {
@@ -45,6 +47,7 @@ func (t Totals) Parts() []string {
 // TotalsOf adds up the cells of r in the given result rows and columns.
 func TotalsOf(r *model.Result, rows, cols []int) Totals {
 	t := Totals{Cells: len(rows) * len(cols)}
+	cols = slices.DeleteFunc(slices.Clone(cols), func(c int) bool { return export.IsText(r, c) })
 	var a adder
 	for _, ri := range rows {
 		row := r.Rows[ri]

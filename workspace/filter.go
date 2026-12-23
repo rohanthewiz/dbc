@@ -87,6 +87,15 @@ func (f Filter) With(t CellTest) Filter {
 // filterWord is how much of a value the words of a filter quote.
 const filterWord = 24
 
+// brief is a value on one line and in at most n characters, to be named in one.
+func brief(v string, n int) string {
+	v = strings.Join(strings.Fields(v), " ")
+	if r := []rune(v); len(r) > n {
+		return string(r[:n-1]) + "…"
+	}
+	return v
+}
+
 // Words say what f keeps, by the names in columns: `breed is Tabby, age is not
 // NULL, "leo"`.
 func (f Filter) Words(columns []string) string {
@@ -95,10 +104,7 @@ func (f Filter) Words(columns []string) string {
 		if t.Col < 0 || t.Col >= len(columns) {
 			continue
 		}
-		v := strings.Join(strings.Fields(t.Value), " ")
-		if r := []rune(v); len(r) > filterWord {
-			v = string(r[:filterWord-1]) + "…"
-		}
+		v := brief(t.Value, filterWord)
 		if t.Null {
 			v = "NULL"
 		} else if v == "" {

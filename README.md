@@ -623,6 +623,7 @@ dragging.
 | `z` | *(results)* Give the results pane the whole column / give it back |
 | `/` · `n` / `N` | *(results, log)* Find (as `Ctrl+F`) · the next / previous match of the last find. In the results, a cell's text, any case, row by row over the shown columns; in the log, a line's message, lit where it is |
 | `f` | *(results)* Filter the rows in hand by a text; `Enter` keeps the filter, `Esc` clears it (see [Filter the rows in hand](#everything-else)) |
+| `d` | *(results)* Go to the row that a foreign key's value (`↗`) points to, in a result tab of its own |
 | `o` / `s` | *(results)* Sort by the cursor's column: ascending, descending, the result's order — a header click from the keyboard |
 | `y` · `x` | *(log)* Copy the connection's log · clear it |
 | `Tab` / `Shift+Tab` | Cycle focus through the panes |
@@ -1454,10 +1455,22 @@ the assistant all go by the rows kept, and the words of a copy or an export say
 so. **Export all rows** is the exception: it is the statement's every row. A
 rerun keeps the filter, as it does the sort, and each result tab has its own.
 
+**What a column is.** Under each column's name the browser has its type, and the
+TUI has it beside the name where there is room, and always in the strip under the
+rows for the cursor's column. When the result is of one table, `PK` marks its
+primary key and `↗` a foreign key. The marks come from the schema that completion
+reads, so they can follow the rows by a moment, and with `introspect = "off"`
+there are none. A join's or a union's columns have types and no marks.
+
+**Follow a foreign key.** On a value under `↗`, `d`, or **Go to owners 7** in its
+right-click menu, opens the row it points to in a result tab of its own; `{` goes
+back. A key of several columns needs them all in the result.
+
 **Select numbers to add them up.** With a range selected (drag, or Shift and the
 arrows), the results bar, or the strip under the rows in the TUI, reads
 `12 cells · sum 1,204.50 · avg 100.38 · min 3.00 · max 240.00`. The numbers are
-added as decimals, so money stays exact, and NULLs and texts are left out: with
+added as decimals, so money stays exact, and NULLs and texts are left out (a ZIP
+code in a text column too): with
 some in the range it says how many numbers there were. Only the rows that were
 fetched can be added up.
 
@@ -2178,6 +2191,7 @@ file's connections are changed in the file. The TUI has the same form —
 | `Enter` · `y` · `Y` · `c` | in the grid: inspect the value · copy the value or range · the row · the copy menu |
 | `/` · `n` / `N` | in the grid: find a cell by its text, any case, in every row and not only those drawn; `Enter` / `Shift+Enter` step, `Esc` closes · the next / previous match |
 | `f` | in the grid: filter the rows in hand by a text; `Enter` keeps the filter, `Esc` clears it |
+| `d` | in the grid: go to the row that a foreign key's value (`↗`) points to, in a result tab of its own |
 | `t` · `s` · `-` · `+` · `=` · `p` | in the grid: transpose · sort by the column · hide it · show every hidden one · fit it · over to the plan |
 | `e` · `a` · `y` · `Y` · `m` · `s` · `b` · `A` · `p` | in the plan: explain again · analyze · copy as text · the engine's own output · as Mermaid · save as an image or PDF · open as a page · ask the assistant · back to the results |
 | `Ctrl+Z` · `Ctrl+Shift+Z` · `Ctrl+A` | in the editor: undo · redo · select all |

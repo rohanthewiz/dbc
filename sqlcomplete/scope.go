@@ -438,34 +438,20 @@ func selectList(body []tok, outer *scope, c *completer) []string {
 	// the subquery's own FROM, for its stars: a scope of its own that
 	// can see the outer statement's CTEs
 	inner := &scope{ctes: outer.ctes}
-	var items [][]tok
-	var cur []tok
+	end := len(body)
 	for i := sel + 1; i < len(body); i++ {
 		t := body[i]
 		if t.depth == d && t.kind == tWord && (t.low == "from" || t.low == "union" || t.low == "except" || t.low == "intersect") {
 			if t.low == "from" {
 				inner.parseRefs(body, i+1, true, c)
 			}
+			end = i
 			break
 		}
-		if t.depth == d && t.isPunct(",") {
-			items = append(items, cur)
-			cur = nil
-			continue
-		}
-		cur = append(cur, t)
 	}
-	items = append(items, cur)
 
 	var out []string
-	for _, it := range items {
-		// DISTINCT / ALL / DISTINCT ON (…) lead the first item
-		for len(it) > 0 && it[0].kind == tWord && (it[0].low == "distinct" || it[0].low == "all") {
-			it = it[1:]
-			if len(it) > 0 && it[0].kind == tWord && it[0].low == "on" && len(it) > 1 && it[1].isPunct("(") {
-				it = it[matching(it, 1)+1:]
-			}
-		}
+	for _, it := range selectItems(body[sel+1:end], d) {
 		n := len(it)
 		switch {
 		case n == 0:
@@ -494,6 +480,26 @@ func selectList(body []tok, outer *scope, c *completer) []string {
 		}
 	}
 	return out
+}
+
+// selectItems is a SELECT list cut at its commas, those at depth d, without
+// the DISTINCT, ALL or DISTINCT ON (…) that may lead it.
+func selectItems(list []tok, d int) [][]tok {
+	for len(list) > 0 && list[0].kind == tWord && (list[0].low == "distinct" || list[0].low == "all") {
+		list = list[1:]
+		if len(list) > 1 && list[0].kind == tWord && list[0].low == "on" && list[1].isPunct("(") {
+			list = list[min(matching(list, 1)+1, len(list)):]
+		}
+	}
+	var items [][]tok
+	from := 0
+	for i, t := range list {
+		if t.depth == d && t.isPunct(",") {
+			items = append(items, list[from:i])
+			from = i + 1
+		}
+	}
+	return append(items, list[from:])
 }
 
 // trailingName reads a [schema.]name at the end of toks: its parts, and the

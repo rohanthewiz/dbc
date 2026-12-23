@@ -450,6 +450,8 @@ func (s *Server) routes() {
 	r.Post("/api/v1/ws/:id/result-tab", s.handleResultTab)
 	r.Post("/api/v1/ws/:id/rerun", s.handleRerun)
 	r.Post("/api/v1/ws/:id/rest", s.handleRest)
+	r.Get("/api/v1/ws/:id/describe", s.handleDescribe)
+	r.Post("/api/v1/ws/:id/follow", s.handleFollow)
 
 	// the assistant pane (chat.go)
 	r.Get("/api/v1/ws/:id/chat", s.handleChat)

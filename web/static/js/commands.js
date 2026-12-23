@@ -102,6 +102,7 @@
     plan: () => dbc.cmd.hasPlan(),
     cut: () => dbc.grid.isCut(),
     filter: () => dbc.grid.isFiltered(),
+    ref: () => dbc.grid.hasRef(),
     // a pipeline's and a job's runs are not the workspace's, which the Stop
     // button follows
     run: () => !$("stop").disabled || !!(state.tab && (state.tab.pipeline || state.tab.job)),

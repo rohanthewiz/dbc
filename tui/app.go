@@ -183,6 +183,9 @@ type Model struct {
 	// parkedSorts are off-loop sorts a grid asked for and was parked
 	// before Update's tail could start them (parkGrid, gridCmds)
 	parkedSorts []tea.Cmd
+	// describing says that the schema is being read for a result's keys
+	// (describe.go)
+	describing bool
 
 	// sizes the user can change by dragging a pane border
 	sideW  int
@@ -536,7 +539,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 // gridCmds starts the sorts the grids asked for during this message, and the
-// adding up of a range that is another one now (grid.addUp): a
+// adding up of a range that is another one now (grid.addUp), and has a new
+// result described (describe): a
 // sort of a large result runs off the loop (grid.applySort), and a grid,
 // which has no way to return a command from a header click or from
 // syncResults, leaves it here. A grid parked before Update got here left
@@ -549,6 +553,9 @@ func (m *Model) gridCmds() tea.Cmd {
 			cmds = append(cmds, c)
 		}
 		if c := m.grid.addUp(); c != nil {
+			cmds = append(cmds, c)
+		}
+		if c := m.describe(); c != nil {
 			cmds = append(cmds, c)
 		}
 	}
@@ -645,6 +652,9 @@ func (m *Model) route(msg tea.Msg) tea.Cmd {
 		// to the grid that asked, shown or parked: it keeps the answer
 		// only if it is still the sort it wants
 		msg.g.sorted(msg)
+		return nil
+	case describedMsg:
+		m.describing = false // and gridCmds describes the result again
 		return nil
 	case totalsMsg:
 		msg.g.added(msg)
@@ -922,6 +932,8 @@ func (m *Model) gridKey(k tea.KeyPressMsg) tea.Cmd {
 	case "enter":
 		m.openInspect()
 		return nil
+	case "d":
+		return m.followRef()
 	case "[":
 		return m.stepScriptResult(-1)
 	case "]":

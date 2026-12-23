@@ -143,6 +143,9 @@ func TestEveryCommandWorks(t *testing.T) {
 				key(t, m, "alt+t")
 			case "show-cols":
 				m.hideColumns()
+			case "go-ref":
+				petsWithOwners(t, m)
+				key(t, m, "right")
 			case "unfilter":
 				m.grid.setFilter(workspace.Filter{Text: "leo"})
 			case "show-plan":

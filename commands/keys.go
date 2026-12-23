@@ -240,6 +240,7 @@ var Sections = []Section{
 		{UI: Web, Keys: "arrows · Shift+arrows", What: "move · extend the range"},
 		{UI: Web, Keys: "g · G", What: "first · last row"},
 		{Keys: "{inspect} · double-click", What: "inspect the value"},
+		{Keys: "{go-ref}", What: "go to the row that a foreign key's value (↗) points to, in a result tab of its own"},
 		{Keys: "{copy} · {copy-row} · {copy-as}", What: "copy the value or range · the row · the copy menu"},
 		{UI: TUI, Keys: "{narrow} · {widen} · {fit-col}", What: "narrow · widen · fit the column"},
 		{UI: Web, Keys: "{fit-col}", What: "fit the column"},

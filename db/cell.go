@@ -85,18 +85,59 @@ const (
 	kindFloat32
 )
 
-// columnKinds is each column's colKind, from its database type name; nil
-// when the driver cannot say (every column then reads plain).
-func columnKinds(rows *sql.Rows) []colKind {
+// columnTypes is each column's colKind and the name of its type, from its
+// database type name; nil when the driver cannot say (every column then reads
+// plain, and none has a type).
+func columnTypes(rows *sql.Rows) (kinds []colKind, names []string) {
 	cts, err := rows.ColumnTypes()
 	if err != nil {
-		return nil
+		return nil, nil
 	}
-	kinds := make([]colKind, len(cts))
+	kinds, names = make([]colKind, len(cts)), make([]string, len(cts))
 	for i, ct := range cts {
-		kinds[i] = colKindOf(ct.DatabaseTypeName())
+		n := ct.DatabaseTypeName()
+		kinds[i], names[i] = colKindOf(n), typeName(n)
 	}
-	return kinds
+	return kinds, names
+}
+
+// typeName is a driver's name for a column's type as a result shows it
+// (model.Result.Types): in lower case, and spelled as the SQL would be.
+//
+//	pgx      INT4, _TEXT, BPCHAR     int4, text[], char
+//	mysql    UNSIGNED BIGINT         bigint unsigned
+//	sqlite   VARCHAR(20), ""         varchar(20), "" (an expression)
+//
+// The drivers' short names are kept rather than the catalog's ("timestamptz",
+// not "timestamp with time zone"): they sit beside a column's name.
+//
+// For a type it does not know, an enum or an extension's, pgx gives the
+// type's number. A number says nothing to anyone, so it is "" here, and what
+// describes a table's own columns has the name from the catalog
+// (workspace.Describe). Two of the built-in types are among them.
+func typeName(driver string) string {
+	n := strings.ToLower(strings.TrimSpace(driver))
+	switch n {
+	case "790":
+		return "money"
+	case "2205":
+		return "regclass"
+	case "bpchar":
+		return "char"
+	}
+	if n != "" && strings.Trim(n, "0123456789") == "" {
+		return ""
+	}
+	if el, ok := strings.CutPrefix(n, "_"); ok {
+		if n = typeName(el); n != "" {
+			n += "[]"
+		}
+		return n
+	}
+	if t, ok := strings.CutPrefix(n, "unsigned "); ok {
+		return t + " unsigned"
+	}
+	return n
 }
 
 // colKindOf maps a database type name to its colKind. The names are the

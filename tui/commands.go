@@ -143,6 +143,8 @@ func (m *Model) lacks(c commands.Command) string {
 			_, has = m.ws.ResultRest()
 		case commands.NeedFilter:
 			has = m.grid.filter.On()
+		case commands.NeedRef:
+			_, has = m.refHere()
 		}
 		if !has {
 			return n.Why()

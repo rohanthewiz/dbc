@@ -304,12 +304,12 @@ func (m *Manager) readSet(ctx context.Context, rows *sql.Rows, name, stmt string
 	}
 
 	limit, asked := m.maxRows(ctx)
-	result := &model.Result{Conn: name, Query: stmt, Columns: cols, Asked: asked}
-	cells := make([]cell, len(cols))
-	dest := make([]any, len(cols))
 	// a column's database type decides how a DATE or a float4 reads
 	// (cellValueAs); nil when the driver cannot say, and every cell is plain
-	kinds := columnKinds(rows)
+	kinds, types := columnTypes(rows)
+	result := &model.Result{Conn: name, Query: stmt, Columns: cols, Types: types, Asked: asked}
+	cells := make([]cell, len(cols))
+	dest := make([]any, len(cols))
 	for i := range cells {
 		dest[i] = &cells[i]
 		if i < len(kinds) {

@@ -224,6 +224,10 @@ func (m *Model) openGridMenu(x, y int) {
 				act: func(m *Model) tea.Cmd { return m.copyRow(copyText) }},
 			menuItem{label: "Inspect value", key: menuKeyOf("inspect"), why: why,
 				act: func(m *Model) tea.Cmd { m.openInspect(); return nil }})
+		if l, ok := m.refHere(); ok {
+			items = append(items, menuItem{label: "Go to " + l.Label, key: menuKeyOf("go-ref"), why: l.Why,
+				act: func(m *Model) tea.Cmd { return m.followRef() }})
+		}
 	}
 	items = append(items, heading(copyHead(g, "copy whole result as")))
 	items = append(items, copyItems(true, why)...)

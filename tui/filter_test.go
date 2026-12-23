@@ -188,7 +188,9 @@ func TestFilterOfACutResult(t *testing.T) {
 			t.Errorf("%v: after the fetch: cut %v, %v", size, m.grid.res.Truncated, keptNames(m))
 		}
 		m.grid.setFilter(workspace.Filter{Text: "zzz"})
-		t.Log("\n" + frame(m).Text())
+		if text = frame(m).Text(); !strings.Contains(text, "0 of 8 rows") || !strings.Contains(text, filterMark+" zzz") {
+			t.Errorf("%v: with no row left:\n%s", size, text)
+		}
 	}
 }
 

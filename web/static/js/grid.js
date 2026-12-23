@@ -659,6 +659,7 @@
     const now = cut + "\n" + rest;
     if (now === lastInfo) return;
     lastInfo = now;
+    info.title = rest; // whole, where the line has no room for it
     const c = cut ? el("span", { class: "cut", title: "The statement had more rows than max_rows (in the config) lets dbc fetch. " +
       "Copies and exports hold only the rows fetched." }, cut) : "";
     info.replaceChildren(c, (cut && rest ? " · " : "") + rest);
@@ -667,7 +668,9 @@
   // drawInfo says what the grid holds. The row count comes first, so it is
   // the last thing the line's ellipsis takes, and a result cut at max_rows
   // says so there, not only in the status bar, whose next message replaces
-  // it: "first 1,000 rows · more on the server".
+  // it: "first 1,000 rows · more on the server". Only a range's totals go
+  // before the count: they were asked for just now, and in a narrow window
+  // they would be the first to go.
   function drawInfo() {
     const parts = [];
     let cut = "";
@@ -679,11 +682,40 @@
     if (g.hidden.size) parts.push(g.hidden.size + " hidden");
     if (g.flip) parts.push("transposed");
     if (g.sel) {
-      const [r0, c0, r1, c1] = bounds();
-      parts.push((r1 - r0 + 1) + "×" + (c1 - c0 + 1) + " selected");
+      const [r0, c0, r1, c1] = bounds(), adds = totals();
+      if (adds) parts.unshift(...adds);
+      else parts.push((r1 - r0 + 1) + "×" + (c1 - c0 + 1) + " selected");
     }
     setInfo(cut, parts.join(" · "));
     restBtn.hidden = !g.more;
+  }
+
+  // totals is what the range's numbers come to, in parts ("12 cells",
+  // "sum 1,204.50", …), or null when it has none or they are not here yet.
+  // The server adds them up (GET …/totals): it has every row. A range is asked
+  // about once it has stood still for TOTALS_MS and the last answer is in, so a
+  // drag asks a few times and not at every cell.
+  const TOTALS_MS = 60;
+  let sums = { key: "", parts: null }, summing = false, sumTimer = 0;
+  function totals() {
+    const [r0, c0, r1, c1] = bounds();
+    const q = "seq=" + g.seq + "&" + viewParams(g.sort, g.desc, g.filter) + "&rows=" + r0 + "," + r1 + "&cols=" + g.vis.slice(c0, c1 + 1).join(",");
+    const key = dbc.state.ws + "?" + q; // two query tabs' results may have one number
+    if (key === sums.key) return sums.parts;
+    if (summing) return null; // its answer draws again, which asks for this one
+    clearTimeout(sumTimer);
+    sumTimer = setTimeout(async () => {
+      summing = true;
+      try {
+        sums = { key, parts: (await dbc.api("GET", dbc.wsPath("/totals?" + q))).parts };
+      } catch (_) {
+        sums = { key, parts: null }; // its size says enough; what is wrong shows elsewhere
+      } finally {
+        summing = false;
+        render();
+      }
+    }, TOTALS_MS);
+    return null;
   }
 
   root.addEventListener("scroll", render, { passive: true });

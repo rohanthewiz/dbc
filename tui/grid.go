@@ -86,6 +86,12 @@ type grid struct {
 
 	cur, anc cell2 // cursor, and the other corner of a range selection
 	sel      bool
+	// totals are what the range's numbers come to (totals.go), adding says
+	// they are being added up off the loop, and arranged counts the changes of
+	// which rows and columns are where, which make them another range's.
+	totals   gridTotals
+	adding   bool
+	arranged int
 
 	top, leftCol int
 	// reveal asks the next Draw to bring the cursor's column into view once
@@ -195,6 +201,7 @@ func (g *grid) setResult(r *model.Result, displayCap int, rerun bool) {
 	// a sort still out is for the rows that are going: its answer must not
 	// land on these
 	g.sortGen++
+	g.arranged++
 	g.sorting, g.filtering, g.sortCmd = false, false, nil
 	if !keep || !rerun {
 		g.sortCol, g.sortDesc = -1, false
@@ -565,6 +572,7 @@ func (g *grid) land(all, order []int, f workspace.Filter) {
 	g.all, g.order, g.applied = all, order, f
 	g.shown = g.drawn(len(order))
 	g.sorting, g.filtering = false, false
+	g.arranged++
 	if at < 0 {
 		return
 	}
@@ -728,6 +736,7 @@ func (g *grid) rebuildCols() {
 			g.cols = append(g.cols, c)
 		}
 	}
+	g.arranged++
 	g.cur.col, g.anc.col = g.displayOf(curRC), g.displayOf(ancRC)
 	// the cursor must not end up before the view; its far side is put
 	// right by the next ensureVisible, which needs a fresh draw's geometry
@@ -1293,7 +1302,7 @@ func (g *grid) Draw(s Surface, st styles, focused bool, empty string) {
 		x = strip.Put(x+2, 0, "· "+itoa(n)+" hidden", st.accent)
 	}
 	if g.sel {
-		strip.Put(x+2, 0, fmt.Sprintf("· %d×%d selected", r1-r0+1, c1-c0+1), st.accent)
+		x = g.drawRange(strip, x+2, st, fmt.Sprintf("%d×%d selected", r1-r0+1, c1-c0+1))
 	}
 	if g.sortCol >= 0 {
 		dir := "asc"
@@ -1304,7 +1313,10 @@ func (g *grid) Draw(s Surface, st styles, focused bool, empty string) {
 		if g.sorting {
 			label = "sorting by " + g.res.Columns[g.sortCol] + " " + dir + "…"
 		}
-		strip.PutRight(strip.W()-1, 0, label, st.muted)
+		// the header's arrow says it too: it yields to the totals
+		if x+width(label)+2 < strip.W() {
+			strip.PutRight(strip.W()-1, 0, label, st.muted)
+		}
 	} else if g.filtering {
 		strip.PutRight(strip.W()-1, 0, "filtering…", st.muted)
 	}

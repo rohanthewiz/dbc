@@ -535,7 +535,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmd, m.noteEdits(), m.gridCmds())
 }
 
-// gridCmds starts the sorts the grids asked for during this message: a
+// gridCmds starts the sorts the grids asked for during this message, and the
+// adding up of a range that is another one now (grid.addUp): a
 // sort of a large result runs off the loop (grid.applySort), and a grid,
 // which has no way to return a command from a header click or from
 // syncResults, leaves it here. A grid parked before Update got here left
@@ -545,6 +546,9 @@ func (m *Model) gridCmds() tea.Cmd {
 	m.parkedSorts = nil
 	if m.grid != nil {
 		if c := m.grid.takeSort(); c != nil {
+			cmds = append(cmds, c)
+		}
+		if c := m.grid.addUp(); c != nil {
 			cmds = append(cmds, c)
 		}
 	}
@@ -641,6 +645,9 @@ func (m *Model) route(msg tea.Msg) tea.Cmd {
 		// to the grid that asked, shown or parked: it keeps the answer
 		// only if it is still the sort it wants
 		msg.g.sorted(msg)
+		return nil
+	case totalsMsg:
+		msg.g.added(msg)
 		return nil
 	case clipReadMsg:
 		return m.pasteRead(msg)

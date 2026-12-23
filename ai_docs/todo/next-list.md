@@ -38,11 +38,6 @@ ten session docs in `ai_docs/claude_sessions/`
 
 ## Open
 
-- **N-365** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
-  Selection totals. Selecting numbers shows `12 cells · sum 1,204.50 · avg
-  100.38 · min · max` in the results bar, in both UIs. Keep the frame
-  budgets in the tests. (UI/UX plan U-21, phase 4)
-
 - **N-366** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   Copy as SQL: `IN ('a','b')` from a column, and `INSERT` statements from
   rows, quoted by the connection's dialect. (UI/UX plan U-22, phase 4)
@@ -800,6 +795,12 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-365** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  Selection totals. Selecting numbers shows `12 cells · sum 1,204.50 · avg
+  100.38 · min · max` in the results bar, in both UIs. Keep the frame
+  budgets in the tests. (UI/UX plan U-21, phase 4)
+  closed 2026-12-22, `SESSION`: a range with numbers in it reads `12 cells · sum 1,204.50 · avg 100.38 · min 3.00 · max 240.00`, in the web's results bar and in the strip under the TUI's rows, which leaves out the last ones where there is no room (`workspace/totals.go`, both UIs). A number is told by its text, since Postgres sends NUMERIC as text and MySQL everything, and is added as a decimal, so money stays exact. NULLs, texts and codes like `007` are left out, and then it says how many numbers there were. The TUI adds up to 100,000 cells in the frame (about 1.4 ms) and more of them off the event loop, one range at a time. The page asks the server (`GET …/totals`), which has the rows it never loaded, once a range has stood still for 60 ms. Tests: `workspace/totals_test.go`, `tui/totals_test.go` (100×30 and 80×24), `web/filter_test.go`, the browser step "a range's totals" (1400 and 420 px), and all the suites but the live ones.
 
 - **N-364** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   Filter the rows in hand. Type to keep matching rows, or right-click a cell

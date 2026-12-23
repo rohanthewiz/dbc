@@ -1454,6 +1454,13 @@ the assistant all go by the rows kept, and the words of a copy or an export say
 so. **Export all rows** is the exception: it is the statement's every row. A
 rerun keeps the filter, as it does the sort, and each result tab has its own.
 
+**Select numbers to add them up.** With a range selected (drag, or Shift and the
+arrows), the results bar, or the strip under the rows in the TUI, reads
+`12 cells · sum 1,204.50 · avg 100.38 · min 3.00 · max 240.00`. The numbers are
+added as decimals, so money stays exact, and NULLs and texts are left out: with
+some in the range it says how many numbers there were. Only the rows that were
+fetched can be added up.
+
 Hidden columns are a view of the result, and copies and exports take that
 view (so does the assistant): hide the noisy columns, then copy the table
 into Teams. The header

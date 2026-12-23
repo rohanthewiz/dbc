@@ -98,3 +98,34 @@ func TestFilteredGrid(t *testing.T) {
 	e.page(id, "n=1&filter="+url.QueryEscape(`{"tests":[{"col":-1,"value":"x"},{"col":99,"value":"x"}],"q":"a","hidden":[-1,99]}`))
 	e.api("GET", at("/result?filter=%7Bnope"), "", 400)
 }
+
+// A range's totals are of the rows and columns as the grid has them.
+func TestRangeTotals(t *testing.T) {
+	e := newTestEnv(t)
+	id, s := e.connected()
+	e.runAndWait(id, s, "WITH RECURSIVE n(v) AS (SELECT 1 UNION ALL SELECT v + 1 FROM n WHERE v < 20) SELECT v, 'cat ' || v AS name, v * 1.5 AS price FROM n")
+	seq := e.page(id, "n=1").Seq
+	get := func(q string, status int) string {
+		t.Helper()
+		env := e.api("GET", "/api/v1/ws/"+id+"/totals?seq="+itoa(seq)+q, "", status)
+		if status != 200 {
+			return ""
+		}
+		return strings.Join(decodeData[struct{ Parts []string }](t, env).Parts, " · ")
+	}
+	if got := get("&sort=0&desc=1&rows=0,2&cols=0,1,2", 200); got != "9 cells · 6 numbers · sum 142.5 · avg 23.75 · min 18 · max 30" {
+		t.Errorf("the last three: %s", got) // 20+19+18, and half as much again
+	}
+	f := asParam(t, "filter", workspace.Filter{Text: "cat 1"}) // 1, 10…19
+	if got := get("&sort=-1&rows=0,10&cols=0"+f, 200); got != "11 cells · sum 146 · avg 13.27 · min 1 · max 19" {
+		t.Errorf("filtered: %s", got)
+	}
+	if got := get("&sort=-1&rows=0,3&cols=1", 200); got != "" {
+		t.Errorf("of names: %s", got)
+	}
+	get("&sort=-1&rows=0,11&cols=0"+f, 400)
+	get("&sort=-1&rows=2,1&cols=0", 400)
+	get("&sort=-1&cols=0", 400)
+	seq++
+	get("&sort=-1&rows=0,1&cols=0", 409)
+}

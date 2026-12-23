@@ -380,7 +380,7 @@ func (g *grid) drawFlip(s Surface, st styles, focused bool) {
 		x = strip.Put(x+2, 0, "· "+itoa(n)+" hidden", st.accent)
 	}
 	if g.sel {
-		strip.Put(x+2, 0, fmt.Sprintf("· %s × %s selected", plural(r1-r0+1, "row"), plural(c1-c0+1, "column")), st.accent)
+		x = g.drawRange(strip, x+2, st, fmt.Sprintf("%s × %s selected", plural(r1-r0+1, "row"), plural(c1-c0+1, "column")))
 	}
 	if g.sortCol >= 0 {
 		dir := "asc"
@@ -391,7 +391,10 @@ func (g *grid) drawFlip(s Surface, st styles, focused bool) {
 		if g.sorting {
 			label = "sorting by " + g.res.Columns[g.sortCol] + " " + dir + "…"
 		}
-		strip.PutRight(strip.W()-1, 0, label, st.muted)
+		// the header's arrow says it too: it yields to the totals
+		if x+width(label)+2 < strip.W() {
+			strip.PutRight(strip.W()-1, 0, label, st.muted)
+		}
 	} else if g.filtering {
 		strip.PutRight(strip.W()-1, 0, "filtering…", st.muted)
 	}

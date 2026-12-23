@@ -31,6 +31,7 @@ import (
 //	GET  …/result?from=&n=&sort=&desc=&filter=   a page of display rows (sorted here)
 //	GET  …/cell?seq=&sort=&desc=&filter=&row=&col=  one value whole (Inspect)
 //	GET  …/find?seq=&sort=&desc=&filter=&cols=&q=&row=&col=&dir=&next=  the next cell holding q
+//	GET  …/totals?seq=&sort=&desc=&filter=&cols=&rows=3,14  what a range's numbers come to
 //	POST …/copy   {seq, sort, desc, filter, cols, rows, format, transpose}  → {text, html, what}
 //	GET  …/export?format=&sort=&desc=&filter=&cols=&seq=&t=1       → a download
 //
@@ -424,6 +425,34 @@ func (s *Server) handleFind(ctx rweb.Context) error {
 			return vals[cols[c]]
 		})
 	return ok(ctx, out)
+}
+
+// handleTotals adds up a range of the grid (N-365): the words for it, in parts,
+// none when it has no numbers. It is the server's to do as a find is, and
+// workspace.TotalsOf's words are the TUI's. The rows are display rows, first and
+// last.
+func (s *Server) handleTotals(ctx rweb.Context) error {
+	t, err := s.hub.get(ctx.Request().PathParam("id"))
+	if err != nil {
+		return fail(ctx, err)
+	}
+	q := ctx.Request()
+	v, err := t.viewOf(q)
+	if err != nil {
+		return fail(ctx, err)
+	}
+	if v == nil {
+		return fail(ctx, badRequest("no result — run a query first"))
+	}
+	if intParam(q.QueryParam("seq"), 0) != v.seq {
+		return fail(ctx, &reqError{status: http.StatusConflict,
+			msg: "the result changed since this view was drawn — try again"})
+	}
+	rows := intList(q.QueryParam("rows"))
+	if len(rows) != 2 || rows[0] < 0 || rows[1] < rows[0] || rows[1] >= s.shownIn(v) {
+		return fail(ctx, badRequest("rows %v are not in this result", rows))
+	}
+	return ok(ctx, map[string]any{"parts": workspace.TotalsOf(v.res, v.order[rows[0]:rows[1]+1], intList(q.QueryParam("cols"))).Parts()})
 }
 
 // isNull reads a real NULL from Raw: Rows has already turned it into the

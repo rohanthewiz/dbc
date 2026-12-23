@@ -310,6 +310,24 @@
     return out;
   }
 
+  // dbc.sqlGap is sqlsplit's Dialect.Gap: what to put between text, a whole
+  // buffer, and a statement appended to it, for them to be two statements. A
+  // comment that ends the buffer must not hold the semicolon. Its cases are in
+  // sqlsplit/testdata/gap.json, and both are tested with them.
+  dbc.sqlGap = function (text, driver) {
+    if (!text.trim()) return "";
+    const nl = text.endsWith("\n") ? "\n" : "\n\n", spans = lexSQL(text, dialectOf(driver));
+    let code = text.trimEnd(), remark = false;
+    while (spans.length && code) {
+      const [a, b, k] = spans.pop();
+      if (k !== "c" || b < code.length || /^\/\*M?!/.test(text.slice(a, b))) break; // MySQL runs /*!…*/
+      code = text.slice(0, a).trimEnd();
+      remark = true;
+    }
+    if (!code || code.endsWith(";")) return nl;
+    return (remark && nl === "\n\n" ? "\n;" : ";") + nl;
+  };
+
   // lexShell is codehl's: words run to whitespace or an operator (so
   // --if-exists is one word), # comments only at a word start, '…' without
   // and "…" with escapes — both may span lines, but an unclosed one ends at

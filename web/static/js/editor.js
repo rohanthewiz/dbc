@@ -151,12 +151,7 @@
     // neither lands inside the statement being tuned nor runs with it by
     // accident — the TUI's rule for a finding's suggested SQL.
     appendStatement(sql) {
-      const text = api.text();
-      let sep = "";
-      if (text.trim() !== "") {
-        sep = text.endsWith("\n") ? "\n" : "\n\n";
-        if (!text.trim().endsWith(";")) sep = ";" + sep;
-      }
+      const text = api.text(), sep = dbc.sqlGap(text, dbc.state.driver);
       const at = text.length;
       if (ed) {
         const m = ed.getModel(), pos = m.getPositionAt(at);

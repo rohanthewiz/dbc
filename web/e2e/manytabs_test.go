@@ -52,6 +52,14 @@ func manyTabs(t *testing.T, _ *env, p *rod.Page) {
 		// and to the last
 		eval(t, p, `() => { document.getElementById("qall").click(); [...document.querySelectorAll(".menu .mitem")].pop().click(); }`)
 		waitFor(t, p, fmt.Sprintf("%d px: the last tab in view", w), inView)
+		// nothing lies over the strip's lower half: an overlay scrollbar once
+		// took the clicks meant for the tabs there (N-213)
+		if got := evalStr(t, p, `() => [...document.querySelectorAll("#qtabs .qtab")].filter((b) => {
+		  const r = b.getBoundingClientRect(), strip = document.getElementById("qtabs").getBoundingClientRect(), x = r.left + r.width / 2;
+		  return x > strip.left && x < strip.right && [r.top + r.height / 2, r.bottom - 3].some((y) => !b.contains(document.elementFromPoint(x, y)));
+		}).map((b) => b.textContent).join(", ")`); got != "" {
+			t.Errorf("%d px: something lies over the lower half of the tabs %s", w, got)
+		}
 	}
 
 	// a wheel over the strip scrolls it sideways

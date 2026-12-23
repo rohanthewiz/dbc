@@ -259,6 +259,22 @@ func TestInsightSQLInsertsWithoutRunning(t *testing.T) {
 	}
 }
 
+// A suggested statement stays one of its own after a buffer that ends in a
+// comment, which would take a semicolon put right after it.
+func TestAppendSQLAfterAComment(t *testing.T) {
+	m := explainModel(t)
+	for text, want := range map[string]string{
+		"SELECT 1 -- slow":  "SELECT 1 -- slow\n;\n\nCREATE INDEX i ON t (a);",
+		"-- what follows\n": "-- what follows\n\nCREATE INDEX i ON t (a);",
+	} {
+		m.editor.SetText(text)
+		m.appendSQL("CREATE INDEX i ON t (a);")
+		if got := m.editor.Text(); got != want {
+			t.Errorf("after %q the editor has\n%q, want\n%q", text, got, want)
+		}
+	}
+}
+
 func TestPlanCopyAndBrowser(t *testing.T) {
 	m := explainModel(t)
 	dir := t.TempDir()

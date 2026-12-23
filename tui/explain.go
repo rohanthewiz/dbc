@@ -370,18 +370,11 @@ func (m *Model) insightSQL(insert bool) tea.Cmd {
 
 // appendSQL puts sql at the end of the editor, with the caret after it.
 func (m *Model) appendSQL(sql string) {
+	// on a line of its own after the buffer, so it neither lands inside the
+	// statement being tuned nor runs with it by accident
 	text := m.editor.Text()
-	if strings.TrimSpace(text) != "" {
-		// on a line of its own after the buffer, so it neither lands
-		// inside the statement being tuned nor runs with it by accident
+	if sep := m.ws.Dialect().Gap(text); sep != "" {
 		m.editor.move(m.editor.posAt(len(text)), false)
-		sep := "\n\n"
-		if strings.HasSuffix(text, "\n") {
-			sep = "\n"
-		}
-		if !strings.HasSuffix(strings.TrimSpace(text), ";") {
-			sep = ";" + sep
-		}
 		m.editor.Insert(sep)
 	}
 	m.editor.Insert(sql)

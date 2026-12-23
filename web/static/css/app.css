@@ -1332,6 +1332,7 @@ a.btnlink:hover { border-color: var(--accent); }
      screen is kept in view, and ▾ has them all */
   scrollbar-width: none;
 }
+.qtabs::-webkit-scrollbar { display: none; } /* Safari before 18.2, and a macOS app's web view of that age */
 .qnew, .qall { flex: none; }
 .qall { border: 0; background: none; color: var(--muted); padding: 0 8px; }
 .qall:hover { color: var(--accent); }

@@ -262,6 +262,16 @@ func palette(t *testing.T, e *env, p *rod.Page) {
 func sqlColours(t *testing.T, _ *env, p *rod.Page) {
 	defer eval(t, p, `() => { dbc.editor.setDriver("sqlite"); dbc.editor.setText(""); }`)
 	eval(t, p, `() => dbc.editor.setText("SELECT count(*) FROM a JOIN b ON a.x = b.x WHERE a.n LIKE 'q' AND b.n IS NULL")`)
+	// what goes between a buffer and a statement appended to it, by the cases
+	// the server's lexer is tested with
+	gaps, err := os.ReadFile("../../sqlsplit/testdata/gap.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := evalStr(t, p, `(s) => { const all = JSON.parse(s); return (all.length < 10 ? "only " + all.length + " cases" : "") +
+	  all.filter((c) => dbc.sqlGap(c.sql, c.driver || "") !== c.gap).map((c) => JSON.stringify([c, dbc.sqlGap(c.sql, c.driver || "")])).join("; "); }`, string(gaps)); got != "" {
+		t.Errorf("dbc.sqlGap differs from sqlsplit's Gap: %s", got)
+	}
 	theme := evalStr(t, p, `() => document.documentElement.dataset.theme || ""`)
 	defer eval(t, p, `(th) => { document.documentElement.dataset.theme = th; dbc.editor.retheme(); }`, theme)
 	for _, th := range []string{"light", "dark"} {

@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -97,6 +98,29 @@ func learnSQL(t *testing.T, _ *env, p *rod.Page) {
 	p.MustElement("#learn-reset").MustClick()
 	waitFor(t, p, "the reset logged", `() => [...document.querySelectorAll("#log > div")].some((d) => /the shop is back/.test(d.textContent))`)
 	waitFor(t, p, "reviews in the sidebar again", `() => [...document.querySelectorAll("#tables li")].some((li) => /\breviews\b/.test(li.textContent))`)
+
+	// the two verdicts on answers that look right: rows in order only by luck,
+	// and a change left in an open transaction. Their words are the course's
+	// (learn/check.go); here they are drawn, with why and what to do in sight
+	// without opening anything
+	for _, c := range []struct{ lesson, id, answer, title, why string }{
+		{"Dates", "dates.1", "SELECT strftime('%Y-%m', ordered_at) AS m, COUNT(*) FROM orders GROUP BY m", "in the right order only by luck", "Add an ORDER BY"},
+		{"Transactions", "transactions.3", "BEGIN; UPDATE orders SET status = 'shipped', shipped_on = '2026-06-15' WHERE id = 30; SAVEPOINT s; " +
+			"UPDATE orders SET status = 'shipped', shipped_on = '2026-06-15' WHERE id = 31; ROLLBACK TO s", "never committed", "COMMIT"},
+	} {
+		p.MustElement("#learn-toc").MustClick()
+		waitFor(t, p, "the contents", `() => document.querySelectorAll("#learn-body .ltoc-ch").length > 5`)
+		p.MustElementR("#learn-body .ltoc-l", c.lesson).MustClick()
+		box := `.lex[data-ex="` + c.id + `"]`
+		waitFor(t, p, "exercise "+c.id, `() => !!document.querySelector('`+box+`')`)
+		p.MustElementR(box+" button", "Open in editor").MustClick()
+		waitFor(t, p, c.id+" in the editor", `() => !!document.querySelector('`+box+`.open') && dbc.editor.text().startsWith("-- Exercise")`)
+		eval(t, p, `(sql) => dbc.editor.appendStatement(sql)`, c.answer)
+		p.MustElementR(box+" button", "Check").MustClick()
+		waitFor(t, p, "the verdict: "+c.title, `() => { const v = document.querySelector('`+box+` .lverdict.fail'); return !!v && v.innerText.includes(`+strconv.Quote(c.title)+`) && v.innerText.includes(`+strconv.Quote(c.why)+`); }`)
+		eval(t, p, `(s) => document.querySelector(s).scrollIntoView({ block: "center" })`, box+" .lverdict")
+		shot(t, p, "learn-verdict-"+c.id)
+	}
 
 	// 7. the contents, with the solved exercise ticked; close
 	p.MustElement("#learn-toc").MustClick()

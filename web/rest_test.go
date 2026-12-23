@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rohanthewiz/dbc/config"
 )
@@ -73,12 +74,7 @@ func TestRestOfACutResult(t *testing.T) {
 		t.Errorf("Content-Disposition %q", got)
 	}
 	e.api("GET", "/api/v1/download/"+d.Token, "", 404) // once
-	left := func(when string) {
-		t.Helper()
-		if dirs, _ := filepath.Glob(filepath.Join(tmp, "dbc-export-*")); len(dirs) != 0 {
-			t.Errorf("%s: left behind %v", when, dirs)
-		}
-	}
+	left := func(when string) { t.Helper(); waitGone(t, when, filepath.Join(tmp, "dbc-export-*")) }
 	left("after the download")
 
 	// what is refused leaves nothing, and the tab as it was
@@ -93,6 +89,20 @@ func TestRestOfACutResult(t *testing.T) {
 		t.Errorf("after fetching all: truncated %v, %d shown, rest %+v", pg.Truncated, pg.Total, pg.Rest)
 	}
 	post(map[string]any{"act": "fetch-all"}, 400)
+}
+
+// waitGone fails the test when a file matching pattern is still there after a
+// few seconds. It waits, since the server removes a download only after its last
+// byte has gone out, by when the client has all of it and may be looking.
+func waitGone(t *testing.T, when, pattern string) {
+	t.Helper()
+	var left []string
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+		if left, _ = filepath.Glob(pattern); len(left) == 0 {
+			return
+		}
+	}
+	t.Errorf("%s: left behind %v", when, left)
 }
 
 // An export that is stopped, or never fetched, leaves no file on the server.

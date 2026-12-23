@@ -199,9 +199,7 @@ func TestDumpDownload(t *testing.T) {
 		res.Header.Get("Content-Disposition") != `attachment; filename="`+ready.Name+`"` {
 		t.Fatalf("download = %d %q %q", res.StatusCode, body, res.Header.Get("Content-Disposition"))
 	}
-	if _, err := os.Stat(filepath.Dir(r.Out)); !os.IsNotExist(err) {
-		t.Errorf("the temp directory is still there: %v", err)
-	}
+	waitGone(t, "after the download", filepath.Dir(r.Out))
 	e.api("GET", "/api/v1/download/"+r.Token, "", 404) // once
 }
 

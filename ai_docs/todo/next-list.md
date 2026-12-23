@@ -38,10 +38,6 @@ ten session docs in `ai_docs/claude_sessions/`
 
 ## Open
 
-- **N-366** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
-  Copy as SQL: `IN ('a','b')` from a column, and `INSERT` statements from
-  rows, quoted by the connection's dialect. (UI/UX plan U-22, phase 4)
-
 - **N-368** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   Zoom the results in the web: `z`, as in the TUI, and a double-click on the
   results bar. (UI/UX plan U-24, phase 4)
@@ -789,6 +785,11 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-366** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  Copy as SQL: `IN ('a','b')` from a column, and `INSERT` statements from
+  rows, quoted by the connection's dialect. (UI/UX plan U-22, phase 4)
+  closed 2026-12-22, `SESSION`: "SQL INSERTs" and "SQL IN (…)" are in the copy menus of both UIs (`workspace.CopySQL`). An INSERT a row, into the result's one table by its own column names, or into `table_name` for a join; the IN is of the cursor's column, or of the picked cells of one, each value once, NULLs left out and said so. Names and values are quoted by the engine (`export.SQLLiteral`, from N-367); bytdb finds nothing for a bare string in an `IN` against a date, timestamp or uuid, so there the type is named (`'2026-01-02'::date`). The TUI's grid menu had grown past a 24-line screen, and rows past the edge could not be seen: a menu now scrolls with its cursor and the wheel, and says how many rows are past each edge. Tests: on every engine each value is found by its IN, and a row deleted is made again by its INSERT (`workspace/describe_test.go`, Postgres 17 and MySQL 8.4 among them), `workspace/sqlcopy_test.go`, `tui/describe_test.go` (100×30 and 80×24), `tui/menu_test.go`, `web/describe_test.go`, the browser step "columns that explain", and all the suites.
 
 - **N-367** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   Columns that explain themselves. `model.Result` carries no types; add

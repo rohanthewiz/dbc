@@ -1249,6 +1249,15 @@ source (that is `Export → HTML page`). Markdown, CSV, TSV and JSON are one
 row down.
 The scope is the selected range when there is one, or the whole result.
 
+**As SQL.** **SQL INSERTs**, in the same menus, writes each row as an `INSERT`
+into the table it came from, or into `table_name` for a join. **SQL IN (…)** writes
+a column's values, or the picked cells of one, each value once, for the next
+`WHERE`: `IN (7, 8, 12)`. Names and values are quoted for the result's engine: a
+backslash is escaped for MySQL and Postgres, bytes are hex, and a number that a
+driver hands over as text is a number again. NULLs are left out of an `IN`, which
+does not find them, and the message says so. These two are of the rows also when
+the grid is transposed.
+
 **Transposed.** `t` in the grid (or **Transpose** in its right-click menu;
 `⇄ Transpose` on the results bar in `dbc web`) turns the result on its side,
 as psql's `\x` does: each row becomes a column headed by its number, and

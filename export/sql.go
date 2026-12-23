@@ -76,14 +76,20 @@ func SQLLiteral(r *model.Result, row, col int, d sqlsplit.Dialect) string {
 		if t, err := time.Parse(time.RFC3339Nano, text); err == nil {
 			text = t.Format("2006-01-02 15:04:05.999999999")
 		}
+	case d == sqlsplit.Bytdb && castTypes[base]:
+		// bytdb reads a string as the type it is compared with after an =, and
+		// not in an IN, where it finds nothing and says nothing
+		return sqlString(text, d) + "::" + base
 	}
 	return sqlString(text, d)
 }
 
-// numericTypes and binaryTypes are the types whose text is a number, or bytes.
+// numericTypes and binaryTypes are the types whose text is a number, or bytes,
+// and castTypes those bytdb wants named (SQLLiteral).
 var (
 	numericTypes = typeSet(`int int2 int4 int8 integer tinyint smallint mediumint bigint
 		numeric decimal float float4 float8 double real serial bigserial year`)
+	castTypes   = typeSet(`date timestamp timestamptz uuid`)
 	binaryTypes = typeSet(`bytea blob tinyblob mediumblob longblob binary varbinary`)
 )
 

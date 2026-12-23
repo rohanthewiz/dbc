@@ -25,7 +25,8 @@ import (
 type menu struct {
 	items []menuItem
 	cur   int
-	rect  Rect // as last drawn; items occupy rows rect.Y+1 …
+	top   int  // the first item drawn: a menu taller than the screen scrolls
+	rect  Rect // as last drawn; items from top on occupy rows rect.Y+1 …
 	x, y  int  // where it was opened
 	// keys are keys this menu answers itself rather than closing on —
 	// the quit confirm's ^Q or ^C pressed again (quitCmd). Most menus
@@ -65,11 +66,31 @@ func (mn *menu) step(d int) {
 
 // itemAt returns the item index drawn at screen row y, or -1.
 func (mn *menu) itemAt(y int) int {
-	i := y - mn.rect.Y - 1
-	if i < 0 || i >= len(mn.items) || mn.items[i].head {
+	if y <= mn.rect.Y || y > mn.rect.Y+mn.shown() {
 		return -1
 	}
-	return i
+	if i := y - mn.rect.Y - 1 + mn.top; i < len(mn.items) && !mn.items[i].head {
+		return i
+	}
+	return -1
+}
+
+// shown is how many items the menu had room for when last drawn.
+func (mn *menu) shown() int { return max(mn.rect.H-2, 0) }
+
+// scroll moves the items under the wheel. The cursor goes along where it would
+// be left behind: it is what draw keeps in view.
+func (mn *menu) scroll(d int) {
+	if mn.shown() == 0 || mn.cur < 0 {
+		return // a screen of two lines, or a menu of headings: no row to go to
+	}
+	mn.top = max(0, min(mn.top+d, len(mn.items)-mn.shown()))
+	for mn.cur < mn.top || mn.cur < len(mn.items) && mn.items[mn.cur].head {
+		mn.cur++
+	}
+	for mn.cur >= mn.top+mn.shown() || mn.items[mn.cur].head {
+		mn.cur--
+	}
 }
 
 // menuKey handles keys while a menu is open. Anything it does not know
@@ -132,13 +153,26 @@ func (mn *menu) draw(c *Canvas, st styles) {
 		y = max(mn.y-h+1, 0)
 	}
 	mn.rect = Rect{x, y, w, h}
+	n := mn.shown()
+	mn.top = max(0, min(max(mn.top, mn.cur-n+1), mn.cur, len(mn.items)-n))
+	if mn.top > 0 && mn.top == mn.cur && mn.items[mn.top-1].head && n > 1 {
+		mn.top-- // the heading over the cursor's row, which it never is on itself
+	}
 
 	s := c.Sub(mn.rect)
 	bg := st.raised
 	s.Fill(bg)
 	s.Box(onBg(st.borderFocus, bg), "", bg)
-	for i, it := range mn.items {
-		row := s.Sub(Rect{1, i + 1, w - 2, 1})
+	// what is past the edges, said on them
+	if mn.top > 0 {
+		s.PutRight(w-2, 0, fmt.Sprintf(" ▲ %d more ", mn.top), onBg(st.accent, bg))
+	}
+	if below := len(mn.items) - mn.top - n; below > 0 {
+		s.PutRight(w-2, h-1, fmt.Sprintf(" ▼ %d more ", below), onBg(st.accent, bg))
+	}
+	for i := mn.top; i < mn.top+n; i++ {
+		it := mn.items[i]
+		row := s.Sub(Rect{1, i - mn.top + 1, w - 2, 1})
 		switch {
 		case it.head:
 			label := " " + it.label + " "
@@ -188,7 +222,20 @@ func copyItems(whole bool, why string) []menuItem {
 		mk("CSV", copyCSV),
 		mk("TSV (pastes into a spreadsheet)", copyTSV),
 		mk("JSON", copyJSON),
+		mk("SQL INSERTs", copyInserts),
 	}
+}
+
+// copyInItem is the row for a column as the list of an IN: the selection's,
+// when it is of one column, else the cursor's whole.
+func copyInItem(g *grid, why string) menuItem {
+	if g.sel {
+		if _, c0, _, c1 := g.bounds(); c1 > c0 && why == "" {
+			why = "pick cells of one column"
+		}
+		return menuItem{label: "SQL IN (…)", why: why, act: func(m *Model) tea.Cmd { return m.copyGrid(copyIn, false) }}
+	}
+	return menuItem{label: "SQL IN (…) of " + g.colName(g.cur.col), why: why, act: func(m *Model) tea.Cmd { return m.copyColumnIn() }}
 }
 
 // copyHead is a copy heading, saying "transposed" while the grid is — the
@@ -216,6 +263,7 @@ func (m *Model) openGridMenu(x, y int) {
 				act: func(m *Model) tea.Cmd { return m.copyGrid(copyText, false) }},
 			heading(copyHead(g, "copy selection as")))
 		items = append(items, copyItems(false, why)...)
+		items = append(items, copyInItem(g, why))
 	} else {
 		items = append(items,
 			menuItem{label: "Copy value", key: menuKeyOf("copy"), why: why,
@@ -231,6 +279,9 @@ func (m *Model) openGridMenu(x, y int) {
 	}
 	items = append(items, heading(copyHead(g, "copy whole result as")))
 	items = append(items, copyItems(true, why)...)
+	if !g.sel {
+		items = append(items, copyInItem(g, why))
+	}
 	flipLabel := "Transpose (each row a column)"
 	if g.flip {
 		flipLabel = "Turn upright (rows across)"
@@ -324,6 +375,7 @@ func (m *Model) openCopyMenu(x, y int) {
 	g := m.grid
 	items := []menuItem{heading(copyHead(g, "copy result as"))}
 	items = append(items, copyItems(!g.sel, why)...)
+	items = append(items, copyInItem(g, why))
 	if g.sel {
 		items[0] = heading(copyHead(g, "copy selection as"))
 		items = append(items, heading(copyHead(g, "copy whole result as")))

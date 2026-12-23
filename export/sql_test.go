@@ -65,6 +65,7 @@ func TestSQLLiteral(t *testing.T) {
 		{"2026-01-02 03:04:05", "", "timestamp", my, "'2026-01-02 03:04:05'"},
 		{"2026-01-02T03:04:05Z", "", "datetime", lite, "'2026-01-02 03:04:05'"},
 		{"2026-01-02", "", "date", lite, "'2026-01-02'"},
+		{"2026-01-02", "", "date", sqlsplit.Bytdb, "'2026-01-02'::date"},
 	} {
 		raw := c.raw
 		if raw == "" {

@@ -427,7 +427,8 @@ func (m *Model) transposeGrid() tea.Cmd {
 // dbc web's rule (web/grid.go handleCopy): the plain copy (y, Y) carries
 // the values in the grid's orientation with no names, and every formatted
 // copy is export.Transpose's — names down the left, a record per column, a
-// single record as "column | value".
+// single record as "column | value". SQL is the exception: it is always of rows
+// (workspace.CopySQL).
 //
 // The piece is built, turned and rendered on the copy's command goroutine,
 // not here in Update (piece, renderCopyCmd).
@@ -435,6 +436,16 @@ func (m *Model) copyPiece(p *piece, f copyFormat) tea.Cmd {
 	if p == nil {
 		m.log(logWarn, noResult)
 		return nil
+	}
+	if form, ok := sqlForms[f]; ok {
+		ws := m.ws
+		return func() tea.Msg {
+			sql, what, err := ws.CopySQL(p.res, p.rows, p.cols, form, p.what)
+			if err != nil {
+				return clipDoneMsg{what: what, failed: err}
+			}
+			return writeClip(clip.Content{Text: sql}, what)
+		}
 	}
 	if p.flip && f == copyText {
 		what := p.what + ", transposed"

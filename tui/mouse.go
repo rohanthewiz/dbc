@@ -482,6 +482,9 @@ func (m *Model) mouseWheel(msg tea.MouseWheelMsg) tea.Cmd {
 		dx, dy = sign(dy), 0
 	}
 	if m.menu != nil {
+		if m.menu.rect.Contains(x, y) && dy != 0 {
+			m.menu.scroll(dy)
+		}
 		return nil
 	}
 	if m.modal != nil {

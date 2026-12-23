@@ -513,7 +513,7 @@ type viewReq struct {
 	Rows   *[2]int          `json:"rows"`
 	Row    bool             `json:"row"`    // the range is the cursor's whole row ("row 3")
 	Hidden int              `json:"hidden"` // columns hidden in the grid, for the words
-	Format string           `json:"format"` // "plain" (cells, tab-separated) or an export format
+	Format string           `json:"format"` // "plain" (cells, tab-separated), an export format or a workspace.SQLForm
 
 	// Transpose renders the piece on its side, as the grid shows it when
 	// transposed: one line per column, one column per row.
@@ -540,20 +540,30 @@ func (req viewReq) firstRow() int {
 // whole result picked by hand. A smaller range is just what was picked. The
 // same goes for a filter: "the result (12 of 1000 rows, filtered)".
 func (s *Server) slice(t *tab, req viewReq) (*model.Result, string, error) {
+	r, rows, what, err := s.pick(t, req)
+	if err != nil {
+		return nil, "", err
+	}
+	return workspace.Project(r, rows, req.Cols), what, nil
+}
+
+// pick is slice before the piece is made: the whole result, the piece's result
+// rows (its columns are req.Cols), and the words.
+func (s *Server) pick(t *tab, req viewReq) (r *model.Result, rows []int, what string, err error) {
 	v := t.view(req.Sort, req.Desc, req.Filter)
 	if v == nil {
-		return nil, "", badRequest("nothing to copy yet — run a query first")
+		return nil, nil, "", badRequest("nothing to copy yet — run a query first")
 	}
 	if req.Seq != v.seq {
-		return nil, "", &reqError{status: http.StatusConflict,
+		return nil, nil, "", &reqError{status: http.StatusConflict,
 			msg: "the result changed since this view was drawn — try again"}
 	}
 	if len(req.Cols) == 0 {
-		return nil, "", badRequest("no columns to copy")
+		return nil, nil, "", badRequest("no columns to copy")
 	}
 	for _, c := range req.Cols {
 		if c < 0 || c >= len(v.res.Columns) {
-			return nil, "", badRequest("no column %d in this result", c)
+			return nil, nil, "", badRequest("no column %d in this result", c)
 		}
 	}
 	if req.Rows == nil {
@@ -563,25 +573,25 @@ func (s *Server) slice(t *tab, req viewReq) (*model.Result, string, error) {
 			// surprise to the person who hid it last week
 			size += ", " + plural(req.Hidden, "column") + " hidden"
 		}
-		return workspace.Project(v.res, v.order, req.Cols), "the result (" + size + ")", nil
+		return v.res, v.order, "the result (" + size + ")", nil
 	}
 	r0, r1 := req.Rows[0], req.Rows[1]
 	if r0 < 0 || r1 < r0 || r1 >= len(v.order) {
-		return nil, "", badRequest("rows %d–%d are not in this result", r0, r1)
+		return nil, nil, "", badRequest("rows %d–%d are not in this result", r0, r1)
 	}
-	out := workspace.Project(v.res, v.order[r0:r1+1], req.Cols)
-	rows, cols := r1-r0+1, len(req.Cols)
+	rows = v.order[r0 : r1+1]
+	n, cols := len(rows), len(req.Cols)
 	switch {
 	case req.Row:
-		return out, fmt.Sprintf("row %d", r0+1), nil
-	case rows == 1 && cols == 1:
-		return out, fmt.Sprintf("%s of row %d", v.res.Columns[req.Cols[0]], r0+1), nil
+		return v.res, rows, fmt.Sprintf("row %d", r0+1), nil
+	case n == 1 && cols == 1:
+		return v.res, rows, fmt.Sprintf("%s of row %d", v.res.Columns[req.Cols[0]], r0+1), nil
 	}
-	what := fmt.Sprintf("%d×%d cells", rows, cols)
-	if (v.res.Truncated || v.filter.On()) && rows == s.shownIn(v) {
-		what += " (" + workspace.ViewSize(v.res, rows, v.filter.On()) + ")"
+	what = fmt.Sprintf("%d×%d cells", n, cols)
+	if (v.res.Truncated || v.filter.On()) && n == s.shownIn(v) {
+		what += " (" + workspace.ViewSize(v.res, n, v.filter.On()) + ")"
 	}
-	return out, what, nil
+	return v.res, rows, what, nil
 }
 
 // formatNames are how a copy's format reads in the log — the TUI's words.
@@ -610,6 +620,21 @@ func (s *Server) handleCopy(ctx rweb.Context) error {
 	var req viewReq
 	if err = decode(ctx, &req); err != nil {
 		return fail(ctx, err)
+	}
+	if form := workspace.SQLForm(req.Format); form == workspace.SQLIn || form == workspace.SQLInserts {
+		// of the rows whichever way the grid is turned
+		r, rows, what, err := s.pick(t, req)
+		if err != nil {
+			return fail(ctx, err)
+		}
+		if form == workspace.SQLIn && req.Rows == nil {
+			what = r.Columns[req.Cols[0]] + " of " + what
+		}
+		sql, what, err := t.ws.CopySQL(r, rows, req.Cols, form, what)
+		if err != nil {
+			return fail(ctx, badRequest("%s", err))
+		}
+		return ok(ctx, copyOut{Text: sql, What: what})
 	}
 	r, what, err := s.slice(t, req)
 	if err != nil {

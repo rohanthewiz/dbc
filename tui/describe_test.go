@@ -69,3 +69,40 @@ func TestColumnsSayWhatTheyAre(t *testing.T) {
 		key(t, m, "esc")
 	}
 }
+
+// The copies as SQL: a row picked by its number as an INSERT, the cursor's column
+// or the picked cells of one as an IN, of the rows also when the grid is turned.
+func TestCopyAsSQL(t *testing.T) {
+	for _, size := range [][2]int{{100, 30}, {80, 24}} {
+		m := newTestModel(t)
+		resize(t, m, size[0], size[1])
+		petsWithOwners(t, m)
+		pick := func(label, want, says string) {
+			t.Helper()
+			key(t, m, "c")
+			pickMenu(t, m, label)
+			if got := lastClip(t).Text; got != want {
+				t.Errorf("%v, %s: %q, want %q", size, label, got, want)
+			}
+			if !strings.Contains(logText(m), "copied "+says) {
+				t.Errorf("%v, %s: no %q in\n%s", size, label, says, logText(m))
+			}
+		}
+		key(t, m, "right")
+		pick("SQL IN (…) of owner_id", "IN (7)", "owner_id of the result (2 rows) as IN (…), 1 value, NULLs left out")
+		key(t, m, "t")
+		pick("SQL INSERTs", "INSERT INTO pets (id, owner_id, name) VALUES (1, 7, 'Tom, who has a long name');\n"+
+			"INSERT INTO pets (id, owner_id, name) VALUES (2, NULL, 'Kit');\n", "the result (2 rows) as INSERTs into pets")
+		key(t, m, "t")
+		m.grid.moveTo(0, 0, false)
+		m.grid.moveTo(1, 0, true)
+		pick("SQL IN (…)", "IN (1, 2)", "2×1 cells as IN (…), 2 values")
+		m.grid.moveTo(1, 1, true)
+		key(t, m, "c")
+		x, y := findText(t, frame(m), "SQL IN (…)")
+		click(t, m, x, y)
+		if !strings.Contains(logText(m), "pick cells of one column") {
+			t.Errorf("%v: two columns as one IN: %s", size, logText(m))
+		}
+	}
+}

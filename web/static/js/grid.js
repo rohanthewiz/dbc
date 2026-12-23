@@ -956,17 +956,20 @@
     ["CSV", "csv"],
     ["TSV (pastes into a spreadsheet)", "tsv"],
     ["JSON", "json"],
+    ["SQL INSERTs", "sql-inserts"],
   ];
 
   // copy renders a piece of the grid on the server and puts it on the
   // clipboard. scope: "sel" (the range, or the cursor's cell), "row" (the
-  // cursor's row), "whole" (every row, visible columns). format "plain" is
+  // cursor's row), "col" (every row of its column), "whole" (every row,
+  // visible columns). format "plain" is
   // the y key's copy: values, tab-separated, no header.
   function copy(format, scope) {
     if (!g.seq || !g.total && scope !== "whole") { dbc.tell("warn", NO_RESULT); return; }
     // transpose: the piece comes back on its side, as the grid shows it
     const req = { seq: g.seq, sort: g.sort, desc: g.desc, filter: g.filter || {}, format, hidden: g.hidden.size, transpose: g.flip };
     if (scope === "whole") req.cols = g.vis.slice();
+    else if (scope === "col") req.cols = [g.vis[g.cur.col]];
     else if (scope === "row") { req.cols = g.vis.slice(); req.rows = [g.cur.row, g.cur.row]; req.row = true; }
     else {
       const [r0, c0, r1, c1] = bounds();
@@ -1103,13 +1106,21 @@
   const why = () => (g.seq ? "" : NO_RESULT);
   const copyItems = (scope) => FORMATS.map(([label, f]) => ({ label, why: why(), act: () => copy(f, scope) }));
 
+  // inItem is the row for a column as the list of an IN: the selection's, when
+  // it is of one column, else the cursor's whole.
+  function inItem() {
+    if (!g.sel) return { label: "SQL IN (…) of " + (g.cols[g.vis[g.cur.col]] || "a column"), why: why(), act: () => copy("sql-in", "col") };
+    const [, c0, , c1] = bounds();
+    return { label: "SQL IN (…)", why: why() || (c1 > c0 ? "pick cells of one column" : ""), act: () => copy("sql-in", "sel") };
+  }
+
   // gridMenu is the results pane's context menu — the TUI's, row for row.
   function gridMenu(x, y) {
     const items = [];
     if (g.sel) {
       const [r0, c0, r1, c1] = bounds();
       items.push({ label: "Copy " + (r1 - r0 + 1) + "×" + (c1 - c0 + 1) + " cells", key: "y", why: why(), act: () => copy("plain", "sel") },
-        { head: g.flip ? "copy selection, transposed, as" : "copy selection as" }, ...copyItems("sel"));
+        { head: g.flip ? "copy selection, transposed, as" : "copy selection as" }, ...copyItems("sel"), inItem());
     } else {
       items.push({ label: "Copy value", key: "y", why: why(), act: () => copy("plain", "sel") },
         { label: "Copy row", key: dbc.commands.keyOf("copy-row"), why: why(), act: () => copy("plain", "row") },
@@ -1117,7 +1128,7 @@
       const go = refHere();
       if (go) items.push({ label: "Go to " + go.label, key: dbc.commands.keyOf("go-ref"), why: go.why, act: follow });
     }
-    items.push({ head: wholeHead() }, ...copyItems("whole"),
+    items.push({ head: wholeHead() }, ...copyItems("whole"), ...(g.sel ? [] : [inItem()]),
       { head: "" }, { label: "Find…", key: dbc.commands.keyOf("find-cell"), why: why(), act: openFind },
       { label: "Sort by this column", why: why(), act: () => sortBy(g.cur.col) },
       ...columnItems(),
@@ -1165,10 +1176,11 @@
   // copyMenuAt is the ⧉ Copy dropdown: the selection when there is one,
   // and the whole result.
   function copyMenuAt(x, y) {
-    const items = g.sel ? [{ head: g.flip ? "copy selection, transposed, as" : "copy selection as" }, ...copyItems("sel"),
+    const items = g.sel ? [{ head: g.flip ? "copy selection, transposed, as" : "copy selection as" }, ...copyItems("sel"), inItem(),
       { head: wholeHead() }]
       : [{ head: g.flip ? "copy result, transposed, as" : "copy result as" }];
     items.push(...copyItems("whole"));
+    if (!g.sel) items.push(inItem());
     dbc.menu.open(x, y, items);
   }
 

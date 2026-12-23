@@ -61,3 +61,35 @@ func TestDescribeAndFollow(t *testing.T) {
 		t.Errorf("followed to %+v", pg)
 	}
 }
+
+// The page's copies as SQL are of the view's rows and columns.
+func TestCopyAsSQL(t *testing.T) {
+	e := newTestEnv(t)
+	id, s := e.connected()
+	e.runAndWait(id, s, "SELECT id, name, age FROM cats ORDER BY id LIMIT 3")
+	seq := e.page(id, "n=3").Seq
+	get := func(body string, status int) (string, string) {
+		t.Helper()
+		env := e.api("POST", "/api/v1/ws/"+id+"/copy", fmt.Sprintf(`{"seq":%d,"transpose":true,%s}`, seq, body), status)
+		if status != 200 {
+			return "", env.Error
+		}
+		out := decodeData[copyOut](t, env)
+		return out.Text, out.What
+	}
+	names := func(desc bool) []string {
+		var out []string
+		for _, row := range e.page(id, fmt.Sprintf("n=3&sort=0&desc=%t", desc)).Cells {
+			out = append(out, "'"+*row[1]+"'")
+		}
+		return out
+	}
+	up := names(false)
+	if text, what := get(`"sort":0,"desc":true,"cols":[1],"format":"sql-in"`, 200); text != "IN ("+up[2]+", "+up[1]+", "+up[0]+")" || what != "name of the result (3 rows) as IN (…), 3 values" {
+		t.Errorf("%s, %s", text, what)
+	}
+	if text, what := get(`"sort":-1,"cols":[1,0],"rows":[1,1],"row":true,"format":"sql-inserts"`, 200); text != "INSERT INTO cats (name, id) VALUES ("+up[1]+", 2);\n" || what != "row 2 as INSERTs into cats" {
+		t.Errorf("%s, %s", text, what)
+	}
+	get(`"sort":-1,"cols":[7],"format":"sql-in"`, 400)
+}

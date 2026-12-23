@@ -9,6 +9,7 @@ import (
 	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/export"
 	"github.com/rohanthewiz/dbc/model"
+	"github.com/rohanthewiz/dbc/workspace"
 )
 
 // Copying out of dbc.
@@ -40,7 +41,12 @@ const (
 	copyTSV
 	copyJSON
 	copyAligned // the aligned plain-text table, export's "text" format
+	copyInserts // rows as INSERTs
+	copyIn      // a column as an IN's list
 )
+
+// sqlForms are the formats that are written as SQL (workspace.CopySQL).
+var sqlForms = map[copyFormat]workspace.SQLForm{copyInserts: workspace.SQLInserts, copyIn: workspace.SQLIn}
 
 // copyFormatFor maps an export format onto the copy that renders it.
 func copyFormatFor(f export.Format) copyFormat {
@@ -93,6 +99,17 @@ type clipDoneMsg struct {
 // — as the grid shows it, so transposed it comes out on its side.
 func (m *Model) copyGrid(f copyFormat, whole bool) tea.Cmd {
 	return m.copyPiece(m.grid.selectedPiece(whole), f)
+}
+
+// copyColumnIn copies the cursor's column, every row of it, as an IN's list.
+func (m *Model) copyColumnIn() tea.Cmd {
+	g := m.grid
+	p := g.selectedPiece(true)
+	if p != nil {
+		p.what = g.colName(g.cur.col) + " of " + p.what
+		p.cols = []int{g.resultCol(g.cur.col)}
+	}
+	return m.copyPiece(p, copyIn)
 }
 
 // copyRow copies the cursor's row (Y), as the grid shows it.

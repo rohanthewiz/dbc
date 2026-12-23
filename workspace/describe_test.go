@@ -129,8 +129,9 @@ func describeOn(t *testing.T, w *Workspace, q string, prefix string) {
 	}
 }
 
-// literalsOn reads each value back by its literal: a WHERE with it finds the
-// one row it came from.
+// literalsOn reads each value back by its literal: a WHERE with it, and one with
+// the IN copied of its column, find the one row it came from. Then it takes the
+// row away and has the INSERT copied of it make it again.
 func literalsOn(t *testing.T, w *Workspace, table, columns, values string) {
 	run(t, w, "DROP TABLE IF EXISTS "+table)
 	defer run(t, w, "DROP TABLE IF EXISTS "+table)
@@ -143,7 +144,31 @@ func literalsOn(t *testing.T, w *Workspace, table, columns, values string) {
 		if ev.Err != nil || len(ev.Result.Rows) != 1 {
 			t.Errorf("%s (%s) %q as %s: %v, %v", name, r.Types[c], r.Rows[0][c], lit, ev.Err, ev.Result)
 		}
+		in, _, err := w.CopySQL(r, []int{0}, []int{c}, SQLIn, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ev = run(t, w, "SELECT "+name+" FROM "+table+" WHERE "+name+" "+in); ev.Err != nil || len(ev.Result.Rows) != 1 {
+			t.Errorf("%s %s: %v, %v", name, in, ev.Err, ev.Result)
+		}
 	}
+	ins, _, err := w.CopySQL(r, []int{0}, seq(len(r.Columns)), SQLInserts, "the row")
+	if err != nil {
+		t.Fatal(err)
+	}
+	each(t, w, "DELETE FROM "+table, strings.TrimSuffix(ins, ";\n"))
+	if again := each(t, w, "SELECT * FROM "+table).Result; len(again.Rows) != 1 || !slices.Equal(again.Rows[0], r.Rows[0]) {
+		t.Errorf("%s\nmade %q\nof   %q", ins, again.Rows, r.Rows)
+	}
+}
+
+// seq is 0, 1, … n-1.
+func seq(n int) []int {
+	s := make([]int, n)
+	for i := range s {
+		s[i] = i
+	}
+	return s
 }
 
 func TestDescribe(t *testing.T) {
@@ -160,8 +185,8 @@ func TestLiteralsReadBack(t *testing.T) {
 	})
 	t.Run("bytdb", func(t *testing.T) {
 		literalsOn(t, engineWorkspace(t, "bytdb", t.TempDir()+"/x.bdb"), "vals",
-			"i INT PRIMARY KEY, t TEXT, yes BOOL, ts TIMESTAMPTZ, f FLOAT8",
-			`9007199254740993, E'it''s \\ here', TRUE, '2026-01-02T03:04:05Z', 0.1`)
+			"i INT PRIMARY KEY, t TEXT, yes BOOL, ts TIMESTAMPTZ, dy DATE, u UUID, f FLOAT8",
+			`9007199254740993, E'it''s \\ here', TRUE, '2026-01-02T03:04:05Z', '2026-01-02', 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', 0.1`)
 	})
 }
 

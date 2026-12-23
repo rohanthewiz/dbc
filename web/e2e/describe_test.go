@@ -46,6 +46,18 @@ func columnsExplained(t *testing.T, e *env, p *rod.Page) {
 	}
 	shot(t, p, "columns")
 
+	// its rows and a column as SQL (N-366)
+	copied := func(label, want string) {
+		t.Helper()
+		rightClick(t, p, "#grid .gb .gr:nth-child(1) .gc:nth-child(3)")
+		waitFor(t, p, "the grid's menu", `() => !!document.querySelector(".menu")`)
+		menuPick(t, p, label)
+		waitFor(t, p, label+" on the clipboard", `(w) => navigator.clipboard.readText().then((s) => s === w)`, want)
+	}
+	copied("SQL IN (…) of owner_id", "IN (7)")
+	waitFor(t, p, "what was copied, said", `() => document.body.textContent.includes("copied owner_id of the result (2 rows) as IN (…), 1 value, NULLs left out")`)
+	copied("SQL INSERTs", "INSERT INTO pets (id, owner_id, name, nxt) VALUES (1, 7, 'Tom', 2);\nINSERT INTO pets (id, owner_id, name, nxt) VALUES (2, NULL, 'Kit', 3);\n")
+
 	// by its key, and back
 	at := gridSeq(t, p)
 	clickSel(t, p, "#grid .gb .gr:nth-child(1) .gc:nth-child(3)", proto.InputMouseButtonLeft)

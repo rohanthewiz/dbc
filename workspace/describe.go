@@ -102,23 +102,19 @@ func (w *Workspace) Describe(r *model.Result) (cols []ColInfo, ready bool) {
 	return cols, ready
 }
 
-// sourceOf is r's one table, by the schema at hand. A result of another
-// connection (a script's) or of no SELECT from one table has none, and is as
-// described as it will ever be.
+// sourceOf is r's one table, by the schema at hand, which a result of another
+// connection (a script's) has none of. ready is false when there will be one.
 func (w *Workspace) sourceOf(r *model.Result) (src sqlcomplete.Source, sc *erd.Schema, ready bool) {
 	w.mu.Lock()
 	c, ok := w.compl, r.Conn == w.active && w.active != "" && !w.unread && !r.Transposed
 	have := c.conn == w.active && c.gen == w.complGen && c.loading == nil
 	w.mu.Unlock()
-	if !ok {
-		return src, nil, true
-	}
 	cc, _ := w.cfg.ConnByName(r.Conn)
-	if have {
+	if ok && have {
 		sc = c.schema // nil after a load that failed, which completion tries again in its time
 	}
 	src, one := sqlcomplete.SourceOf(r.Query, r.Columns, sc, c.path, cc.Driver)
-	return src, sc, have || !one
+	return src, sc, !ok || have || !one
 }
 
 // relOf is the foreign key out of src's table that its column is part of, nil

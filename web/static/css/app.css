@@ -784,11 +784,11 @@ body.side-dragging { cursor: col-resize; user-select: none; }
   white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .hc-sql .hc-more { color: var(--muted); font-style: italic; }
-.hcard .hl-k { color: var(--accent); font-weight: 700; }
-.hcard .hl-s, .hcard .hl-n { color: var(--warn); }
-.hcard .hl-c { color: var(--muted); font-style: italic; }
-.hcard .hl-i { text-decoration: underline; }
-.hcard .hl-p { color: var(--err); }
+.hcard .hl-k, .hpane .hl-k { color: var(--accent); font-weight: 700; }
+.hcard .hl-s, .hpane .hl-s, .hcard .hl-n { color: var(--warn); }
+.hcard .hl-c, .hpane .hl-c { color: var(--muted); font-style: italic; }
+.hcard .hl-i, .hpane .hl-i { text-decoration: underline; }
+.hcard .hl-p, .hpane .hl-p { color: var(--err); }
 /* a mark's meaning: the glyph in the strip's own color for it, so the
    card and the tab it describes agree */
 .hc-note { display: flex; gap: 6px; color: var(--muted); }
@@ -858,6 +858,31 @@ button.primary { border-color: var(--accent); }
 .hlist li:hover { background: var(--panel2); }
 .hlist li.cur { background: var(--sel); }
 .hwhen { color: var(--muted); flex: none; }
+/* the history: the list, and beside it the whole of the statement under the
+   cursor (below it where there is no room beside) */
+.modal.hist { width: min(1180px, calc(100vw - 32px)); }
+.hbar { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.hbar button { min-height: 24px; }
+.hbody { display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 11fr); gap: 12px; height: 55vh; min-height: 0; }
+.hbody .hlist { max-height: none; }
+.hbody .hsql { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hmark, .hstar { width: 1.2ch; flex: none; }
+.hstar { color: var(--accent); }
+.hbody .hlist li { gap: 6px; }
+.hmark.err, .hfacts .err, .herr, .mfoot .hint.bad { color: var(--err); }
+.hmark.warn, .hfacts .warn { color: var(--warn); }
+.hfacts .ok { color: var(--accent); }
+.hpane { overflow: auto; border-left: 1px solid var(--line); padding-left: 12px; min-width: 0; }
+.hpane:focus-visible { outline: 1px solid var(--accent); }
+.hpane p { margin: 0 0 6px; font-size: 12px; overflow-wrap: anywhere; }
+.hfacts, .hvals { color: var(--muted); }
+.hpane pre { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+@media (max-width: 700px) {
+  .hbody { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+  .hpane { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 8px; }
+  .modal.hist .mfoot { flex-wrap: wrap; }
+  .hbody .hconn { display: none; } /* the pane says it */
+}
 /* the snippets dialog (snippets.js): the history picker's list, a mark
    column (⇲ uses the selection, ⚠ does not parse), the body of the row
    under the cursor below it, and the edit form */

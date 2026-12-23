@@ -370,7 +370,7 @@ func (m *Model) runEditor(all bool, ans workspace.Answers) tea.Cmd {
 				return m.runEditor(all, workspace.Answers{Values: vals})
 			})
 		} else {
-			m.askRun(r.Ask, all, ans)
+			m.askRun(r.Ask, ans, func(m *Model, ans workspace.Answers) tea.Cmd { return m.runEditor(all, ans) })
 		}
 		return nil
 	}
@@ -380,8 +380,9 @@ func (m *Model) runEditor(all bool, ans workspace.Answers) tea.Cmd {
 // askRun puts a run's question in a menu over the editor, as the other
 // confirms are (a rerun's, a closed tab's): the statements as headings,
 // then Cancel under the cursor, so Enter pressed twice runs nothing. Any
-// other key closes it, which is a no too.
-func (m *Model) askRun(a *workspace.Ask, all bool, ans workspace.Answers) {
+// other key closes it, which is a no too. yes goes on with ans and the yes
+// in it.
+func (m *Model) askRun(a *workspace.Ask, ans workspace.Answers, yes func(m *Model, ans workspace.Answers) tea.Cmd) {
 	fit := func(s string) string { return truncate(s, max(m.w-10, 20)) }
 	ans.OK = a.Key // what "Run it" answers
 	items := []menuItem{heading(fit(a.Title))}
@@ -396,7 +397,7 @@ func (m *Model) askRun(a *workspace.Ask, all bool, ans workspace.Answers) {
 			m.setStatus("not run")
 			return nil
 		}},
-		menuItem{label: a.Yes, act: func(m *Model) tea.Cmd { return m.runEditor(all, ans) }},
+		menuItem{label: a.Yes, act: func(m *Model) tea.Cmd { return yes(m, ans) }},
 		heading(fit(a.Hint)))
 	m.openMenu(m.lay.editor.X+3, m.lay.editor.Y+2, items)
 }

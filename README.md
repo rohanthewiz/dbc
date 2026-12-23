@@ -1601,11 +1601,23 @@ server.
 
 ### Query history
 
-Every statement you run is recorded. `Ctrl+P` opens the history newest first;
-type to filter it — over the SQL and the connection name — `↑`/`↓` to pick,
-and `Enter` drops the statement into the editor at the cursor. It is *not* run:
-a recalled query can be edited first, which is usually why you went looking
-for it.
+Every statement you run is recorded, with how it ended: the rows and the time,
+or the error. `Ctrl+P` opens the history newest first, with the whole of the
+statement under the cursor beside the list (below it in a narrow window). `✖`
+marks one that failed, `■` one that was stopped, `–` one that never ran.
+
+| Key | Does |
+| --- | --- |
+| type | keeps what has every word you typed, in the SQL, the connection's name, a parameter's value or the error; `failed` and `stopped` find those that did |
+| `↑` `↓` | pick; with `Shift`, scroll a long statement |
+| `Enter` | drops the statement into the editor at the cursor. It is *not* run: a recalled query can be edited first, which is usually why you went looking for it |
+| `Ctrl+R` (`dbc web`: `Ctrl+Enter`) | runs it again, with the values it had, in a result tab of its own beside what is on screen |
+| `Ctrl+S` | stars it, or takes the star away |
+| `Tab` · `Shift+Tab` | this database or every one · only the starred ones |
+
+Each has a button too. Running again asks what a run from the editor
+[asks](#asking-before-a-risky-statement), and only runs a statement on the
+database it ran on before: one of another database can be inserted, not run.
 
 The history is one list, but it opens on **this database**: the statements
 run on the database the editor is connected to — the same idea of "database"
@@ -1613,18 +1625,20 @@ the consoles use, so two connection names onto one database share it, and a
 `<conn>/<database>` has its own. `Tab` (or the `● app · ○ all` chip beside
 the filter) widens it to every database and back, keeping what you typed. A
 database with no history yet opens on all of them. `dbc web`'s `Ctrl+P` does
-the same for the query tab's database (the scope button in its footer, or
+the same for the query tab's database (the scope button over its list, or
 `Tab`). Statements recorded by a dbc from before this was kept belong to no
 database, and show only under "all".
 
 Each statement of a multi-statement run is recorded on its own, so any one of
 them is recallable. A statement identical to the one before it on the same
-database is not recorded twice, and the app's own catalog query (`Ctrl+T`)
-never is.
+database is not recorded twice (the entry says how the last run went), and the
+app's own catalog query (`Ctrl+T`) never is.
 
 History lives in `~/.config/dbc/history.jsonl` — one JSON object per line, so
 multi-line SQL comes back exactly as it was written — capped at the last 500
-entries and readable only by you. Delete the file to forget everything.
+entries, besides the starred ones, which stay, and readable only by you. How a
+statement ended, and a star, are lines of their own after it, which an older dbc
+passes over. Delete the file to forget everything.
 
 ### Consoles and multi-statement buffers
 

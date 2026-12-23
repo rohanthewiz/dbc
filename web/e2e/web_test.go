@@ -59,6 +59,7 @@ func TestWeb(t *testing.T) {
 		{"share a result with the assistant", shareWithAssistant},
 		{"send the plan to the assistant", sendPlanToChat},
 		{"history scoped to the database", historyScope},
+		{"the history has the whole statement", historyDialog},
 		{"disconnect and reconnect", disconnect},
 		{"refresh a connection", refreshConn},
 		{"sidebar sections: tables, views, routines", sidebarSections},
@@ -1098,7 +1099,7 @@ func historyScope(t *testing.T, _ *env, p *rod.Page) {
 	  const r = (`+rows+`)();
 	  return r.includes("only on lite2") && !r.includes("FROM cats");
 	}`)
-	p.MustElement(".mfoot button.linkish").MustClick()
+	p.MustElement("#h-scope").MustClick()
 	waitFor(t, p, "every database's statements", `() => {
 	  const r = (`+rows+`)();
 	  return r.includes("only on lite2") && r.includes("FROM cats");

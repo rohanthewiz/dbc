@@ -87,6 +87,9 @@ func (v stmtValues) String() string {
 	return strings.Join(out, ", ")
 }
 
+// ValuesText is a history entry's values as a line shows them.
+func ValuesText(v map[string]string) string { return stmtValues(v).String() }
+
 // valuesFor is the values of each of stmts, in order, out of ans, or the
 // question for them when any is missing. yes is the form's button. nil and nil
 // when no statement has a parameter.

@@ -13,8 +13,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -61,6 +63,95 @@ type Entry struct {
 	// "" means "database unknown": such an entry shows only under "all
 	// databases", never under a database it might not belong to.
 	DB string `json:"db,omitempty"`
+	// Values are what the statement's parameters were given, by name, so
+	// that running it again is running the same (workspace/params.go).
+	Values map[string]string `json:"values,omitempty"`
+	// Result is how it ended, nil for a statement that has not (or whose dbc
+	// died under it) and for one recorded before this field.
+	Result *HistoryResult `json:"result,omitempty"`
+	// Star keeps the statement: the trim passes over it.
+	Star bool `json:"star,omitempty"`
+}
+
+// The states a run ends in.
+const (
+	RanOK      = "ok"
+	RanFailed  = "failed"
+	RanStopped = "stopped"
+	NotRun     = "not run" // refused, or after the one its run failed on
+)
+
+// HistoryResult is how a statement's last run ended.
+type HistoryResult struct {
+	State string        `json:"state"`
+	Took  time.Duration `json:"took,omitempty"` // nanoseconds
+	Rows  int64         `json:"rows,omitempty"` // read, or with Exec changed
+	Exec  bool          `json:"exec,omitempty"`
+	Cut   bool          `json:"cut,omitempty"` // there were more rows than were read
+	Err   string        `json:"err,omitempty"`
+	// At is when that run was, if it was not the first: a statement run over
+	// and over is one entry (Record), and says how the last time went.
+	At time.Time `json:"at,omitzero"`
+}
+
+// histMaxErr caps the error an entry keeps: the start is what tells one error
+// from another.
+const histMaxErr = 500
+
+// Ran is when the entry's last run was.
+func (e Entry) Ran() time.Time {
+	if e.Result != nil && !e.Result.At.IsZero() {
+		return e.Result.At
+	}
+	return e.At
+}
+
+// cutNote starts the comment cutSQL leaves.
+const cutNote = "\n-- … cut here: the statement was "
+
+// Whole reports whether the entry has all of its statement. One that cutSQL cut
+// must not be run: what is left of an UPDATE may well end before its WHERE.
+func (e Entry) Whole() bool { return !strings.Contains(e.SQL, cutNote) }
+
+// EntryID names an entry: when it was recorded, and on which connection. It is
+// what an entry's line in the file has always had, so old ones have a name too.
+type EntryID struct {
+	At   time.Time `json:"at"`
+	Conn string    `json:"conn"`
+}
+
+// ID is e's name.
+func (e Entry) ID() EntryID { return EntryID{At: e.At, Conn: e.Conn} }
+
+// amendment is a line of the file about an entry before it, by its name: how it
+// ended, or its star. The file is appended to and never
+// rewritten in between, so what is learnt later has a line of its own; the trim
+// folds them together. It has no SQL, for which an older dbc skips the line.
+type amendment struct {
+	EntryID
+	Result *HistoryResult `json:"result,omitempty"`
+	Star   *bool          `json:"star,omitempty"`
+}
+
+// apply writes a's news into e.
+func (a amendment) apply(e *Entry) {
+	if a.Result != nil {
+		e.Result = a.Result
+	}
+	if a.Star != nil {
+		e.Star = *a.Star
+	}
+}
+
+// find is the index of id's entry in es, -1 for none. The one asked for is
+// nearly always among the last.
+func find(es []Entry, id EntryID) int {
+	for i := len(es) - 1; i >= 0; i-- {
+		if es[i].At.Equal(id.At) && es[i].Conn == id.Conn {
+			return i
+		}
+	}
+	return -1
 }
 
 // History is the statements the user has run, oldest first, backed by a
@@ -100,11 +191,12 @@ func LoadHistory(path string) *History {
 	if path == "" {
 		return h
 	}
-	entries, skipped := readHistory(path)
+	entries, skipped, amended := readHistory(path)
 	h.entries = entries
-	// past the cap, or holding a line too long to load: rewrite the file
-	// as what loaded, so the next start reads neither
-	if len(h.entries) > histMax || skipped {
+	// past the cap, or holding a line too long to load, or as many amendments
+	// as entries can be: rewrite the file as what loaded, so the next start
+	// reads none of them
+	if len(trimmed(entries)) < len(entries) || skipped || amended > histMax {
 		h.trim()
 	}
 	return h
@@ -113,11 +205,12 @@ func LoadHistory(path string) *History {
 // readHistory reads the entries of the history file at path, skipping lines
 // that do not parse, hold no SQL, or run past histMaxLine; skipped reports
 // whether it skipped one for its length, which the file is then rewritten
-// without (LoadHistory).
-func readHistory(path string) (out []Entry, skipped bool) {
+// without (LoadHistory). amended counts the lines about an entry before them,
+// which are applied to it.
+func readHistory(path string) (out []Entry, skipped bool, amended int) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, false
+		return nil, false, 0
 	}
 	defer f.Close()
 
@@ -127,12 +220,18 @@ func readHistory(path string) (out []Entry, skipped bool) {
 		skipped = skipped || long
 		if !long && len(line) > 0 {
 			var e Entry
+			var a amendment
 			if json.Unmarshal(line, &e) == nil && strings.TrimSpace(e.SQL) != "" {
 				out = append(out, e)
+			} else if json.Unmarshal(line, &a) == nil && (a.Result != nil || a.Star != nil) {
+				amended++
+				if i := find(out, a.EntryID); i >= 0 {
+					a.apply(&out[i])
+				}
 			}
 		}
 		if err != nil {
-			return out, skipped // io.EOF, or a read error: what was read stands
+			return out, skipped, amended // io.EOF, or a read error: what was read stands
 		}
 	}
 }
@@ -169,7 +268,7 @@ func cutSQL(sql string) string {
 	for n > 0 && !utf8.RuneStart(sql[n]) {
 		n--
 	}
-	return sql[:n] + fmt.Sprintf("\n-- … cut here: the statement was %d bytes, and history keeps the first %d", len(sql), n)
+	return sql[:n] + fmt.Sprintf(cutNote+"%d bytes, and history keeps the first %d", len(sql), n)
 }
 
 // Add records a statement, unless it repeats the one just recorded — running
@@ -187,28 +286,110 @@ func (h *History) Add(conn, sql string, at time.Time) error {
 // database and then on another is two entries, or the second database's
 // scoped history would be missing a statement that ran on it.
 func (h *History) AddEntry(e Entry) error {
+	_, err := h.Record(e)
+	return err
+}
+
+// Record is AddEntry, returning the entry's name; for a repeat, the name of the
+// entry it repeats. The values are part of what is repeated: the same statement
+// of another customer is another question.
+func (h *History) Record(e Entry) (EntryID, error) {
 	e.SQL = cutSQL(strings.TrimSpace(e.SQL))
 	if e.SQL == "" {
-		return nil
+		return e.ID(), nil
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if n := len(h.entries); n > 0 && h.entries[n-1].SQL == e.SQL && h.entries[n-1].DB == e.DB {
-		return nil
+	if n := len(h.entries); n > 0 {
+		if l := h.entries[n-1]; l.SQL == e.SQL && l.DB == e.DB && maps.Equal(l.Values, e.Values) {
+			return l.ID(), nil
+		}
+	}
+	// two in one tick of the clock would have one name
+	for find(h.entries, e.ID()) >= 0 {
+		e.At = e.At.Add(time.Nanosecond)
 	}
 	h.entries = append(h.entries, e)
-	return h.appendLine(e)
+	return e.ID(), h.appendLines(e)
 }
 
-// appendLine writes one entry to the file, creating it user-only: a query
+// Finished is how the run of one entry ended.
+type Finished struct {
+	ID     EntryID   // from Record
+	Ran    time.Time // when this run began
+	Result HistoryResult
+}
+
+// Finish records how entries' runs ended, in one write: a run of a thousand
+// statements ends once.
+func (h *History) Finish(fs ...Finished) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var lines []any
+	for _, f := range fs {
+		i := find(h.entries, f.ID)
+		if i < 0 {
+			continue
+		}
+		r := f.Result
+		if r.State == NotRun && h.entries[i].Result != nil {
+			continue // a repeat that was refused: it did run before
+		}
+		r.Err = cutErr(r.Err)
+		if e := h.entries[i]; f.Ran.Sub(e.At) > time.Second { // a repeat, not the moment between the two
+			r.At = f.Ran
+		}
+		a := amendment{EntryID: f.ID, Result: &r}
+		a.apply(&h.entries[i])
+		lines = append(lines, a)
+	}
+	return h.appendLines(lines...)
+}
+
+// SetStar stars id's entry, or takes its star away; false when there is none.
+func (h *History) SetStar(id EntryID, on bool) (bool, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	i := find(h.entries, id)
+	if i < 0 {
+		return false, nil
+	}
+	a := amendment{EntryID: h.entries[i].ID(), Star: &on}
+	a.apply(&h.entries[i])
+	return true, h.appendLines(a)
+}
+
+// Find is id's entry.
+func (h *History) Find(id EntryID) (Entry, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if i := find(h.entries, id); i >= 0 {
+		return h.entries[i], true
+	}
+	return Entry{}, false
+}
+
+// cutErr keeps the head of a long error, on a rune boundary.
+func cutErr(s string) string {
+	if len(s) <= histMaxErr {
+		return s
+	}
+	n := histMaxErr
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n] + "…"
+}
+
+// appendLines writes lines to the file, creating it user-only: a query
 // history accumulates real values as surely as the scratchpad does.
 //
 // The append holds the file's lock (lockFile), which another process's
 // trim holds too: without it, a dbc web appending while a TUI starts up and
 // trims would write into the file the trim is about to rename away, and
 // the entry would be gone.
-func (h *History) appendLine(e Entry) error {
-	if h.path == "" {
+func (h *History) appendLines(lines ...any) error {
+	if h.path == "" || len(lines) == 0 {
 		return nil
 	}
 	if err := os.MkdirAll(filepath.Dir(h.path), 0o755); err != nil {
@@ -225,14 +406,41 @@ func (h *History) appendLine(e Entry) error {
 	}
 	defer f.Close()
 
-	bs, err := json.Marshal(e)
-	if err != nil {
-		return serr.Wrap(err)
+	var out []byte
+	for _, l := range lines {
+		bs, err := json.Marshal(l)
+		if err != nil {
+			return serr.Wrap(err)
+		}
+		out = append(append(out, bs...), '\n')
 	}
-	if _, err = f.Write(append(bs, '\n')); err != nil {
+	if _, err = f.Write(out); err != nil {
 		return serr.Wrap(err, "path", h.path)
 	}
 	return nil
+}
+
+// trimmed is es without the oldest past histMax, but for those starred, which
+// are not counted either: a star is to keep a statement.
+func trimmed(es []Entry) []Entry {
+	n := 0
+	for _, e := range es {
+		if !e.Star {
+			n++
+		}
+	}
+	if n <= histMax {
+		return es
+	}
+	out := make([]Entry, 0, len(es)-(n-histMax))
+	for _, e := range es {
+		if e.Star {
+			out = append(out, e)
+		} else if n--; n < histMax {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // trim cuts the file back to its newest histMax entries — at load time,
@@ -250,20 +458,14 @@ func (h *History) trim() {
 	if h.path == "" {
 		return
 	}
-	keep := func(es []Entry) []Entry {
-		if len(es) > histMax {
-			return es[len(es)-histMax:]
-		}
-		return es
-	}
-	h.entries = keep(h.entries)
+	h.entries = trimmed(h.entries)
 	lock, err := lockFile(h.path)
 	if err != nil {
 		return
 	}
 	defer func() { _ = lock.Close() }()
-	again, _ := readHistory(h.path)
-	h.entries = keep(again)
+	again, _, _ := readHistory(h.path)
+	h.entries = trimmed(again)
 	var sb strings.Builder
 	for _, e := range h.entries {
 		bs, err := json.Marshal(e)
@@ -294,21 +496,35 @@ func (h *History) Empty() bool {
 	return len(h.entries) == 0
 }
 
-// MatchHistory keeps the entries whose SQL or connection name holds q,
-// case-insensitively. An empty query keeps everything.
+// MatchHistory keeps the entries that hold every word of q, case-insensitively,
+// each anywhere in the SQL, the connection's name, a parameter's value, the
+// error, or the word for how it ended: "orders failed" is the statements on
+// orders that did. An empty query keeps everything.
 func MatchHistory(entries []Entry, q string) []Entry {
-	q = strings.ToLower(strings.TrimSpace(q))
-	if q == "" {
+	words := strings.Fields(strings.ToLower(q))
+	if len(words) == 0 {
 		return entries
 	}
 	out := make([]Entry, 0, len(entries))
 	for _, e := range entries {
-		if strings.Contains(strings.ToLower(e.SQL), q) ||
-			strings.Contains(strings.ToLower(e.Conn), q) {
+		in := []string{e.SQL, e.Conn}
+		for _, v := range e.Values {
+			in = append(in, v)
+		}
+		if e.Result != nil {
+			in = append(in, e.Result.State, e.Result.Err)
+		}
+		all := strings.ToLower(strings.Join(in, "\n"))
+		if !slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(all, w) }) {
 			out = append(out, e)
 		}
 	}
 	return out
+}
+
+// HistoryStarred keeps the starred entries.
+func HistoryStarred(entries []Entry) []Entry {
+	return slices.DeleteFunc(slices.Clone(entries), func(e Entry) bool { return !e.Star })
 }
 
 // HistoryIn keeps the entries recorded on database key (Entry.DB). An empty

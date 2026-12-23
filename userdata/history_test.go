@@ -3,12 +3,14 @@ package userdata
 import (
 	"bufio"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func tempHistory(t *testing.T) *History {
@@ -279,5 +281,115 @@ func TestNextLine(t *testing.T) {
 	}
 	if strings.Join(got, ",") != "ab,<long>,cd,last" {
 		t.Errorf("lines: %v", got)
+	}
+}
+
+// How a run ended and a star are lines of their own, folded into their entry on
+// loading, and skipped by a dbc from before them, for they have no SQL.
+func TestHistoryAmended(t *testing.T) {
+	h := LoadHistory(filepath.Join(t.TempDir(), "history.jsonl"))
+	now := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
+	rec := func(sql string, at time.Time, vals map[string]string) EntryID {
+		t.Helper()
+		id, err := h.Record(Entry{At: at, Conn: "a", DB: "h/x", SQL: sql, Values: vals})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	one := rec("SELECT 1", now, nil)
+	two := rec("SELECT nope", now, nil) // the same tick: its name differs
+	if one == two {
+		t.Fatal("two entries of one name")
+	}
+	if again := rec("SELECT nope", now.Add(time.Minute), nil); again != two {
+		t.Errorf("a repeat is %v, want %v", again, two)
+	}
+	five := rec("SELECT :id", now.Add(2*time.Minute), map[string]string{":id": "5"})
+	six := rec("SELECT :id", now.Add(3*time.Minute), map[string]string{":id": "6"})
+	if five == six {
+		t.Error("other values are the same entry")
+	}
+	long := strings.Repeat("é", histMaxErr)
+	if err := h.Finish(Finished{ID: one, Ran: one.At, Result: HistoryResult{State: RanOK, Took: time.Millisecond, Rows: 1}},
+		Finished{ID: two, Ran: now.Add(time.Minute), Result: HistoryResult{State: RanFailed, Err: long}},
+		Finished{ID: EntryID{At: now, Conn: "nobody"}, Result: HistoryResult{State: RanOK}}); err != nil {
+		t.Fatal(err)
+	}
+	for id, on := range map[EntryID]bool{one: true, five: true} {
+		if ok, err := h.SetStar(id, on); !ok || err != nil {
+			t.Fatal(ok, err)
+		}
+	}
+	if ok, _ := h.SetStar(five, false); !ok {
+		t.Fatal("not unstarred")
+	}
+	if ok, _ := h.SetStar(EntryID{}, true); ok {
+		t.Error("starred nothing")
+	}
+	for name, h := range map[string]*History{"in memory": h, "loaded": LoadHistory(h.path)} {
+		es := h.Recent()
+		if len(es) != 4 {
+			t.Fatalf("%s: %d entries", name, len(es))
+		}
+		a, b := es[3], es[2]
+		if !a.Star || a.Result == nil || a.Result.State != RanOK || a.Result.Rows != 1 || !a.Ran().Equal(now) {
+			t.Errorf("%s: the first: %+v %+v", name, a, a.Result)
+		}
+		if b.Result == nil || b.Result.State != RanFailed || len(b.Result.Err) > histMaxErr+3 || !utf8.ValidString(b.Result.Err) || !b.Ran().Equal(now.Add(time.Minute)) {
+			t.Errorf("%s: the second: %+v", name, b.Result)
+		}
+		if es[1].Star || es[1].Values[":id"] != "5" || es[0].Result != nil {
+			t.Errorf("%s: the rest: %+v", name, es[:2])
+		}
+		if got := MatchHistory(es, "nope FAILED"); len(got) != 1 {
+			t.Errorf("%s: found %d by their end", name, len(got))
+		}
+		if got := HistoryStarred(es); len(got) != 1 || got[0].SQL != "SELECT 1" {
+			t.Errorf("%s: starred: %+v", name, got)
+		}
+	}
+	// what an older dbc makes of the lines
+	bs, _ := os.ReadFile(h.path)
+	n := 0
+	for _, l := range strings.Split(strings.TrimSpace(string(bs)), "\n") {
+		var old struct{ SQL string }
+		if err := json.Unmarshal([]byte(l), &old); err != nil {
+			t.Fatalf("%s: %v", l, err)
+		}
+		if old.SQL != "" {
+			n++
+		}
+	}
+	if n != 4 {
+		t.Errorf("%d lines have SQL", n)
+	}
+}
+
+// The trim passes over what is starred, and folds the amendments in.
+func TestHistoryTrimKeepsStars(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "history.jsonl")
+	h := LoadHistory(path)
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for i := range histMax + 5 {
+		id, err := h.Record(Entry{At: start.Add(time.Duration(i) * time.Minute), Conn: "a", SQL: fmt.Sprintf("SELECT %d", i)})
+		if err == nil && i == 1 {
+			_, err = h.SetStar(id, true)
+		}
+		if err == nil {
+			err = h.Finish(Finished{ID: id, Ran: id.At, Result: HistoryResult{State: RanOK}})
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 2 { // the second reads what the first wrote
+		es := LoadHistory(path).Recent()
+		if len(es) != histMax+1 || es[len(es)-1].SQL != "SELECT 1" || !es[len(es)-1].Star || es[len(es)-2].SQL != "SELECT 5" || es[7].Result == nil {
+			t.Fatalf("%d entries, the oldest %+v", len(es), es[len(es)-1])
+		}
+	}
+	if _, _, amended := readHistory(path); amended != 0 {
+		t.Errorf("%d amendments after a trim", amended)
 	}
 }

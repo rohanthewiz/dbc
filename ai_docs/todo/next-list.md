@@ -38,13 +38,6 @@ ten session docs in `ai_docs/claude_sessions/`
 
 ## Open
 
-- **N-372** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
-  A history worth searching. Record outcome, duration and row count (new
-  optional fields on `userdata.Entry`, so old files still read). Show the
-  full statement beside the list, mark failures, star a statement to keep
-  it, and add "run again" in a new tab. Show the database's name, not its
-  key (`shop.db-938973a1`). (UI/UX plan U-28, phase 5)
-
 - **N-376** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   Targets you can hit. In dbc web the sidebar's `+` and `‹` are 17×14 px,
   and the log's buttons 16 px tall. Make them at least 24×24. Offer
@@ -763,6 +756,14 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-372** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  A history worth searching. Record outcome, duration and row count (new
+  optional fields on `userdata.Entry`, so old files still read). Show the
+  full statement beside the list, mark failures, star a statement to keep
+  it, and add "run again" in a new tab. Show the database's name, not its
+  key (`shop.db-938973a1`). (UI/UX plan U-28, phase 5)
+  closed 2026-12-23, `SESSION`: each entry now says how its last run ended (ok, failed with the error, stopped, or not run), how long it took and how many rows; the lines that say so are appended after the entry and have no SQL, so an older dbc skips them, and the start-up trim folds them in. `Ctrl+P` in both UIs has the whole statement, coloured and wrapped, beside the list (below it in a narrow window), with `✖`, `■` and `–` marks, a star that the 500-entry trim passes over, and "Run again" into a result tab of its own, with the values it had. Every word typed has to match, and `failed` finds what failed. The database is called `shop.db`, not `shop.db-938973a1`. My calls: Run again refuses a statement of another database (Enter still inserts it) and one the history has only the start of; it asks what the editor's run asks. Looked at at 100×30, 80×24, 1400 and 420 px.
 
 - **N-371** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   Parameters. A statement with `:name` or `$1` asks for values before it

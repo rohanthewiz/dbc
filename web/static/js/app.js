@@ -2372,15 +2372,19 @@
   // (workspace/ask.go). An answer sends the same body again, to the same
   // query tab, with the values or the question's key; the server takes a yes
   // only if it is still those statements on that connection, and asks again
-  // if not.
-  async function postRun(path, body) {
+  // if not. true when it runs, and false when it asked or was refused, for
+  // which refused, when given, says why in place of the status bar.
+  async function postRun(path, body, refused) {
     try {
       await api("POST", path, body);
+      return true;
     } catch (e) {
-      if (e.params) { askValues(e.params, (values) => postRun(path, Object.assign({}, body, { values }))); return; }
-      if (e.ask) { askRun(e.ask, () => postRun(path, Object.assign({}, body, { ok: e.ask.key }))); return; }
+      if (e.params) { askValues(e.params, (values) => postRun(path, Object.assign({}, body, { values }))); return false; }
+      if (e.ask) { askRun(e.ask, () => postRun(path, Object.assign({}, body, { ok: e.ask.key }))); return false; }
+      if (refused) { refused(e.message); return false; }
       // the server logged the refusal's words already (busy, nothing to run)
       setStatus(e.message, e.status === 409 ? "warn" : "err");
+      return false;
     }
   }
 
@@ -2467,57 +2471,102 @@
   }
 
   // history is Ctrl+P: every statement run here or in the TUI (they share
-  // the file), newest first, filtered as you type. Enter puts the chosen
-  // one in the editor at the caret — never runs it.
+  // the file), newest first, with a filter, and beside the list the whole of
+  // the one under the cursor and how it ended (below it in a narrow window).
+  // Enter inserts at the caret and never runs: a recalled statement is usually
+  // one to edit first, and running someone's remembered DELETE is not a thing
+  // to do on Enter. Run again is a button and a key of its own.
   //
   // It opens scoped to the tab's database when that database has history
-  // (the server decides: scope "auto"), and the scope button — or Tab —
-  // flips between that database and all of them, keeping the filter. The
-  // TUI's picker does the same (tui/modals.go historyModal).
+  // (scope=auto), else on every database; Tab or the button switches, and
+  // Shift+Tab or the ★ button keeps the starred ones of either. The TUI's
+  // picker does the same (tui/history.go).
   function history() {
-    const input = el("input", { type: "search", class: "hfilter", placeholder: "filter by SQL or connection…",
-      "aria-label": "Filter history", spellcheck: "false", autocomplete: "off" });
-    const list = el("ul", { class: "hlist", role: "listbox" });
-    const count = el("span", "hint");
-    const scopeBtn = el("button", { type: "button", class: "linkish", title: "This database, or every database (Tab)" });
-    let entries = [], cur = 0, timer = 0, seq = 0;
+    const input = el("input", { type: "search", class: "hfilter", placeholder: "words in the SQL, the connection, an error… or failed",
+      "aria-label": "Filter history", spellcheck: "false", autocomplete: "off", "aria-controls": "hlist" });
+    const list = el("ul", { class: "hlist", id: "hlist", role: "listbox", "aria-label": "Statements" });
+    const pane = el("div", { class: "hpane", tabindex: "0", role: "region", "aria-label": "The statement" });
+    const count = el("span", { class: "hint", role: "status" });
+    const scopeBtn = el("button", { type: "button", class: "linkish", id: "h-scope", title: "This database, or every database (Tab)" });
+    const starsBtn = el("button", { type: "button", class: "linkish", id: "h-stars", title: "Only the starred ones (Shift+Tab)" });
+    const insertBtn = el("button", { type: "button", class: "primary", id: "h-insert", title: "Into the editor at the caret, not run (Enter)" }, "Insert");
+    const againBtn = el("button", { type: "button", id: "h-again", title: "Run it here, in a result tab of its own (Ctrl+Enter)" }, "▶ Run again");
+    const starBtn = el("button", { type: "button", id: "h-star", title: "Keep it: the history drops the oldest, but none starred (Ctrl+S)" });
+    let entries = [], total = 0, cur = 0, timer = 0, seq = 0;
     // scope is "auto" until the first answer, then whatever it settled on;
     // db is the tab's database ("" with no connection: no toggle then)
-    let scope = "auto", db = "";
+    let scope = "auto", db = "", starred = false;
 
     function drawScope() {
       scopeBtn.hidden = !db;
       scopeBtn.textContent = scope === "db" ? "● " + db + " · ○ all databases" : "○ " + db + " · ● all databases";
+      starsBtn.textContent = starred ? "★ starred only" : "☆ starred only";
+      starsBtn.setAttribute("aria-pressed", String(starred));
     }
     function flipScope() {
       if (!db) return;
       scope = scope === "db" ? "all" : "db";
       fetchList();
     }
+    function flipStarred() { starred = !starred; fetchList(); }
     scopeBtn.addEventListener("click", () => { flipScope(); input.focus(); });
+    starsBtn.addEventListener("click", () => { flipStarred(); input.focus(); });
+
+    const MARKS = { failed: ["✖", "err", "failed"], stopped: ["■", "warn", "stopped"], "not run": ["–", "muted", "not run"] };
+    const ran = (h) => new Date((h.result && h.result.at) || h.at);
+    const count0 = () => (total > entries.length ? "the newest " + entries.length + " of " + dbc.plural(total, "statement") : dbc.plural(total, "statement"));
 
     function draw() {
-      list.replaceChildren();
-      entries.forEach((h, i) => {
-        const when = new Date(h.at);
-        const li = el("li", { class: i === cur ? "cur" : "", role: "option", "data-i": String(i), title: h.sql },
-          el("span", "hwhen", when.toLocaleDateString() + " " + when.toTimeString().slice(0, 5)),
-          el("span", "hconn", h.conn),
-          el("span", "hsql", h.sql.replace(/\s+/g, " ").trim()));
-        list.append(li);
-      });
-      count.textContent = entries.length ? dbc.plural(entries.length, "statement") + " · ↑↓ pick · Enter inserts · Tab: scope · Esc closes"
+      list.replaceChildren(...entries.map((h, i) => {
+        const when = ran(h), m = MARKS[h.result && h.result.state];
+        return el("li", { class: i === cur ? "cur" : "", role: "option", id: "h-" + i, "aria-selected": String(i === cur), "data-i": String(i) },
+          el("span", m ? { class: "hmark " + m[1], role: "img", "aria-label": m[2] } : { class: "hmark" }, m ? m[0] : ""),
+          el("span", { class: "hstar", "aria-label": h.star ? "starred" : "" }, h.star ? "★" : ""),
+          el("span", "hsql", h.sql.slice(0, 400).replace(/\s+/g, " ").trim()),
+          scope === "all" ? el("span", "hconn", h.conn) : null,
+          el("span", "hwhen", when.toLocaleDateString() + " " + when.toTimeString().slice(0, 5)));
+      }));
+      say(entries.length ? "" : starred && !input.value.trim() ? "nothing is starred here"
         : scope === "db" && input.value.trim() ? "no statements match on " + db + " — Tab searches every database"
-        : "no statements match";
-      const c = list.children[cur];
-      if (c) c.scrollIntoView({ block: "nearest" });
+        : "no statements match");
+      move(cur);
     }
+
+    // say puts why a button did nothing in the footer, or the count again.
+    function say(why) {
+      count.textContent = why || count0();
+      count.classList.toggle("bad", !!why && entries.length > 0);
+    }
+
+    // move puts the cursor on row i and its statement in the pane.
+    function move(i) {
+      const was = list.children[cur];
+      if (was) { was.classList.remove("cur"); was.setAttribute("aria-selected", "false"); }
+      cur = Math.max(0, Math.min(i, entries.length - 1));
+      const c = list.children[cur], h = entries[cur];
+      for (const b of [insertBtn, againBtn, starBtn]) b.disabled = !h;
+      if (!h) { pane.replaceChildren(); input.removeAttribute("aria-activedescendant"); starBtn.textContent = "☆ Star"; return; }
+      c.classList.add("cur");
+      c.setAttribute("aria-selected", "true");
+      input.setAttribute("aria-activedescendant", c.id);
+      c.scrollIntoView({ block: "nearest" });
+      starBtn.textContent = h.star ? "★ Unstar" : "☆ Star";
+      const facts = el("p", "hfacts", h.ended ? el("span", h.level, h.ended) : null, h.ended ? " · " : "", ran(h).toLocaleString() + " · " + h.conn);
+      pane.replaceChildren(facts);
+      if (h.result && h.result.err) pane.append(el("p", "herr", h.result.err));
+      if (h.valuesText) pane.append(el("p", "hvals", "with " + h.valuesText));
+      // a dump's INSERT is drawn plain: colouring a megabyte takes longer
+      // than an arrow held down leaves
+      pane.append(el("pre", null, h.sql.length > 50000 ? h.sql : dbc.hl("sql", h.sql, state.driver)));
+      pane.scrollTop = 0;
+    }
+
     async function fetchList() {
       const n = ++seq;
       try {
-        const got = await api("GET", dbc.wsPath("/history?q=" + encodeURIComponent(input.value) + "&scope=" + scope));
+        const got = await api("GET", dbc.wsPath("/history?q=" + encodeURIComponent(input.value) + "&scope=" + scope + (starred ? "&starred=1" : "")));
         if (n !== seq) return;
-        entries = got.entries; scope = got.scope; db = got.db; cur = 0;
+        entries = got.entries; total = got.total; scope = got.scope; db = got.db; cur = 0;
         drawScope(); draw();
       } catch (e) { log("err", "history: " + e.message); }
     }
@@ -2528,19 +2577,51 @@
       dbc.editor.insert(h.sql);
       log("ok", "inserted a statement from the history — Ctrl+Enter runs it");
     }
+    // again leaves the dialog open when it is refused, with the words in it:
+    // the row that can be run may be the next one.
+    async function again() {
+      const h = entries[cur];
+      if (h && await postRun(dbc.wsPath("/again"), { at: h.at, conn: h.conn }, say)) dbc.modal.close();
+    }
+    // star keeps the row where it is, also among the starred ones, until the
+    // list is next asked for: a slip is taken back with the same key.
+    async function star() {
+      const h = entries[cur], i = cur;
+      if (!h) return;
+      try {
+        await api("POST", "/api/v1/history/star", { at: h.at, conn: h.conn, on: !h.star });
+      } catch (e) { say(e.message); return; }
+      h.star = !h.star;
+      if (entries[i] !== h) return; // another list by now
+      const mark = list.children[i].querySelector(".hstar");
+      mark.textContent = h.star ? "★" : "";
+      mark.setAttribute("aria-label", h.star ? "starred" : "");
+      if (i === cur) starBtn.textContent = h.star ? "★ Unstar" : "☆ Star";
+    }
+    insertBtn.addEventListener("click", () => pick(cur));
+    againBtn.addEventListener("click", again);
+    starBtn.addEventListener("click", () => { star(); input.focus(); });
     input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(fetchList, 120); });
-    list.addEventListener("click", (e) => { const li = e.target.closest("li[data-i]"); if (li) { cur = +li.dataset.i; draw(); } });
+    list.addEventListener("click", (e) => { const li = e.target.closest("li[data-i]"); if (li) { say(""); move(+li.dataset.i); } });
     list.addEventListener("dblclick", (e) => { const li = e.target.closest("li[data-i]"); if (li) pick(+li.dataset.i); });
 
+    drawScope();
     dbc.modal.open({
-      title: "History", cls: "wide", focus: input,
-      body: el("div", "history", input, list), foot: el("div", "mfoot", count, scopeBtn),
+      title: "History", cls: "wide hist", focus: input,
+      body: el("div", "history", input, el("div", "hbar", scopeBtn, starsBtn), el("div", "hbody", list, pane)),
+      foot: el("div", "mfoot", insertBtn, againBtn, starBtn, count),
       onKey: (e) => {
-        if (e.key === "ArrowDown") { cur = Math.min(cur + 1, entries.length - 1); draw(); return true; }
-        if (e.key === "ArrowUp") { cur = Math.max(cur - 1, 0); draw(); return true; }
+        const mod = e.ctrlKey || e.metaKey;
+        if (e.key === "Enter" && mod) { again(); return true; }
+        if (mod && e.key.toLowerCase() === "s") { star(); return true; }
+        if (e.target.closest(".mfoot, .hbar, .mtitle")) return false; // a button's own keys, and Tab from it
+        const step = { ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10 }[e.key];
+        if (step && e.shiftKey) { pane.scrollTop += step * 18; return true; } // a line of it
+        if (step) { say(""); move(cur + step); return true; }
         if (e.key === "Enter") { pick(cur); return true; }
         // Tab flips the scope rather than walking focus out of the filter:
-        // the filter is the only field, and the button is a click away
+        // the filter is the only field, and the buttons have keys
+        if (e.key === "Tab" && e.shiftKey) { flipStarred(); return true; }
         if (e.key === "Tab" && db) { flipScope(); return true; }
         return false;
       },

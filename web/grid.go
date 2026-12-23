@@ -747,18 +747,28 @@ func (s *Server) handleHistory(ctx rweb.Context) error {
 	return ok(ctx, es)
 }
 
+// historyRow is an entry with the words for how it ended.
+type historyRow struct {
+	userdata.Entry
+	Ended string `json:"ended,omitempty"` // "✖ failed after 3ms"
+	Level string `json:"level,omitempty"` // its colour, as a log line's
+	// ValuesText is Entry.Values as a line shows them.
+	ValuesText string `json:"valuesText,omitempty"`
+}
+
 // tabHistory is GET /api/v1/ws/:id/history's answer: the listing, the scope
 // it is in, and the tab's database for the page's scope toggle ("" when the
 // tab has no connection: then only "all" exists).
 type tabHistory struct {
-	Entries []userdata.Entry `json:"entries"`
-	Scope   string           `json:"scope"` // "db" or "all"
-	DB      string           `json:"db"`    // the database's readable name
+	Entries []historyRow `json:"entries"`
+	Total   int          `json:"total"` // how many match; Entries has the newest historyMax
+	Scope   string       `json:"scope"` // "db" or "all"
+	DB      string       `json:"db"`    // the database's readable name
 }
 
 // handleTabHistory is GET /api/v1/ws/:id/history?q=…&scope=auto|db|all —
 // Ctrl+P from a query tab, scoped to the database the tab is on, as the
-// TUI's picker is (tui/modals.go historyModal). It is per tab because
+// TUI's picker is (tui/history.go). It is per tab because
 // "this database" is the tab's: two tabs on two databases see two lists.
 //
 //	scope=db   ─► entries recorded on the tab's database
@@ -766,6 +776,8 @@ type tabHistory struct {
 //	scope=auto ─► db if that database has any entries, else all — the
 //	              picker's opening view, decided on the unfiltered history
 //	              so typing never flips the scope under the user
+//
+// starred=1 keeps the starred ones of the scope.
 //
 // The plain /api/v1/history stays as it was, unscoped, for anything that
 // already calls it.
@@ -792,18 +804,64 @@ func (s *Server) handleTabHistory(ctx rweb.Context) error {
 	if scope == "db" {
 		in = userdata.HistoryIn(all, key)
 	}
+	if req.QueryParam("starred") == "1" {
+		in = userdata.HistoryStarred(in)
+	}
 	es := userdata.MatchHistory(in, req.QueryParam("q"))
-	if len(es) > historyMax {
-		es = es[:historyMax]
+	out := tabHistory{Entries: []historyRow{}, Total: len(es), Scope: scope}
+	if key != "" {
+		out.DB = t.ws.HistoryDB()
 	}
-	if es == nil {
-		es = []userdata.Entry{}
+	for _, e := range es[:min(len(es), historyMax)] {
+		how, level := workspace.HowItEnded(e)
+		out.Entries = append(out.Entries, historyRow{Entry: e, Ended: how, Level: levelNames[level], ValuesText: workspace.ValuesText(e.Values)})
 	}
-	label := key
-	if i := strings.LastIndexByte(key, '/'); i >= 0 {
-		label = key[i+1:]
+	return ok(ctx, out)
+}
+
+// handleStar is POST /api/v1/history/star {at, conn, on}: the entry of that
+// name (userdata.EntryID) is kept, or no longer.
+func (s *Server) handleStar(ctx rweb.Context) error {
+	var req struct {
+		userdata.EntryID
+		On bool `json:"on"`
 	}
-	return ok(ctx, tabHistory{Entries: es, Scope: scope, DB: label})
+	if err := decode(ctx, &req); err != nil {
+		return fail(ctx, err)
+	}
+	found, err := s.opt.History.SetStar(req.EntryID, req.On)
+	if err != nil {
+		return fail(ctx, err)
+	}
+	if !found {
+		return fail(ctx, notFound("that statement is no longer in the history"))
+	}
+	return ok(ctx, map[string]any{"on": req.On})
+}
+
+// handleAgain is POST /api/v1/ws/:id/again {at, conn}: that entry's statement,
+// run into a result tab of its own (workspace.RunAgain). What it asks is
+// answered as a run's is, by the same body with ok or values added.
+func (s *Server) handleAgain(ctx rweb.Context) error {
+	t, err := s.hub.get(ctx.Request().PathParam("id"))
+	if err != nil {
+		return fail(ctx, err)
+	}
+	var req struct {
+		userdata.EntryID
+		OK     string            `json:"ok"`
+		Values map[string]string `json:"values"`
+	}
+	if err = decode(ctx, &req); err != nil {
+		return fail(ctx, err)
+	}
+	st, err := t.ws.RunAgain(req.EntryID, workspace.Answers{OK: req.OK, Values: req.Values})
+	if err != nil {
+		t.notes(st.Notes) // the refusal itself is the dialog's to show
+		return fail(ctx, err)
+	}
+	s.launch(t, st)
+	return ok(ctx, map[string]any{"tag": st.Tag})
 }
 
 type previewReq struct {

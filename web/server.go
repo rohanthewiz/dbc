@@ -417,6 +417,8 @@ func (s *Server) routes() {
 	r.Get("/api/v1/ws/:id/opencols", s.handleOpenCols)
 	r.Post("/api/v1/ws/:id/opencols", s.handleOpenCols)
 	r.Get("/api/v1/ws/:id/history", s.handleTabHistory)
+	r.Post("/api/v1/ws/:id/again", s.handleAgain)
+	r.Post("/api/v1/history/star", s.handleStar)
 	r.Post("/api/v1/ws/:id/complete", s.handleComplete)
 	r.Post("/api/v1/conn-complete", s.handleConnComplete)
 	r.Get("/api/v1/conn-tables", s.handleConnTables)

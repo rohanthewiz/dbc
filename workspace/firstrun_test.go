@@ -32,7 +32,7 @@ func TestStarters(t *testing.T) {
 	if got := ids(w.Starters(commands.TUI)); got != "sample add-conn docker" {
 		t.Errorf("on a demo the TUI offers %q", got)
 	}
-	w.record("SELECT 1")
+	w.record("SELECT 1", nil)
 	if got := w.Starters(commands.Web); got != nil {
 		t.Errorf("after a run dbc web offers %v", got)
 	}

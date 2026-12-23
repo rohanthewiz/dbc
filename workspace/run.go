@@ -106,35 +106,41 @@ func (w *Workspace) runStmts(stmts []string, tag string, how runHow) (Start, err
 	// recorded before the run, even one about to be refused: the query
 	// worth recalling is very often the one that just failed
 	var notes []Note
-	for _, s := range stmts {
-		if n, ok := w.record(s); ok {
+	for i, s := range stmts {
+		id, n, ok := w.record(s, valuesAt(how.vals, i))
+		how.hist.ids = append(how.hist.ids, id)
+		if ok {
 			notes = append(notes, n)
 		}
 	}
 	w.mu.Lock()
 	st, err := w.runLocked(stmts, tag, how)
 	w.mu.Unlock()
+	if err != nil {
+		how.hist.close(w.hist)
+	}
 	st.Notes = append(notes, st.Notes...)
 	return st, err
 }
 
-// record adds a statement to the history. A write failure is reported
-// once, as a Note; the entry is kept in memory regardless.
-func (w *Workspace) record(stmt string) (Note, bool) {
+// record adds a statement to the history, with the values it is to run with,
+// and returns its entry's name. A write failure is reported once, as a Note;
+// the entry is kept in memory regardless.
+func (w *Workspace) record(stmt string, vals stmtValues) (userdata.EntryID, Note, bool) {
 	w.mu.Lock()
 	conn := w.active
 	w.mu.Unlock()
-	err := w.hist.AddEntry(userdata.Entry{At: time.Now(), Conn: conn, SQL: stmt, DB: w.dbKey(conn)})
+	id, err := w.hist.Record(userdata.Entry{At: time.Now(), Conn: conn, SQL: stmt, DB: w.dbKey(conn), Values: vals})
 	if err == nil {
-		return Note{}, false
+		return id, Note{}, false
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.histWarned {
-		return Note{}, false
+		return id, Note{}, false
 	}
 	w.histWarned = true
-	return notef(Warn, "query history is not being saved: %s", errtext.ForLog(err)), true
+	return id, notef(Warn, "query history is not being saved: %s", errtext.ForLog(err)), true
 }
 
 // dbKey is the database connection conn lands on, as a history entry
@@ -233,11 +239,13 @@ type runHow struct {
 	// vals are the values of the statements' parameters, one entry for each
 	// statement (params.go); nil without parameters.
 	vals []stmtValues
+	// hist has the statements' names in the history (history.go).
+	hist histRun
 }
 
 // runLocked is Run with mu held.
 func (w *Workspace) runLocked(stmts []string, tag string, how runHow) (Start, error) {
-	again, bare, rows := how.again, how.bare, how.rows
+	again, bare, rows, hist := how.again, how.bare, how.rows, how.hist
 	if w.active == "" {
 		return Start{}, refuse(NoConnection, Warn, "no active connection — pick one in the sidebar")
 	}
@@ -306,7 +314,9 @@ func (w *Workspace) runLocked(stmts []string, tag string, how runHow) (Start, er
 			w.stepTo(gen, i+1)
 			var notices []db.Notice
 			bound, args := bindStmt(stmt, valuesAt(how.vals, i), dialect)
+			from := time.Now()
 			res, notices, err = w.runOnSession(ctx, conn, bound.SQL, args...)
+			hist.ended(i, from, res, err)
 			notes = append(notes, noticeNotes(notices)...)
 			// A failed statement may still have written (a stop
 			// mid-INSERT on a driver without transactional DDL, a
@@ -356,6 +366,8 @@ func (w *Workspace) runLocked(stmts []string, tag string, how runHow) (Start, er
 				}
 			}
 		}
+		// before the landing, so that whoever hears of it finds it there
+		hist.close(w.hist)
 		// the folded writes' line closes the per-statement lines, ahead
 		// of the run's outcome (a failure's error included)
 		notes = append(notes, wl.fold()...)

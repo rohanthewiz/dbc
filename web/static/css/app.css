@@ -114,7 +114,7 @@ button:focus-visible, textarea:focus-visible, li:focus-visible { outline: 1px so
 /* Run and its ▾ are one button in two parts */
 .split { display: flex; }
 .split button:first-child { border-radius: 4px 0 0 4px; }
-.split button + button { border-radius: 0 4px 4px 0; border-left: 0; padding: 3px 6px; }
+.split button + button { border-radius: 0 4px 4px 0; border-left: 0; padding: 3px 6px; min-width: 24px; }
 /* the last groups fold into ⋯, rather than the bar onto a second line */
 #more-btn { display: none; }
 @media (max-width: 1100px) {
@@ -256,7 +256,11 @@ body.row-dragging { cursor: row-resize; user-select: none; }
    after a disconnect. Being on the connection is .active's inset accent bar. */
 .conn-item[data-saved] .driver::before { content: "✎ "; color: var(--muted); }
 .sidebar h2.hrow { display: flex; align-items: center; justify-content: space-between; }
-.hadd { border: 0; background: none; color: var(--muted); padding: 0 4px; font-size: 14px; line-height: 1; }
+/* a target is 24 px each way at least, here and in the bars below (N-376);
+   where that is more than the bar was tall, it reaches over the bar's padding.
+   In the sidebar's headings that is further up than down, where the first row
+   is, and the padding puts the sign back on the title's line */
+.hadd { border: 0; background: none; color: var(--muted); padding: 4px 4px 0; font-size: 14px; line-height: 1; min-width: 24px; min-height: 24px; margin: -7px 0 -3px; }
 .hadd:hover { color: var(--accent); }
 #tables li {
   padding: 1px 12px;
@@ -515,13 +519,14 @@ body.side-dragging { cursor: col-resize; user-select: none; }
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 3px 8px;
+  padding: 1px 8px;
   background: var(--panel2);
   border-bottom: 1px solid var(--line);
   font-size: 12px;
 }
 .rtabs { display: flex; gap: 2px; }
 .rtab { border: 0; background: none; padding: 2px 8px; color: var(--muted); border-radius: 3px; }
+.rtab, .ractions button, .rstrip .rt { min-height: 24px; }
 .rtab.on { color: var(--accent); background: var(--sel); }
 /* the plan sent to the assistant (planview.js markShared): ✦, as a shared result tab is marked */
 .rtab.shared::after { content: " ✦"; }
@@ -583,7 +588,7 @@ body.side-dragging { cursor: col-resize; user-select: none; }
 .rnote .nt { white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .rnote .nprev { margin-left: 10px; color: var(--muted); white-space: nowrap; }
 .results.plan-on .rnote .nprev { display: none; }
-.rnote button { flex: none; font-size: 12px; padding: 0 8px; }
+.rnote button { flex: none; font-size: 12px; padding: 0 8px; min-height: 24px; margin: -3px 0; }
 .rnote .nstop { color: var(--err); border-color: var(--err); }
 .rnote .ngo { color: var(--accent); }
 .rnote .nx { border-color: transparent; background: none; color: var(--muted); }
@@ -637,26 +642,28 @@ body.side-dragging { cursor: col-resize; user-select: none; }
   position: relative;
   overflow: auto;
   outline: none;
-  font: 12px/22px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --rh: 22px; /* a row: rowH in grid.js */
+  font: 12px/var(--rh) ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   user-select: none;
 }
+.grid.comfortable { --rh: 28px; }
 .grid:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); }
-.gh { position: sticky; top: 0; height: 22px; z-index: 3; background: var(--panel2); border-bottom: 1px solid var(--line); }
+.gh { position: sticky; top: 0; height: var(--rh); z-index: 3; background: var(--panel2); border-bottom: 1px solid var(--line); }
 /* what a column is (its type, the marks of its keys) under its name, when any
    has one: HEAD_H in grid.js */
 .gh.typed, .gh.typed .hc, .gh.typed .hrn { height: 36px; }
-.gh.typed .hn { display: block; height: 20px; overflow: hidden; text-overflow: ellipsis; }
+.gh.typed .hn { display: block; height: 20px; line-height: 22px; overflow: hidden; text-overflow: ellipsis; }
 .ht { color: var(--muted); font-weight: 400; font-size: .83em; }
 .gh .ht { display: block; line-height: 12px; overflow: hidden; text-overflow: ellipsis; }
 .fn .ht { margin-left: 8px; }
 .gb { position: relative; }
-.gr { position: absolute; left: 0; right: 0; height: 22px; }
+.gr { position: absolute; left: 0; right: 0; height: var(--rh); }
 .gr.odd { background: var(--panel); }
 .gr:hover { background: var(--sel); }
 .gc, .hc {
   position: absolute;
   top: 0;
-  height: 22px;
+  height: var(--rh);
   padding: 0 8px;
   white-space: pre;
   overflow: hidden;
@@ -683,7 +690,7 @@ body.side-dragging { cursor: col-resize; user-select: none; }
   position: sticky;
   left: 0;
   z-index: 2;
-  height: 22px;
+  height: var(--rh);
   padding: 0 8px;
   text-align: right;
   color: var(--muted);
@@ -917,7 +924,7 @@ button.primary { border-color: var(--accent); }
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 1px 8px 1px 12px;
+  padding: 0 8px 0 12px;
   font-size: 11px;
   color: var(--muted);
   border-bottom: 1px solid var(--line);
@@ -930,7 +937,7 @@ button.primary { border-color: var(--accent); }
 .loglast { display: none; }
 .app.log-folded .logbox { flex: 0 0 auto; position: relative; cursor: pointer; }
 .app.log-folded .logtitle::before { content: "▸ "; }
-.app.log-folded .loghead { border-bottom: 0; padding: 3px 8px 3px 12px; }
+.app.log-folded .loghead { border-bottom: 0; }
 .app.log-folded .logconn { flex: none; max-width: 30%; }
 .app.log-folded .loglast {
   display: block; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -946,7 +953,7 @@ button.primary { border-color: var(--accent); }
 .app.zoomed .loghead, .app.zoomed #log-split { display: none; }
 .app.zoomed .logbox { position: absolute; width: 1px; height: 1px; border: 0; overflow: hidden; clip-path: inset(50%); }
 .logconn { color: var(--accent); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.logbtn { font-size: 11px; padding: 0 6px; border: 0; background: none; color: var(--muted); border-radius: 3px; }
+.logbtn { font-size: 11px; min-height: 24px; padding: 0 6px; border: 0; background: none; color: var(--muted); border-radius: 3px; }
 .logbtn:hover { color: var(--fg); background: var(--sel); }
 .log {
   flex: 1 1 auto;
@@ -1364,7 +1371,7 @@ a.btnlink:hover { border-color: var(--accent); }
    text is kept and retried, nothing has failed for good */
 .qunsaved { color: var(--warn); }
 .qtab.lost .qt { font-style: italic; }
-.qx { border: 0; background: none; padding: 0 3px; color: var(--muted); line-height: 1; }
+.qx { border: 0; background: none; padding: 0; color: var(--muted); line-height: 1; min-width: 24px; min-height: 24px; margin: -3px -5px -3px -4px; }
 .qx:hover { color: var(--err); }
 .qnew { border: 0; background: none; color: var(--muted); padding: 0 10px; font-size: 15px; }
 .qnew:hover { color: var(--accent); }
@@ -1395,7 +1402,9 @@ a.btnlink:hover { border-color: var(--accent); }
   font-weight: 700;
   line-height: 18px;
   white-space: nowrap;
+  position: relative;
 }
+.qchip::before { content: ""; position: absolute; inset: -4px 0; } /* a click just over or under the pill is on it */
 .qchip:first-child { margin-left: 0; }
 .qchip:hover:not(:disabled) { filter: brightness(1.12); }
 /* idle: a connection group with no tab here — hollow, so it reads as a
@@ -1438,7 +1447,7 @@ a.btnlink:hover { border-color: var(--accent); }
 .qrename { width: 120px; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--accent); border-radius: 3px; padding: 0 4px; }
 
 .iconbtn { padding: 3px 8px; }
-.statusbar .help-btn { border: 0; background: none; color: var(--muted); font-size: 12px; padding: 0 0 0 10px; white-space: nowrap; }
+.statusbar .help-btn { border: 0; background: none; color: var(--muted); font-size: 12px; min-height: 24px; margin: -3px 0; padding: 0 0 0 10px; white-space: nowrap; }
 .statusbar .help-btn:hover { color: var(--accent); }
 
 /* the key list (F1) */
@@ -1552,7 +1561,7 @@ a.btnlink:hover { border-color: var(--accent); }
 /* the Tables heading's "rows" box (row counts on/off): sized to sit beside
    ERD in the uppercase heading. While a counting runs (.counting) the label
    pulses, since an exact count of a big schema can take seconds. */
-.hchk { display: inline-flex; align-items: center; gap: 3px; margin-right: 4px; cursor: pointer;
+.hchk { display: inline-flex; align-items: center; gap: 3px; min-height: 24px; padding-top: 4px; margin: -7px 4px -3px 0; cursor: pointer;
   font-size: 11px; font-weight: 600; letter-spacing: .5px; color: var(--muted); }
 .hchk:hover { color: var(--accent); }
 .hchk input { margin: 0; width: 11px; height: 11px; accent-color: var(--accent); cursor: pointer; }
@@ -1592,7 +1601,10 @@ a.btnlink:hover { border-color: var(--accent); }
 .rstrip .rt .pin { flex: none; color: var(--warn); }
 .rstrip .rt .shr { flex: none; color: var(--accent); }
 .rstrip .rt .tt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rstrip .rt .x { flex: none; visibility: hidden; padding: 0 2px; border-radius: 2px; }
+/* ↻ and × are targets of their own in the tab, up to its edges */
+.rstrip .rt .x, .rstrip .rt .rr { display: flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; }
+.rstrip .rt .rr { margin: -1px 0 -1px -4px; }
+.rstrip .rt .x { flex: none; visibility: hidden; padding: 0 2px; border-radius: 2px; margin: -1px -4px -1px -4px; }
 .rstrip .rt:hover .x, .rstrip .rt.on .x { visibility: visible; }
 .rstrip .rt .x:hover { color: var(--err); background: var(--panel); }
 /* a tab whose rows were released while its browser tab was closed (N-335):

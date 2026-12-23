@@ -2288,6 +2288,12 @@ before/after comparison when you explain again (its header is one row here:
 **▸ SQL** opens the statement and the `EXPLAIN` dbc sent); findings' SQL goes
 into the editor with ⤓ Insert.
 
+The grid's rows are compact, 22 px each. **Comfortable rows**, in its
+right-click menu and in the command palette, makes them 28 px, which is easier
+to read across and to hit with a finger; **Compact rows** puts them back. The
+choice is kept for every result and the next visit. The buttons of the bars
+around it take a click 24 px wide and tall in both.
+
 **The assistant** (`Ctrl+I`, or ✦ Assistant) is the TUI's: the same agent,
 the same data rule — rows only on connections with `ai_rows = true`, in the
 grid's sort order, without its hidden columns — and the same conversation

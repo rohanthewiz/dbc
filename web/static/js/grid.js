@@ -7,7 +7,7 @@
 //
 //   #grid  (the scroll container, focusable)
 //   ├ .gh  header, sticky to the top: ┌ # ┬ name ▲ ┬ age ┬ …   (.rz = resize handle)
-//   └ .gb  body, as tall as every row: rows positioned absolutely at row × ROW_H,
+//   └ .gb  body, as tall as every row: rows positioned absolutely at row × rowH,
 //          each holding only the visible columns' cells
 //
 // COORDINATES, as in the TUI. A "row" is a DISPLAY row: an index into the
@@ -47,7 +47,10 @@
   const dbc = window.dbc;
   const el = dbc.el;
 
-  const ROW_H = 22;      // px per row; fixed, which is what makes the virtual scroll arithmetic
+  // px per row: every row's, which is what makes the virtual scroll
+  // arithmetic. One of two (setRows), and app.css's --rh with it
+  const COMPACT = 22, COMFORTABLE = 28;
+  let rowH = COMPACT;
   const HEAD_H = 36;     // px of a header with the types under the names (.gh.typed)
   const PAGE = 200;      // rows per fetch
   const OVERSCAN = 6;    // rows drawn beyond the view each way, so a scroll step rarely shows blanks
@@ -212,7 +215,19 @@
   // The header has a line for them when any column has one. On its side, the
   // grid has them beside the names in the gutter.
   const typed = () => g.info.some((_, rc) => underName(rc));
-  const headH = () => (!g.flip && typed() ? HEAD_H : ROW_H);
+  // setRows makes the rows comfortable to hit, or compact again, with the row
+  // that was at the top still there. The choice is the page's (app.js), for
+  // every result.
+  function setRows(comfortable) {
+    const at = root.scrollTop / rowH;
+    rowH = comfortable ? COMFORTABLE : COMPACT;
+    root.classList.toggle("comfortable", comfortable);
+    draw(); // first, for the scroll to have the new height to go by
+    root.scrollTop = at * rowH;
+    render();
+  }
+
+  const headH = () => (!g.flip && typed() ? HEAD_H : rowH);
 
   // sameCols: two results' columns are the same names in the same order —
   // what makes a view's column indexes (hidden, widths, sort) mean the
@@ -274,7 +289,7 @@
   function snapshot() {
     if (!g.seq) return null;
     return { seq: g.seq, cols: g.cols, sort: g.sort, desc: g.desc, filter: g.filter, hidden: [...g.hidden], userW: [...g.userW],
-      cur: Object.assign({}, g.cur), top: root.scrollTop, left: root.scrollLeft, flip: g.flip, recFit: g.recFit, fnFit: g.fnFit };
+      cur: Object.assign({}, g.cur), top: root.scrollTop / rowH /* in rows: their height may change meanwhile */, left: root.scrollLeft, flip: g.flip, recFit: g.recFit, fnFit: g.fnFit };
   }
 
   async function restore(snap) {
@@ -305,7 +320,7 @@
       g.anc = Object.assign({}, g.cur);
       rebuildVis();
       render();
-      root.scrollTop = snap.top;
+      root.scrollTop = snap.top * rowH;
       root.scrollLeft = snap.left;
     } else if (snap && rerunOf(d, snap.seq, snap.cols)) {
       // a rerun of the snapshot's result that landed while this tab was
@@ -497,7 +512,7 @@
     if (g.flip) { drawFlip(); return; }
     const full = g.rnW + g.width;
     head.style.width = body.style.width = full + "px";
-    body.style.height = g.total * ROW_H + "px";
+    body.style.height = g.total * rowH + "px";
 
     // the columns in view: the scroll position less the gutter, which stays put
     const left = root.scrollLeft, vw = root.clientWidth - g.rnW;
@@ -508,8 +523,8 @@
 
     // the rows in view
     const top = root.scrollTop, vh = root.clientHeight - headH();
-    const r0 = Math.max(0, Math.floor(top / ROW_H) - OVERSCAN);
-    const r1 = Math.min(g.total - 1, Math.ceil((top + vh) / ROW_H) + OVERSCAN);
+    const r0 = Math.max(0, Math.floor(top / rowH) - OVERSCAN);
+    const r1 = Math.min(g.total - 1, Math.ceil((top + vh) / rowH) + OVERSCAN);
 
     const [s0, sc0, s1, sc1] = bounds();
     const focused = document.activeElement === root;
@@ -543,7 +558,7 @@
       if (!pg) page(Math.floor(r / PAGE));
       const row = pg && pg.cells[r % PAGE];
       const inRows = r >= s0 && r <= s1;
-      b += '<div class="gr' + (r % 2 ? " odd" : "") + '" role="row" aria-rowindex="' + (r + 2) + '" style="top:' + r * ROW_H +
+      b += '<div class="gr' + (r % 2 ? " odd" : "") + '" role="row" aria-rowindex="' + (r + 2) + '" style="top:' + r * rowH +
         'px"><div class="rn" role="rowheader" aria-colindex="1" style="width:' + g.rnW + 'px" data-rn="' + r + '">' + (r + 1) + "</div>";
       for (let c = c0; c <= c1; c++) {
         const rc = g.vis[c];
@@ -611,16 +626,16 @@
     const W = g.recW, gw = g.fnW, nf = g.vis.length;
     head.classList.remove("typed");
     head.style.width = body.style.width = gw + g.total * W + "px";
-    body.style.height = nf * ROW_H + "px";
+    body.style.height = nf * rowH + "px";
 
     // the records in view: uniform widths make this a division
     const left = root.scrollLeft, vw = root.clientWidth - gw;
     const j0 = Math.min(Math.floor(left / W), Math.max(g.total - 1, 0));
     const j1 = Math.min(g.total - 1, Math.floor((left + vw) / W));
     // the columns (lines) in view
-    const top = root.scrollTop, vh = root.clientHeight - ROW_H;
-    const i0 = Math.max(0, Math.floor(top / ROW_H) - OVERSCAN);
-    const i1 = Math.min(nf - 1, Math.ceil((top + vh) / ROW_H) + OVERSCAN);
+    const top = root.scrollTop, vh = root.clientHeight - rowH;
+    const i0 = Math.max(0, Math.floor(top / rowH) - OVERSCAN);
+    const i1 = Math.min(nf - 1, Math.ceil((top + vh) / rowH) + OVERSCAN);
 
     const [s0, sc0, s1, sc1] = bounds();
     const focused = document.activeElement === root;
@@ -656,7 +671,7 @@
       // a hidden column between this line and the next: the upright ║,
       // turned — a heavier rule under the line (.gr.gap)
       b += '<div class="gr' + (i % 2 ? " odd" : "") + (hiddenAfter(i) ? " gap" : "") + '" role="row" aria-rowindex="' + (i + 2) +
-        '" style="top:' + i * ROW_H + 'px"><div class="' + ncls + '" role="rowheader" aria-colindex="1"' +
+        '" style="top:' + i * rowH + 'px"><div class="' + ncls + '" role="rowheader" aria-colindex="1"' +
         (rc === g.sort ? ' aria-sort="' + (g.desc ? "descending" : "ascending") + '"' : "") +
         ' style="width:' + gw + 'px" data-fn="' + i + '" title="' + esc(inWords(rc)) +
         ' — click to sort, right-click for more">' + esc(g.cols[rc]) + arrow + typeSpan(rc) + "</div>";
@@ -784,17 +799,17 @@
   function ensureVisible() {
     if (g.flip) {
       // on its side: the record is the screen column, the result column the line
-      const y = g.cur.col * ROW_H, vh = root.clientHeight - ROW_H;
+      const y = g.cur.col * rowH, vh = root.clientHeight - rowH;
       if (y < root.scrollTop) root.scrollTop = y;
-      else if (y + ROW_H > root.scrollTop + vh) root.scrollTop = y + ROW_H - vh;
+      else if (y + rowH > root.scrollTop + vh) root.scrollTop = y + rowH - vh;
       const x = g.cur.row * g.recW, w = g.recW, vw = root.clientWidth - g.fnW;
       if (x < root.scrollLeft) root.scrollLeft = x;
       else if (x + w > root.scrollLeft + vw) root.scrollLeft = Math.min(x, x + w - vw);
       return;
     }
-    const y = g.cur.row * ROW_H, vh = root.clientHeight - headH();
+    const y = g.cur.row * rowH, vh = root.clientHeight - headH();
     if (y < root.scrollTop) root.scrollTop = y;
-    else if (y + ROW_H > root.scrollTop + vh) root.scrollTop = y + ROW_H - vh;
+    else if (y + rowH > root.scrollTop + vh) root.scrollTop = y + rowH - vh;
     const x = g.colX[g.cur.col], w = g.colW[g.cur.col], vw = root.clientWidth - g.rnW;
     if (x < root.scrollLeft) root.scrollLeft = x;
     else if (x + w > root.scrollLeft + vw) root.scrollLeft = Math.min(x, x + w - vw);
@@ -810,13 +825,13 @@
     const gutter = e.clientX - root.getBoundingClientRect().left < (g.flip ? g.fnW : g.rnW);
     if (g.flip) {
       const x = e.clientX - r.left - g.fnW, y = e.clientY - r.top;
-      const col = Math.max(0, Math.min(Math.floor(y / ROW_H), g.vis.length - 1));
+      const col = Math.max(0, Math.min(Math.floor(y / rowH), g.vis.length - 1));
       // in the gutter the record stays the cursor's: a name names a line, not a record
       const row = gutter ? g.cur.row : Math.max(0, Math.min(Math.floor(x / g.recW), g.total - 1));
       return { row, col, gutter };
     }
     const x = e.clientX - r.left - g.rnW, y = e.clientY - r.top;
-    const row = Math.max(0, Math.min(Math.floor(y / ROW_H), g.total - 1));
+    const row = Math.max(0, Math.min(Math.floor(y / rowH), g.total - 1));
     let col = 0;
     while (col < g.vis.length - 1 && x >= g.colX[col] + g.colW[col]) col++;
     return { row, col, gutter };
@@ -1133,7 +1148,8 @@
       { label: "Sort by this column", why: why(), act: () => sortBy(g.cur.col) },
       ...columnItems(),
       { head: "rows" }, ...filterItems(),
-      { head: "" }, { label: g.flip ? "Turn upright (rows across)" : "Transpose (each row a column)", key: "t", act: transpose });
+      { head: "" }, { label: g.flip ? "Turn upright (rows across)" : "Transpose (each row a column)", key: "t", act: transpose },
+      { label: rowH === COMPACT ? "Comfortable rows" : "Compact rows", act: () => dbc.cmd.toggleRows() });
     if (dbc.cmd.showPlan && dbc.cmd.hasPlan && dbc.cmd.hasPlan()) {
       items.push({ head: "" }, { label: "◈ Show the plan", key: "p", act: dbc.cmd.showPlan });
     }
@@ -1282,8 +1298,8 @@
     const h = hit(e);
     // past an edge: scroll that way, so a range can outgrow the view
     const r = root.getBoundingClientRect();
-    if (e.clientY > r.bottom - 4) root.scrollTop += ROW_H;
-    else if (e.clientY < r.top + headH() + 4) root.scrollTop -= ROW_H;
+    if (e.clientY > r.bottom - 4) root.scrollTop += rowH;
+    else if (e.clientY < r.top + headH() + 4) root.scrollTop -= rowH;
     // on its side the rows run sideways, so a range grows past the side edges too
     if (g.flip && e.clientX > r.right - 4) root.scrollLeft += g.recW;
     else if (g.flip && e.clientX < r.left + g.fnW + 4) root.scrollLeft -= g.recW;
@@ -1637,7 +1653,7 @@
   root.addEventListener("keydown", (e) => {
     if (!g.seq || e.defaultPrevented) return;
     const k = e.key, shift = e.shiftKey, mod = e.ctrlKey || e.metaKey;
-    const pageRows = Math.max(1, Math.floor((root.clientHeight - headH()) / ROW_H) - 1);
+    const pageRows = Math.max(1, Math.floor((root.clientHeight - headH()) / rowH) - 1);
     // The arrows follow the SCREEN: down is the next line, whatever that
     // is. Upright a line is a row; transposed it is a column, and the rows
     // run across. vert/horiz move n that way (moveTo clamps, so ±Infinity
@@ -1686,10 +1702,10 @@
         const r = root.getBoundingClientRect();
         if (g.flip) {
           gridMenu(r.left + g.fnW + g.cur.row * g.recW - root.scrollLeft + 10,
-            r.top + ROW_H * (g.cur.col + 2) - root.scrollTop);
+            r.top + rowH * (g.cur.col + 2) - root.scrollTop);
         } else {
           gridMenu(r.left + g.rnW + g.colX[g.cur.col] - root.scrollLeft + 10,
-            r.top + headH() + ROW_H * (g.cur.row + 1) - root.scrollTop);
+            r.top + headH() + rowH * (g.cur.row + 1) - root.scrollTop);
         }
         break;
       }
@@ -1712,7 +1728,8 @@
     exportMenu: () => exportMenuAt(...under(document.getElementById("export-btn"))),
     isCut: () => !!g.more,
     getRest: (id) => getRest(id, ...under(document.getElementById("export-btn"))),
-    transpose, byCell, unfilter,
+    transpose, byCell, unfilter, setRows,
+    comfortable: () => rowH === COMFORTABLE,
     isFiltered: () => !!g.filter,
     hasRef: () => !!refHere(),
     info: () => g.info,

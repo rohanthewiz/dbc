@@ -2734,7 +2734,7 @@
 
   Object.assign(dbc.cmd, {
     dismissNote, // Esc in the grid; false with no note to take down
-    run, stop, history, preview, editorState, postRun, scripts, help, newTab, pickTab, connect, disconnect, refresh, connRenamed,
+    run, stop, history, preview, editorState, postRun, toggleRows, scripts, help, newTab, pickTab, connect, disconnect, refresh, connRenamed,
     save: () => saveNow(state.tab), check: () => checkNow(state.tab), openScript,
     runs: (id) => runsKit.open(id),
     closeTab: () => closeTab(state.tab),
@@ -2900,6 +2900,15 @@
   // It is a class on the page over the heights, which keep what drags gave
   // them, so going back is taking it off. Nor is it saved: it is a look at one
   // result, and a page that opened without its log would only puzzle.
+  // toggleRows makes the grid's rows comfortable to hit or compact (grid.js
+  // setRows), and keeps the choice with the layout ("gridRows").
+  function toggleRows() {
+    const on = !dbc.grid.comfortable();
+    dbc.grid.setRows(on);
+    saveLayout({ gridRows: on ? "comfortable" : "" });
+    setStatus(on ? "comfortable rows" : "compact rows");
+  }
+
   const zoomed = () => els.app.classList.contains("zoomed");
   function zoomResults(on = !zoomed()) {
     if (on === zoomed()) return;
@@ -6097,6 +6106,7 @@
       logPick.folded = layout.logFolded === "1";
       logPick.open = layout.logOpen === "1";
       drawLogFold();
+      if (layout.gridRows === "comfortable") dbc.grid.setRows(true);
       if (Number(layout.logHeight) > 0) setLogHeight(Number(layout.logHeight));
       if (layout.editorHeight) setEditorHeight(Number(layout.editorHeight));
       if (Number(layout.sideWidth) > 0) setSideWidth(Number(layout.sideWidth));

@@ -60,6 +60,7 @@
     "only-value": () => { dbc.cmd.showResults(); dbc.grid.byCell(false); },
     "not-value": () => { dbc.cmd.showResults(); dbc.grid.byCell(true); },
     unfilter: () => dbc.grid.unfilter(),
+    "row-height": () => dbc.cmd.toggleRows(),
     scripts: () => dbc.cmd.scripts(),
     runs: () => dbc.cmd.runs(),
     chat: () => dbc.cmd.assistant(),

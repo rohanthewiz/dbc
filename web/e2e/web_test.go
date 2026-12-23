@@ -113,6 +113,7 @@ func TestWeb(t *testing.T) {
 		{"the results with the whole column", zoomedResults},
 		{"a run going or failed says so over the grid", runNote},
 		{"where the error is", errorInEditor},
+		{"targets you can hit, and rows as tall as you like", targets},
 		{"keys dialog: scrolls down, filters", keysDialog},
 		{"SQL colours are dbc's, and one row is a row", sqlColours},
 		{"a11y: dialogs keep Tab, the grid's roles, the status spoken, contrast, topbar, retried pages", a11yBasics},

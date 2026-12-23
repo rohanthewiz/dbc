@@ -38,12 +38,6 @@ ten session docs in `ai_docs/claude_sessions/`
 
 ## Open
 
-- **N-376** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
-  Targets you can hit. In dbc web the sidebar's `+` and `‹` are 17×14 px,
-  and the log's buttons 16 px tall. Make them at least 24×24. Offer
-  "comfortable" and "compact" rows in the grid. Seen. (UI/UX plan U-32,
-  phase 6)
-
 ## Validate
 
 Items whose remaining work is purely testing: hand checks in a real terminal
@@ -749,6 +743,13 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-376** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  Targets you can hit. In dbc web the sidebar's `+` and `‹` are 17×14 px,
+  and the log's buttons 16 px tall. Make them at least 24×24. Offer
+  "comfortable" and "compact" rows in the grid. Seen. (UI/UX plan U-32,
+  phase 6)
+  closed 2026-12-23, `SESSION`: every button of dbc web's bars takes a click 24 px wide and tall: the two the item named, and what a measurement of the page found beside them (the result tabs with their ↻ and ×, the query tabs' × and group pills, Transpose, Copy, Export, the Run menu's ▾, the failure note's buttons, `rows`, `ERD`, `⌨ keys`). The bars stayed about as tall, since a target reaches over its bar's padding. The grid's rows are compact (22 px, as before) or comfortable (28 px), from its right-click menu or the palette, kept with the layout; the row at the top stays there. Web only: a terminal's row is one cell. Checked by a browser step that asks the page, 11 px each way from every target's middle, what a click there would hit, at 1400, 900 and 420 px and in the drawer (it fails on the old stylesheet), and that switches the rows, clicks one by its place and reloads.
 
 - **N-379** · raised `2026-1223-1052-n363-n364-n365-rest-filter-totals` · value low
   A downloaded dump no longer has to fit in memory. dbc web's "Dump

@@ -269,7 +269,7 @@ and `raised`.
     twice on 2026-12-22 and fixed what it found (the second time, wrong
     answers that passed), but no learner has yet. The 161 exercises are
     machine-checked (`go test ./learn/`).
-  Done 2026-12-23 (`SESSION`): the two new verdicts, "in the right order only
+  Done 2026-12-23 (`2026-1223-1241-n376-n379-n380-n213-targets-gap-end-of-run`): the two new verdicts, "in the right order only
   by luck" and "never committed", drawn and looked at. Each says what is
   wrong, why, and what to add, without anything to open; the e2e step "learn
   sql: the course pane" earns both.
@@ -722,7 +722,7 @@ written up in the session docs themselves.
   Updated 2026-11-18 (`2026-1118-0158-n313-n320-n322-picker-loading-select-into-brace-warnings`): the "pipeline slow … was stopped" failure in `tui` was seen again, in a full `go test ./...` after N-320's change (which touched `workspace/run.go`, not `tui`). Its output was cut by a `| tail` once more, so the failing test's name is still unknown. `./tui` alone then passed three times, and two full runs with the whole output kept (`> file`) passed. Next time, keep the whole log.
   Updated 2026-11-18 (`2026-1118-0219-n309-n310-n308-same-db-writer-script-abandon-overloads`, commit `2d9d4df`): the second bullet is fixed in the read. The Postgres routines query ordered by schema and name only, so overloads came in the server's storage order, the one-argument form first on one server and not on another. It now orders by `p.pronargs` and then the argument text (`db/routines.go`), so the form completion shows first is the one with the fewest arguments, everywhere. `TestLiveWorkspaceCompletionRoutines` passed six runs on postgres:17, which listed the one-argument form first even before the change. What is left in this item is unexplained: the `tui` "pipeline slow … was stopped" failure (seen again today, no name), the web e2e console-switch failure, and `TestLiveDesigner/postgres` failing once with the live packages run in parallel.
   Updated 2026-11-18 (`2026-1118-0349-n338-n166-n334-folds-lex-light-field-csv-options`): neither open flake was seen again. Every full `go test ./...` for N-300, N-307, N-327, N-328, N-338 and N-334 passed, each with its whole log kept, and there was no "pipeline slow … was stopped" failure in `tui`. Every one of the 14 full web e2e runs got past the console-switch steps; its failures that day were N-220, N-337, N-225 and N-245, all fixed. Still a watch item.
-  Updated 2026-12-23 (`SESSION`): none of the three left came up in the
+  Updated 2026-12-23 (`2026-1223-1241-n376-n379-n380-n213-targets-gap-end-of-run`): none of the three left came up in the
   UI/UX run (N-347 to N-380), which ran the unit, browser and terminal suites
   in parallel parts after nearly every item with each part's whole log kept,
   the live suites with `-p 1` on postgres:17 and mysql:8.4, and at its end the
@@ -751,14 +751,14 @@ written up in the session docs themselves.
     `search_path` through the locked `pg_namespace`); SQLite's
     `TestConnectLandsBeforeItsCatalog` does. A catalog slow by size
     rather than by lock would.
-  closed 2026-12-23, `SESSION`: its cause is gone. The strip has had no scrollbar since the tabs became findable (`scrollbar-width: none`; the wheel scrolls it, and ▾ lists every tab), whatever macOS's setting. The browser step "many tabs stay findable" now asks what lies at the middle and 3 px above the bottom of every tab in sight, with the strip overflowing at 1400, 900 and 420 px: the tab. That is Chrome. Safari and `dbc.app` were not opened: Safari has the property since 18.2, and a `::-webkit-scrollbar` rule was added for those before it.
+  closed 2026-12-23, `2026-1223-1241-n376-n379-n380-n213-targets-gap-end-of-run`: its cause is gone. The strip has had no scrollbar since the tabs became findable (`scrollbar-width: none`; the wheel scrolls it, and ▾ lists every tab), whatever macOS's setting. The browser step "many tabs stay findable" now asks what lies at the middle and 3 px above the bottom of every tab in sight, with the strip overflowing at 1400, 900 and 420 px: the tab. That is Chrome. Safari and `dbc.app` were not opened: Safari has the property since 18.2, and a `::-webkit-scrollbar` rule was added for those before it.
 
-- **N-380** · raised `SESSION` · value medium
+- **N-380** · raised `2026-1223-1241-n376-n379-n380-n213-targets-gap-end-of-run` · value medium
   A statement put after the editor's text (a plan finding's **⤓ Insert**, the
   first-run sample) could join the one before it: after `SELECT 1 -- note` its
   separating `;` went into the comment. After nothing but comments it wrote a
   `;` that ended nothing. Both UIs. Found looking at N-341's verdicts.
-  closed 2026-12-23, `SESSION`: `sqlsplit.Dialect.Gap` decides from the code
+  closed 2026-12-23, `2026-1223-1241-n376-n379-n380-n213-targets-gap-end-of-run`: `sqlsplit.Dialect.Gap` decides from the code
   and not from the last character, and puts the `;` on a line of its own after
   a comment; dbc web's `dbc.sqlGap` is the same rule over its own lexer. One
   table of 22 cases (`sqlsplit/testdata/gap.json`) tests both, and that what
@@ -769,7 +769,7 @@ written up in the session docs themselves.
   and the log's buttons 16 px tall. Make them at least 24×24. Offer
   "comfortable" and "compact" rows in the grid. Seen. (UI/UX plan U-32,
   phase 6)
-  closed 2026-12-23, `SESSION`: every button of dbc web's bars takes a click 24 px wide and tall: the two the item named, and what a measurement of the page found beside them (the result tabs with their ↻ and ×, the query tabs' × and group pills, Transpose, Copy, Export, the Run menu's ▾, the failure note's buttons, `rows`, `ERD`, `⌨ keys`). The bars stayed about as tall, since a target reaches over its bar's padding. The grid's rows are compact (22 px, as before) or comfortable (28 px), from its right-click menu or the palette, kept with the layout; the row at the top stays there. Web only: a terminal's row is one cell. Checked by a browser step that asks the page, 11 px each way from every target's middle, what a click there would hit, at 1400, 900 and 420 px and in the drawer (it fails on the old stylesheet), and that switches the rows, clicks one by its place and reloads.
+  closed 2026-12-23, `2026-1223-1241-n376-n379-n380-n213-targets-gap-end-of-run`: every button of dbc web's bars takes a click 24 px wide and tall: the two the item named, and what a measurement of the page found beside them (the result tabs with their ↻ and ×, the query tabs' × and group pills, Transpose, Copy, Export, the Run menu's ▾, the failure note's buttons, `rows`, `ERD`, `⌨ keys`). The bars stayed about as tall, since a target reaches over its bar's padding. The grid's rows are compact (22 px, as before) or comfortable (28 px), from its right-click menu or the palette, kept with the layout; the row at the top stays there. Web only: a terminal's row is one cell. Checked by a browser step that asks the page, 11 px each way from every target's middle, what a click there would hit, at 1400, 900 and 420 px and in the drawer (it fails on the old stylesheet), and that switches the rows, clicks one by its place and reloads.
 
 - **N-379** · raised `2026-1223-1052-n363-n364-n365-rest-filter-totals` · value low
   A downloaded dump no longer has to fit in memory. dbc web's "Dump
@@ -777,7 +777,7 @@ written up in the session docs themselves.
   stays on the server (`MaxDumpDownload`, N-171). `sendFile`
   (`web/download.go`, N-363) sends a file straight from the disk: the dump's
   route can use it, and the limit can go.
-  closed 2026-12-23, `SESSION`: the dump's ⤓ Download uses the route finished exports use (`GET /api/v1/download/:token`, `sendFile`), so a dump of any size goes from the disk to the browser, and `MaxDumpDownload` and the route of its own are gone. `TestDumpDownloadBig` sends a sparse 600 MB file and checks that doing so allocates next to nothing; the browser step "dump database" downloads a real one.
+  closed 2026-12-23, `2026-1223-1241-n376-n379-n380-n213-targets-gap-end-of-run`: the dump's ⤓ Download uses the route finished exports use (`GET /api/v1/download/:token`, `sendFile`), so a dump of any size goes from the disk to the browser, and `MaxDumpDownload` and the route of its own are gone. `TestDumpDownloadBig` sends a sparse 600 MB file and checks that doing so allocates next to nothing; the browser step "dump database" downloads a real one.
 
 - **N-372** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   A history worth searching. Record outcome, duration and row count (new

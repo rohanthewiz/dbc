@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -52,13 +51,12 @@ import (
 //	POST /api/v1/dump {…, download: true} ─► {ok, token}; the dump runs as any
 //	     dump runs, to <temp>/pg-….sql
 //	the end ──► "dump" event {ready: token, name, size} ─► that page fetches
-//	GET /api/v1/dump/file/:token ──► the file, as an attachment, once: then removed
+//	GET /api/v1/download/:token ──► the file, as an attachment, once: then removed
 //
-// Not streamed as pg_dump writes it: rweb holds a response's body in
-// memory, and only server-sent events go out a piece at a time. So the
-// file is sent whole, and a dump over MaxDumpDownload stays on the server,
-// at the path the log names. One never fetched is removed after
-// dumpFileTTL, and every one at Shutdown.
+// Not sent as pg_dump writes it: one that fails half way is an error in the
+// log, not a short file that looks like a whole one. The file goes from the
+// disk to the connection (sendFile, download.go), so it may be any size. One
+// never fetched is removed after dumpFileTTL, and every one at Shutdown.
 //
 // One dump at a time, across windows, as in the TUI: dumps are long and
 // heavy on the server, and a second is more likely a double click than a
@@ -99,10 +97,6 @@ type readyDump struct {
 	dir  string // the temp directory, removed with it
 	name string // the download's file name
 }
-
-// MaxDumpDownload is the biggest dump the dialog's ⤓ Download sends: the
-// response is held in memory whole (see DOWNLOADING IT).
-const MaxDumpDownload = 512 << 20
 
 // dumpFileTTL is how long a finished download waits for its page.
 const dumpFileTTL = 30 * time.Minute
@@ -209,7 +203,7 @@ func (s *Server) handleDumpStart(ctx rweb.Context) error {
 		s.dumps.job = nil
 		s.dumps.mu.Unlock()
 		if tmp != "" {
-			s.readyDownload(err, token, tmp, opts.Out, say)
+			s.readyDownload(err, token, tmp, opts.Out)
 		}
 		s.hub.broadcast("dump", map[string]any{"running": s.dumps.state()})
 	})
@@ -217,23 +211,17 @@ func (s *Server) handleDumpStart(ctx rweb.Context) error {
 }
 
 // readyDownload ends a download's dump: a failed one's temp directory
-// removed; one too big to send left where it is, said; else the file kept
-// under token for its page, which the "dump" event's ready tells to fetch
-// it — and removed after dumpFileTTL if it never does.
-func (s *Server) readyDownload(err error, token, dir, path string, say func(level, text string)) {
+// removed; else the file kept under token for its page, which the "dump"
+// event's ready tells to fetch it — and removed after dumpFileTTL if it
+// never does.
+func (s *Server) readyDownload(err error, token, dir, path string) {
 	if err != nil {
 		_ = os.RemoveAll(dir)
 		return
 	}
-	size := pgdump.Size(path)
-	if size > MaxDumpDownload {
-		say("warn", fmt.Sprintf("the dump is %s, more than dbc web sends to a browser (%s): it stays on the server, at %s",
-			pgdump.HumanSize(size), pgdump.HumanSize(MaxDumpDownload), path))
-		return
-	}
 	name := filepath.Base(path)
 	s.keepDownload(token, readyDump{path: path, dir: dir, name: name})
-	s.hub.broadcast("dump", map[string]any{"ready": token, "name": name, "size": size})
+	s.hub.broadcast("dump", map[string]any{"ready": token, "name": name, "size": pgdump.Size(path)})
 }
 
 // dropDownload forgets a waiting download and removes its file; a no-op
@@ -246,29 +234,6 @@ func (s *Server) dropDownload(token string) {
 	if ok {
 		_ = os.RemoveAll(r.dir)
 	}
-}
-
-// handleDumpFile is GET /api/v1/dump/file/:token: a finished download's
-// file, as an attachment, once — it is removed as it is sent.
-func (s *Server) handleDumpFile(ctx rweb.Context) error {
-	token := ctx.Request().PathParam("token")
-	s.dumps.mu.Lock()
-	r, found := s.dumps.ready[token]
-	delete(s.dumps.ready, token)
-	s.dumps.mu.Unlock()
-	if !found {
-		return fail(ctx, notFound("no dump waiting under that name — it was fetched already, or waited too long"))
-	}
-	defer os.RemoveAll(r.dir)
-	body, err := os.ReadFile(r.path)
-	if err != nil {
-		return fail(ctx, serr.Wrap(err))
-	}
-	h := ctx.Response()
-	h.SetHeader("Content-Type", "application/octet-stream")
-	h.SetHeader("Content-Disposition", `attachment; filename="`+r.name+`"`)
-	h.SetHeader("Cache-Control", "no-store")
-	return ctx.Bytes(body)
 }
 
 // newDumpToken names a download: unguessable, since its route serves the

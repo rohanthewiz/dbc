@@ -650,7 +650,7 @@
     if (d.ready && downloads.delete(d.ready)) {
       // a navigation, not a fetch: the browser saves it as it comes,
       // without the page holding the whole dump
-      const a = el("a", { href: "/api/v1/dump/file/" + encodeURIComponent(d.ready), download: d.name || "" });
+      const a = el("a", { href: "/api/v1/download/" + encodeURIComponent(d.ready), download: d.name || "" });
       document.body.append(a);
       a.click();
       a.remove();
@@ -688,7 +688,7 @@
     // then saved by this browser — for a dbc web serving another machine
     // (web/dump.go DOWNLOADING IT); single-file formats only
     const dl = el("button", { type: "button", title: "Dump it, then save it here, in this browser's downloads " +
-      "(plain, custom or tar; up to 512 MB)" }, "⤓ Download");
+      "(plain, custom or tar)" }, "⤓ Download");
     const cancel = el("button", { type: "button" }, "Cancel");
     cancel.addEventListener("click", () => dbc.modal.close());
 

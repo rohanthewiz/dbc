@@ -795,9 +795,8 @@ config (or `$DBC_PG_BIN`).
 
 In dbc web the dialog also has **⤓ Download**, for a dbc web that serves
 another machine (`--listen`): a plain, custom or tar dump is written to a
-temp file where dbc web runs, then saved by your browser, and removed. A
-dump over 512 MB stays there instead (the log says where), because dbc
-web sends a download whole rather than as it is written.
+temp file where dbc web runs, then saved by your browser, whatever its size,
+and removed.
 
 ### Completion
 

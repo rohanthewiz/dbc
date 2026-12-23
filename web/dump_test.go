@@ -192,7 +192,7 @@ func TestDumpDownload(t *testing.T) {
 	if ready.Ready != r.Token || ready.Name != filepath.Base(r.Out) || ready.Size != int64(len("-- dumped\n")) {
 		t.Fatalf("ready = %+v", ready)
 	}
-	res := e.req("GET", "/api/v1/dump/file/"+r.Token, "", nil)
+	res := e.req("GET", "/api/v1/download/"+r.Token, "", nil)
 	body, _ := io.ReadAll(res.Body)
 	res.Body.Close()
 	if res.StatusCode != 200 || string(body) != "-- dumped\n" ||
@@ -202,5 +202,38 @@ func TestDumpDownload(t *testing.T) {
 	if _, err := os.Stat(filepath.Dir(r.Out)); !os.IsNotExist(err) {
 		t.Errorf("the temp directory is still there: %v", err)
 	}
-	e.api("GET", "/api/v1/dump/file/"+r.Token, "", 404) // once
+	e.api("GET", "/api/v1/download/"+r.Token, "", 404) // once
+}
+
+// A dump of any size goes from the disk to the browser, not through memory
+// (N-379). The file is sparse: it has the size without taking the room.
+func TestDumpDownloadBig(t *testing.T) {
+	e := newTestEnv(t)
+	dir, err := os.MkdirTemp(t.TempDir(), "dbc-download-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const size = 600 << 20 // over what was once the most a page was sent
+	path := filepath.Join(dir, "pg-big.dump")
+	if err = os.WriteFile(path, []byte("PGDMP"), 0o600); err == nil {
+		err = os.Truncate(path, size)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := newDumpToken()
+	e.srv.readyDownload(nil, token, dir, path)
+
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	res := e.req("GET", "/api/v1/download/"+token, "", nil)
+	defer res.Body.Close()
+	n, err := io.Copy(io.Discard, res.Body)
+	runtime.ReadMemStats(&after)
+	if err != nil || n != size || res.ContentLength != size {
+		t.Errorf("%d bytes of %d, Content-Length %d: %v", n, size, res.ContentLength, err)
+	}
+	if got := after.TotalAlloc - before.TotalAlloc; got > 32<<20 {
+		t.Errorf("sending it allocated %d MB", got>>20)
+	}
 }

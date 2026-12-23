@@ -44,13 +44,6 @@ ten session docs in `ai_docs/claude_sessions/`
   "comfortable" and "compact" rows in the grid. Seen. (UI/UX plan U-32,
   phase 6)
 
-- **N-379** · raised `2026-1223-1052-n363-n364-n365-rest-filter-totals` · value low
-  A downloaded dump no longer has to fit in memory. dbc web's "Dump
-  database…" ⤓ Download reads the file whole to send it, so one over 512 MB
-  stays on the server (`MaxDumpDownload`, N-171). `sendFile`
-  (`web/download.go`, N-363) sends a file straight from the disk: the dump's
-  route can use it, and the limit can go.
-
 ## Validate
 
 Items whose remaining work is purely testing: hand checks in a real terminal
@@ -756,6 +749,14 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-379** · raised `2026-1223-1052-n363-n364-n365-rest-filter-totals` · value low
+  A downloaded dump no longer has to fit in memory. dbc web's "Dump
+  database…" ⤓ Download reads the file whole to send it, so one over 512 MB
+  stays on the server (`MaxDumpDownload`, N-171). `sendFile`
+  (`web/download.go`, N-363) sends a file straight from the disk: the dump's
+  route can use it, and the limit can go.
+  closed 2026-12-23, `SESSION`: the dump's ⤓ Download uses the route finished exports use (`GET /api/v1/download/:token`, `sendFile`), so a dump of any size goes from the disk to the browser, and `MaxDumpDownload` and the route of its own are gone. `TestDumpDownloadBig` sends a sparse 600 MB file and checks that doing so allocates next to nothing; the browser step "dump database" downloads a real one.
 
 - **N-372** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   A history worth searching. Record outcome, duration and row count (new

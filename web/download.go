@@ -142,8 +142,8 @@ func (s *Server) keepDownload(token string, r readyDump) {
 	time.AfterFunc(dumpFileTTL, func() { s.dropDownload(token) })
 }
 
-// handleDownload is GET /api/v1/download/:token: a finished export's file, as
-// an attachment, once: it is removed when it has been sent.
+// handleDownload is GET /api/v1/download/:token: a finished export's file, or a
+// dump's (dump.go), as an attachment, once: it is removed when it has been sent.
 func (s *Server) handleDownload(ctx rweb.Context) error {
 	token := ctx.Request().PathParam("token")
 	s.dumps.mu.Lock()

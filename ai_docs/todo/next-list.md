@@ -42,12 +42,6 @@ ten session docs in `ai_docs/claude_sessions/`
   Copy as SQL: `IN ('a','b')` from a column, and `INSERT` statements from
   rows, quoted by the connection's dialect. (UI/UX plan U-22, phase 4)
 
-- **N-367** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
-  Columns that explain themselves. `model.Result` carries no types; add
-  them. Show the type under or beside the name, and mark keys when the
-  result is one table's preview. On a foreign key's value, "go to customers
-  42" opens that row in a new result tab. (UI/UX plan U-23, phase 4)
-
 - **N-368** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   Zoom the results in the web: `z`, as in the TUI, and a double-click on the
   results bar. (UI/UX plan U-24, phase 4)
@@ -795,6 +789,13 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-367** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  Columns that explain themselves. `model.Result` carries no types; add
+  them. Show the type under or beside the name, and mark keys when the
+  result is one table's preview. On a foreign key's value, "go to customers
+  42" opens that row in a new result tab. (UI/UX plan U-23, phase 4)
+  closed 2026-12-22, `SESSION`: a result has its columns' types (`model.Result.Types`, from the driver), and `workspace.Describe` adds the keys when it is one table's. Which table column each result column shows is read from the statement (`sqlcomplete.SourceOf`), which answers only for a plain SELECT from one table; the keys come from the schema completion keeps, read off the loop if it is not there yet. dbc web has the type under the name (`PK int4`, `↗ int4`), the TUI beside it where there is room and in the strip for the cursor's column. `d`, or "Go to owners 7" in the grid's menu, opens a foreign key's row in a result tab of its own, a key of several columns included; a NULL says why it leads nowhere. The value is written as SQL by `export.SQLLiteral`. Digits in a column of text no longer count in a range's totals. Tests: every engine reads each kind of value back by its literal and follows both kinds of key (`workspace/describe_test.go`, Postgres 17 and MySQL 8.4 among them), `sqlcomplete/source_test.go`, `export/sql_test.go`, `tui/describe_test.go` (100×30 and 80×24), `web/describe_test.go`, the browser step "columns that explain" (1400 and 420 px), and all the suites.
 
 - **N-365** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   Selection totals. Selecting numbers shows `12 cells · sum 1,204.50 · avg

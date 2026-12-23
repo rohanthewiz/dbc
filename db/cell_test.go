@@ -1,3 +1,6 @@
+package db
+
+import "testing"
 
 // A result's types read as SQL spells them, whichever driver named them; a type
 // a driver knows only by number has none.

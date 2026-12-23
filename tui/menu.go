@@ -240,6 +240,8 @@ func (m *Model) openGridMenu(x, y int) {
 		menuItem{label: flipLabel, key: menuKeyOf("transpose"), act: func(m *Model) tea.Cmd { return m.transposeGrid() }},
 	)
 	items = append(items, columnItems(g, why)...)
+	items = append(items, heading("rows"))
+	items = append(items, m.filterItems(why)...)
 	if m.planv.plan != nil {
 		items = append(items, heading(""),
 			menuItem{label: "◈ Show the plan", key: menuKeyOf("show-plan"), act: func(m *Model) tea.Cmd { m.resTab = tabPlan; return nil }})

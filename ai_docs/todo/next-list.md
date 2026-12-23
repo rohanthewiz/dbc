@@ -38,14 +38,6 @@ ten session docs in `ai_docs/claude_sessions/`
 
 ## Open
 
-- **N-364** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
-  Filter the rows in hand. Type to keep matching rows, or right-click a cell
-  for "only this value" and "not this value". It works on rows already
-  fetched and says so when the result was cut. Both grids already draw
-  through a display order, so a filter is a shorter order. Copy and export
-  follow the view. Keep the frame budgets in the tests. (UI/UX plan U-20,
-  phase 4)
-
 - **N-365** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   Selection totals. Selecting numbers shows `12 cells · sum 1,204.50 · avg
   100.38 · min · max` in the results bar, in both UIs. Keep the frame
@@ -808,6 +800,15 @@ call.
 
 Newest first. Everything closed before the list existed (2026-09-24) is
 written up in the session docs themselves.
+
+- **N-364** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
+  Filter the rows in hand. Type to keep matching rows, or right-click a cell
+  for "only this value" and "not this value". It works on rows already
+  fetched and says so when the result was cut. Both grids already draw
+  through a display order, so a filter is a shorter order. Copy and export
+  follow the view. Keep the frame budgets in the tests. (UI/UX plan U-20,
+  phase 4)
+  closed 2026-12-22, `SESSION`: `f` in the results opens a line under the rows, and typing keeps those with the text in one of the columns shown. "Only this value" and "Not this value" are in the grid's menu and the palette, and add up. The line says what is kept for as long as the filter is on; Esc clears it, with the cursor still on its row. The rows kept are a shorter order over the sorted one (`workspace/filter.go`, both UIs), so the cursor, a sort, a find, copies, exports and the assistant follow it. Counts say it ("12 of 1000 rows", "12 of the first 1,000 rows · more on the server"), and so do the words of a copy or an export. A rerun and a fetch of more rows keep the filter, and each result tab has its own. The TUI filters a large result off the event loop, with the sort. The page sends its filter with each request that names a row, so a value past 500 characters cannot be picked there. The assistant is told of the filter only where rows are sent, and never of a test on a hidden column. Tests: `workspace/filter_test.go` (50,000 rows in about 6 ms), `tui/filter_test.go` (also at 100×30 and 80×24), `web/filter_test.go`, `ai/prompt_test.go`, the browser step "filter the rows in hand" (1400, 900, 600 and 420 px), and all the suites but the live ones.
 
 - **N-363** · raised `2026-1222-1227-n343-uiux-plan-accepted` · value low
   Get the rest of a cut result. Next to N-346's notice: `fetch 10,000`,

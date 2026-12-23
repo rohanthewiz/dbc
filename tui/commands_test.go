@@ -13,6 +13,7 @@ import (
 
 	"github.com/rohanthewiz/dbc/commands"
 	"github.com/rohanthewiz/dbc/config"
+	"github.com/rohanthewiz/dbc/workspace"
 )
 
 // palette opens F1, types q, and returns the dialog.
@@ -142,6 +143,8 @@ func TestEveryCommandWorks(t *testing.T) {
 				key(t, m, "alt+t")
 			case "show-cols":
 				m.hideColumns()
+			case "unfilter":
+				m.grid.setFilter(workspace.Filter{Text: "leo"})
 			case "show-plan":
 				m.resTab = tabResults
 			case "plan-tree":

@@ -249,6 +249,7 @@ var Sections = []Section{
 		{Keys: "{sort} · click a header", What: "sort by the cursor's column, or the one clicked: ascending, descending, off"},
 		{UI: TUI, Keys: "{find-cell} · {find} · n · N", What: "find a cell by its text (Enter / ⇧Enter step, Esc closes) · next · previous match"},
 		{UI: Web, Keys: "{find-cell} · n · N", What: "find a cell by its text, in every row (Enter / Shift+Enter step, Esc closes) · next · previous match"},
+		{Keys: "{filter}", What: "filter the rows in hand by a text (Enter keeps it, Esc clears it); right-click a cell for only, or not, its value"},
 		{Keys: "{show-plan}", What: "the plan, when there is one"},
 		{UI: TUI, Keys: "{prev-set} · {next-set}", What: "a script's previous · next shown result (or click a number on the title)"},
 		{UI: TUI, Keys: "{prev-result} · {next-result}", What: "the connection's previous · next result tab (or click one on the bottom border)"},

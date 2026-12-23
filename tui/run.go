@@ -487,7 +487,7 @@ func (m *Model) runDone(ev *workspace.RunDone) tea.Cmd {
 		m.notesTo(ev.Conn, ev.Notes)
 		if r := m.ws.LastResult(); r != nil && onScreen {
 			m.syncResults()
-			m.setStatus(resultStatus(r, m.cfg.MaxRows, m.grid.Rows()))
+			m.setStatus(resultStatus(r, m.cfg.MaxRows, m.grid.drawn(len(r.Rows))))
 		}
 		return recount
 	}
@@ -540,11 +540,11 @@ func (m *Model) showResult(r *model.Result) {
 	// the workspace has put r in the current result tab; syncResults brings
 	// that tab's grid on screen (resulttabs.go) and gives it r
 	m.syncResults()
-	if m.grid.Rows() < len(r.Rows) {
+	if n := m.grid.drawn(len(r.Rows)); n < len(r.Rows) {
 		m.logf(logWarn, "showing the first %d of %d rows — the rest are fetched, and go into an export (max_display_rows)",
-			m.grid.Rows(), len(r.Rows))
+			n, len(r.Rows))
 	}
-	m.setStatus(resultStatus(r, m.cfg.MaxRows, m.grid.Rows()))
+	m.setStatus(resultStatus(r, m.cfg.MaxRows, m.grid.drawn(len(r.Rows))))
 }
 
 // resultStatus is the status-bar summary of a result.

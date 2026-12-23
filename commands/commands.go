@@ -54,6 +54,7 @@ const (
 	NeedFile   Need = "file"   // the tab is one of those
 	NeedCats   Need = "cats"   // dbc runs inside a Cats pane
 	NeedCut    Need = "cut"    // the result on screen was cut at max_rows
+	NeedFilter Need = "filter" // the grid's rows are filtered
 )
 
 var why = map[Need]string{
@@ -67,6 +68,7 @@ var why = map[Need]string{
 	NeedFile:   "for a script, pipeline or job tab",
 	NeedCats:   "only inside Cats",
 	NeedCut:    "the result has every row",
+	NeedFilter: "the rows are not filtered",
 }
 
 // Why is what is said of a command whose need n is not met.
@@ -123,6 +125,9 @@ var All = []Command{
 	{ID: "fetch-more", Name: "Fetch more rows of a cut result", Also: "rest limit max_rows truncated next", TUI: NoKey, Web: NoKey, Needs: needs(NeedResult, NeedCut)},
 	{ID: "fetch-all", Name: "Fetch all rows of a cut result", Also: "rest limit max_rows truncated whole", TUI: NoKey, Web: NoKey, Needs: needs(NeedResult, NeedCut)},
 	{ID: "export-all", Name: "Export all rows of a cut result…", Also: "rest save download csv tsv json max_rows truncated whole stream", TUI: NoKey, Web: NoKey, Needs: needs(NeedResult, NeedCut)},
+	{ID: "only-value", Name: "Only the rows with this value", Also: "filter where equals cell", TUI: NoKey, Web: NoKey, Needs: needs(NeedResult)},
+	{ID: "not-value", Name: "Only the rows without this value", Also: "filter where exclude not cell", TUI: NoKey, Web: NoKey, Needs: needs(NeedResult)},
+	{ID: "unfilter", Name: "Clear the filter of the rows", Also: "every row show all", TUI: NoKey, Web: NoKey, Needs: needs(NeedResult, NeedFilter)},
 	{ID: "scripts", Name: "Scripts…", Also: "go plugins browser", TUI: "ctrl+o"},
 	{ID: "scripts", Name: "Scripts, pipelines and jobs…", Also: "go plugins browser new", Web: "ctrl+o"},
 	{ID: "pipes", Name: "Pipelines and jobs…", Also: "etl dag", TUI: "ctrl+j"},
@@ -182,7 +187,8 @@ var All = []Command{
 	{ID: "fit-col", Name: "Fit the column to its content", Also: "width auto", In: Results, TUI: "=", Web: "=", Needs: needs(NeedResult)},
 	{ID: "narrow", Name: "Make the column narrower", Also: "width", In: Results, TUI: "<", Needs: needs(NeedResult)},
 	{ID: "widen", Name: "Make the column wider", Also: "width", In: Results, TUI: ">", Needs: needs(NeedResult)},
-	{ID: "find-cell", Name: "Find in the result", Also: "search cell filter", In: Results, TUI: "/", Web: "/", Needs: needs(NeedResult)},
+	{ID: "find-cell", Name: "Find in the result", Also: "search cell", In: Results, TUI: "/", Web: "/", Needs: needs(NeedResult)},
+	{ID: "filter", Name: "Filter the rows of the result", Also: "search narrow where only matching", In: Results, TUI: "f", Web: "f", Needs: needs(NeedResult)},
 	{ID: "zoom", Name: "Give the results the whole column", Also: "maximize full height", In: Results, TUI: "z"},
 	{ID: "prev-set", Name: "Previous result of the script", In: Results, TUI: "[", Needs: needs(NeedResult)},
 	{ID: "next-set", Name: "Next result of the script", In: Results, TUI: "]", Needs: needs(NeedResult)},

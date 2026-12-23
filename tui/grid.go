@@ -51,20 +51,31 @@ type grid struct {
 	// syncResults: a rerun's result names the seq it replaced (RerunOf),
 	// and the sort carries over only when that is the result this grid
 	// was showing (SetRerun)
-	seq   int
-	order []int // display row → result row
-	shown int   // display cap (max_display_rows); rows past it are not drawn
+	seq int
+	// all is every row of the result in the sort's order, and order the rows
+	// the filter keeps of them: all itself with no filter (filter.go).
+	// Neither is written to once it is set: a sort makes a new one, so work
+	// off the loop reads them as they were.
+	all        []int
+	order      []int // display row → result row
+	displayCap int   // max_display_rows, 0 for none
+	shown      int   // the rows of order that are drawn, displayCap applied
+
+	// filter leaves rows out, applied is the one order was made with, and
+	// fline the line under the rows that says and edits it, nil without one.
+	filter, applied workspace.Filter
+	fline           *findLine
 
 	sortCol  int // result column, -1 = result order
 	sortDesc bool
-	// An off-loop sort (applySort, for a result past asyncSortRows): sortGen
-	// counts sort requests, and an answer is applied only while it is still
-	// the latest (sorted); sorting says one is out, for the header strip;
-	// sortCmd is one waiting to be started, which Update takes on its way
-	// out (Model.gridCmds).
-	sortGen int
-	sorting bool
-	sortCmd tea.Cmd
+	// An off-loop sort or filter (arrange, for a result past asyncSortRows):
+	// sortGen counts the requests, and an answer is applied only while it is
+	// still the latest (sorted); sorting says a sort is out, and filtering a
+	// filter, for the header strip; sortCmd is one waiting to be started,
+	// which Update takes on its way out (Model.gridCmds).
+	sortGen            int
+	sorting, filtering bool
+	sortCmd            tea.Cmd
 
 	cols   []int  // display column → result column (the visible ones, in order)
 	hidden []bool // per result column
@@ -168,14 +179,15 @@ func (g *grid) SetResult(r *model.Result, displayCap int) {
 // workspace.RerunResultTab), which keeps the sort as well when the columns
 // are the same. A refresh asks the same question again, so a pinned
 // result you had sorted comes back sorted rather than needing its header
-// clicked again. Different columns (the table was altered) start fresh,
-// as any other result does: the sort column may no longer mean the same.
+// clicked again. The filter is kept with it, for the same reason. Different
+// columns (the table was altered) start fresh, as any other result does: the
+// sort column may no longer mean the same.
 func (g *grid) SetRerun(r *model.Result, displayCap int) {
 	g.setResult(r, displayCap, true)
 }
 
-// setResult is SetResult and SetRerun: rerun keeps the sort along with
-// the layout, under the same same-columns test.
+// setResult is SetResult and SetRerun: rerun keeps the sort and the filter
+// along with the layout, under the same same-columns test.
 func (g *grid) setResult(r *model.Result, displayCap int, rerun bool) {
 	keep := r != nil && g.res != nil && slices.Equal(g.res.Columns, r.Columns) &&
 		len(g.hidden) == len(r.Columns) && len(g.userW) == len(r.Columns)
@@ -183,25 +195,24 @@ func (g *grid) setResult(r *model.Result, displayCap int, rerun bool) {
 	// a sort still out is for the rows that are going: its answer must not
 	// land on these
 	g.sortGen++
-	g.sorting, g.sortCmd = false, nil
+	g.sorting, g.filtering, g.sortCmd = false, false, nil
 	if !keep || !rerun {
 		g.sortCol, g.sortDesc = -1, false
+		g.filter, g.fline = workspace.Filter{}, nil
 	}
+	g.applied = g.filter // the cursor starts at the top: no row to follow (land)
 	g.cur, g.anc, g.sel = cell2{}, cell2{}, false
 	g.top, g.leftCol = 0, 0
 	if r == nil {
-		g.order, g.widths, g.numeric, g.cols, g.hidden, g.userW, g.valW = nil, nil, nil, nil, nil, nil, nil
+		g.all, g.order, g.widths, g.numeric, g.cols, g.hidden, g.userW, g.valW = nil, nil, nil, nil, nil, nil, nil, nil
 		return
 	}
-	n := len(r.Rows)
-	g.shown = n
-	if displayCap > 0 && displayCap < n {
-		g.shown = displayCap
+	g.displayCap = displayCap
+	g.all = make([]int, len(r.Rows))
+	for i := range g.all {
+		g.all[i] = i
 	}
-	g.order = make([]int, n)
-	for i := range g.order {
-		g.order[i] = i
-	}
+	g.order, g.shown = g.all, g.drawn(len(g.all))
 	g.numeric = export.NumericColumns(r)
 	g.widths = make([]int, len(r.Columns))
 	g.valW = make([]int, len(r.Columns))
@@ -223,10 +234,19 @@ func (g *grid) setResult(r *model.Result, displayCap int, rerun bool) {
 	// result column to carry the (reset) cursor onto
 	g.cols = g.cols[:0]
 	g.rebuildCols()
-	// a kept sort orders the NEW rows: order above is result order
-	if g.sortCol >= 0 {
-		g.applySort()
+	// a kept sort orders the NEW rows, and a kept filter is of them: order
+	// above is result order, every row
+	if g.sortCol >= 0 || g.filter.On() {
+		g.arrange(g.sortCol >= 0)
 	}
+}
+
+// drawn is how many of n rows the display cap lets on screen.
+func (g *grid) drawn(n int) int {
+	if g.displayCap > 0 {
+		return min(n, g.displayCap)
+	}
+	return n
 }
 
 // contentWidth measures result column c: its header (plus room for the sort
@@ -454,57 +474,108 @@ func (g *grid) Sort(col int) {
 // last in both directions, numbers as numbers, text case-insensitively — is
 // workspace.SortRows, shared with dbc web so a sorted copy puts the same
 // rows in the same order from either UI.
+func (g *grid) applySort() { g.arrange(true) }
+
+// arrange makes order: every row sorted, when resort says that is to be done
+// again, and then the ones the filter keeps (workspace.FilterRows).
 //
-// A result of more than asyncSortRows rows is sorted off the event loop
+//	result rows ─ SortRows ─► all ─ FilterRows ─► order ─ displayCap ─► shown
+//
+// A result of more than asyncSortRows rows is done off the event loop
 // (N-282): SortRows over 1,000,000 rows of text is most of a second even
-// with its keys made once, and a header click must not freeze the screen
-// for it. The rows stay as they were, the strip says "sorting by …", and
-// the new order lands as a sortDoneMsg:
+// with its keys made once, and a filter reads every cell, so neither a header
+// click nor a letter typed may wait for them. The rows stay as they were, the
+// strip says "sorting by …" or "filtering…", and the new order lands as a
+// sortDoneMsg:
 //
-//	click ─► sortGen++ ─► sortCmd ─► (Update's tail starts it) ─► SortRows into a new order
+//	click ─► sortGen++ ─► sortCmd ─► (Update's tail starts it) ─► the two steps
 //	                                                                   │
-//	        sorted: gen still sortGen? ─ yes ─► order = it ◄── sortDoneMsg
-//	                                  └─ no ──► dropped (re-sorted, or a new result)
+//	        sorted: gen still sortGen? ─ yes ─► land ◄──────────── sortDoneMsg
+//	                                  └─ no ──► dropped (asked again, or a new result)
 //
-// The goroutine reads the result and numeric, which nothing changes once
-// set (a new result replaces them), and writes only its own slice.
-// Back to the result's order (sortCol -1) is a fill, and is done here.
-func (g *grid) applySort() {
+// The goroutine reads the result, numeric and all, which nothing changes once
+// set (a new result, or a sort, replaces them), and writes only its own
+// slices. Back to the result's order (sortCol -1) with no filter is a fill,
+// and is done here.
+func (g *grid) arrange(resort bool) {
 	g.sortGen++
 	g.sortCmd = nil
-	if g.sortCol < 0 || len(g.order) <= asyncSortRows {
-		g.sorting = false
-		workspace.SortRows(g.order, g.res, g.sortCol, g.sortDesc, g.numeric)
+	// a sort still out has not landed and now will not: it goes with this one
+	resort = resort || g.sorting
+	f := g.filter
+	if f.Hidden = nil; f.Text != "" {
+		f.Hidden = g.HiddenCols()
+	}
+	all, res, col, desc, numeric := g.all, g.res, g.sortCol, g.sortDesc, g.numeric
+	do := func() ([]int, []int) {
+		if resort {
+			all = make([]int, len(res.Rows))
+			workspace.SortRows(all, res, col, desc, numeric)
+		}
+		return all, workspace.FilterRows(all, res, f)
+	}
+	sorts := resort && col >= 0 && len(all) > asyncSortRows
+	// the filter's cost is in the cells it reads: a wide result is a big one
+	filters := f.On() && max(len(all), len(all)*len(res.Columns)/8) > asyncSortRows
+	if !sorts && !filters {
+		all, order := do()
+		g.land(all, order, f)
 		return
 	}
-	g.sorting = true
-	gen, res, col, desc, numeric, n := g.sortGen, g.res, g.sortCol, g.sortDesc, g.numeric, len(g.order)
+	g.sorting, g.filtering = resort, f.On()
+	gen := g.sortGen
 	g.sortCmd = func() tea.Msg {
-		order := make([]int, n)
-		workspace.SortRows(order, res, col, desc, numeric)
-		return sortDoneMsg{g: g, gen: gen, order: order}
+		all, order := do()
+		return sortDoneMsg{g: g, gen: gen, all: all, order: order, filter: f}
 	}
 }
 
-// asyncSortRows is the most rows a sort runs on the event loop: about
-// 15 ms for a text column on an M-series laptop, a frame or so.
+// asyncSortRows is the most rows a sort or a filter runs on the event loop:
+// about 15 ms for a sort of a text column on an M-series laptop, a frame or
+// so.
 const asyncSortRows = 50_000
 
-// sortDoneMsg is an off-loop sort's answer, for grid g.
+// sortDoneMsg is an off-loop sort's or filter's answer, for grid g.
 type sortDoneMsg struct {
-	g     *grid
-	gen   int
-	order []int
+	g          *grid
+	gen        int
+	all, order []int
+	filter     workspace.Filter // that order was made with
 }
 
-// sorted applies an off-loop sort's answer if it is still the sort
-// wanted. The cursor stays on its display row, as a sort on the loop
-// leaves it.
+// sorted applies an off-loop answer if it is still the one wanted.
 func (g *grid) sorted(msg sortDoneMsg) {
-	if msg.gen != g.sortGen || len(msg.order) != len(g.order) {
+	if msg.gen == g.sortGen && len(msg.all) == len(g.all) {
+		g.land(msg.all, msg.order, msg.filter)
+	}
+}
+
+// land puts a new order on screen. A sort leaves the cursor on its display
+// row. A filter takes it along with the row it is on, so that filtering to
+// find a row and clearing the filter shows it among the others; a row left
+// out gives it to the first one kept. The range goes, as the rows between its
+// corners are others now.
+func (g *grid) land(all, order []int, f workspace.Filter) {
+	at := -1
+	if !f.Same(g.applied) {
+		if at = 0; g.cur.row < len(g.order) {
+			at = max(slices.Index(order, g.order[g.cur.row]), 0)
+		}
+	}
+	g.all, g.order, g.applied = all, order, f
+	g.shown = g.drawn(len(order))
+	g.sorting, g.filtering = false, false
+	if at < 0 {
 		return
 	}
-	g.order, g.sorting = msg.order, false
+	if at >= g.shown { // kept, and past what is drawn
+		at = 0
+	}
+	g.cur.row, g.sel = at, false
+	if g.anc = g.cur; g.flip {
+		g.leftCol, g.reveal = min(g.leftCol, at), true // records run across
+	}
+	g.ensureVisible()
 }
 
 // takeSort hands over a sort waiting to be started, if any.
@@ -541,10 +612,9 @@ func (g *grid) inSel(row, col int) bool {
 // million rows is a pair of slices a row, and rendering them more; both
 // used to run in Update, between a key and the next frame.
 //
-// What it reads later is fixed now: the rows and columns are copies (a
-// sort on the loop rewrites order in place, a hide rebuilds cols), and the
-// result itself is never changed once set, only replaced. Copying the
-// order of a million rows is one 8 MB memmove.
+// What it reads later is fixed now: the rows and columns are copies (a hide
+// rebuilds cols in place), and the result itself is never changed once set,
+// only replaced. Copying the order of a million rows is one 8 MB memmove.
 type piece struct {
 	res        *model.Result
 	rows, cols []int
@@ -587,16 +657,14 @@ func (g *grid) Selected(whole bool) (r *model.Result, what string) {
 // Of a result cut at max_rows, a piece with every row says it is not all
 // of them: "the result (incomplete: the first 1,000 rows)", and the same
 // after the size of a range over every row the grid shows, which is the
-// whole result picked by hand. A smaller range is just what was picked.
+// whole result picked by hand. A smaller range is just what was picked. The
+// same goes for a filter: "the result (12 of 1000 rows, filtered)".
 func (g *grid) selectedPiece(whole bool) *piece {
 	if g.res == nil || g.Cols() == 0 {
 		return nil
 	}
 	if whole || g.Rows() == 0 {
-		size := model.CountRows(len(g.order))
-		if g.res.Truncated {
-			size = export.CutNote(len(g.order))
-		}
+		size := workspace.ViewSize(g.res, len(g.order), g.applied.On())
 		if n := g.HiddenCount(); n > 0 {
 			// said out loud, so a shared table missing a column is never a
 			// surprise to the person who hid it last week
@@ -611,8 +679,8 @@ func (g *grid) selectedPiece(whole bool) *piece {
 		return g.piece(r0, c0, r1, c1, fmt.Sprintf("%s of row %d", g.colName(c0), r0+1))
 	default:
 		what := fmt.Sprintf("%d×%d cells", rows, cols)
-		if g.res.Truncated && rows == g.Rows() {
-			what += " (" + export.CutNote(rows) + ")"
+		if (g.res.Truncated || g.applied.On()) && rows == g.Rows() {
+			what += " (" + workspace.ViewSize(g.res, rows, g.applied.On()) + ")"
 		}
 		return g.piece(r0, c0, r1, c1, what)
 	}
@@ -717,6 +785,7 @@ func (g *grid) Hide(c0, c1 int) int {
 	}
 	g.sel = false // the range spanned what just vanished; a shrunken one would mislead
 	g.rebuildCols()
+	g.refilter()
 	return c1 - c0 + 1
 }
 
@@ -728,6 +797,7 @@ func (g *grid) Show(rc int) {
 	}
 	g.hidden[rc] = false
 	g.rebuildCols()
+	g.refilter()
 	g.cur.col, g.sel = g.displayOf(rc), false
 	g.ensureVisible()
 }
@@ -740,6 +810,7 @@ func (g *grid) ShowAll() int {
 	}
 	clear(g.hidden)
 	g.rebuildCols()
+	g.refilter()
 	return n
 }
 
@@ -1155,6 +1226,7 @@ func (g *grid) Draw(s Surface, st styles, focused bool, empty string) {
 	}
 
 	// rows
+	g.drawNoneKept(s, st, 1)
 	r0, c0, r1, c1 := g.bounds()
 	for y := 0; y < g.visRow; y++ {
 		row := g.top + y
@@ -1233,6 +1305,8 @@ func (g *grid) Draw(s Surface, st styles, focused bool, empty string) {
 			label = "sorting by " + g.res.Columns[g.sortCol] + " " + dir + "…"
 		}
 		strip.PutRight(strip.W()-1, 0, label, st.muted)
+	} else if g.filtering {
+		strip.PutRight(strip.W()-1, 0, "filtering…", st.muted)
 	}
 	g.hbar = strip.Rect()
 }

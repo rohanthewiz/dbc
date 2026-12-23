@@ -12,6 +12,7 @@ import (
 	"github.com/rohanthewiz/dbc/errtext"
 	"github.com/rohanthewiz/dbc/export"
 	"github.com/rohanthewiz/dbc/userdata"
+	"github.com/rohanthewiz/dbc/workspace"
 )
 
 // modal is a floating dialog that owns the keyboard until it closes: export,
@@ -161,9 +162,15 @@ func (e *exportModal) draw(m *Model, s Surface) *caret {
 	muted := onBg(m.st.muted, bg).Italic()
 	if e.all {
 		s.Put(1, 2, "runs the statement again, with no row limit, straight into the file", muted)
-		if m.grid.flip || m.grid.sortCol >= 0 {
-			s.Put(1, 3, "in the statement's own order, "+pick(m.grid.flip, "upright", "not the grid's"), muted)
+		// what the grid shows and this file will not have
+		var not []string
+		if m.grid.filter.On() {
+			not = append(not, "every row, not only the filter's")
 		}
+		if m.grid.flip || m.grid.sortCol >= 0 {
+			not = append(not, "in the statement's own order"+pick(m.grid.flip, ", upright", ""))
+		}
+		s.Put(1, 3, strings.Join(not, ", "), muted)
 	}
 	if e.format() == export.HTML {
 		s.Put(1, 2, "copies as a formatted table (Teams, Outlook, Docs); saves as a styled page", onBg(m.st.muted, bg).Italic())
@@ -182,8 +189,11 @@ func (e *exportModal) draw(m *Model, s Surface) *caret {
 	// (raise max_rows, narrow the query) rather than save; or, with "All
 	// rows…" below, to save the whole of
 	cut := m.grid.res != nil && m.grid.res.Truncated && !e.all
+	size := workspace.ViewSize(m.grid.res, len(m.grid.order), m.grid.applied.On())
 	if r := m.grid.res; cut {
-		s.Put(1, 6, "▲ "+export.CutNote(len(r.Rows))+" — "+export.CutRest(r), onBg(m.st.warn, bg))
+		s.Put(1, 6, "▲ "+size+" — "+export.CutRest(r), onBg(m.st.warn, bg))
+	} else if m.grid.applied.On() && !e.all {
+		s.Put(1, 6, filterMark+" "+size, onBg(m.st.accent, bg)) // the same, for rows left out here
 	}
 
 	y := s.H() - 1

@@ -71,6 +71,10 @@ func (m *Model) give(id string) (cmd tea.Cmd, used bool) {
 		m.openExport()
 	case workspace.FetchMore, workspace.FetchAll, workspace.ExportAll:
 		return m.giveRest(id), true
+	case "only-value", "not-value":
+		m.filterByCell(id == "not-value")
+	case "unfilter":
+		m.clearFilter()
 	case "scripts":
 		m.openScripts("")
 	case "pipes":
@@ -137,6 +141,8 @@ func (m *Model) lacks(c commands.Command) string {
 			has = m.catsTier1()
 		case commands.NeedCut:
 			_, has = m.ws.ResultRest()
+		case commands.NeedFilter:
+			has = m.grid.filter.On()
 		}
 		if !has {
 			return n.Why()

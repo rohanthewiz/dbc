@@ -24,7 +24,8 @@ type GridView struct {
 	Hidden   []int         // result columns hidden in the grid, ascending
 	SortCol  int           // the result column sorted on; -1 for the result's own order
 	SortDesc bool
-	Order    []int // display row → result row; read, never kept
+	Order    []int  // display row → result row; read, never kept
+	Filter   Filter // that left rows out of Order
 }
 
 // ChatContext gathers what the next question may carry — see package ai for
@@ -279,9 +280,13 @@ func (w *Workspace) attachTabLocked(ctx *ai.Context, views []GridView, stmt stri
 //
 // A header sort goes too: rows are sent in the grid's order and the model
 // is told so. Only the prefix of the order that could be sent is copied —
-// this runs every frame for the chip — and it IS copied, because a grid
-// re-sorts its order in place and a submit's context waits for its schema
-// lookup before it is built into a prompt.
+// this runs every frame for the chip — and it IS copied, as the view is only
+// lent (GridView.Order) and a submit's context waits for its schema lookup
+// before it is built into a prompt.
+//
+// So does a filter, with its words, which quote the values it was made from.
+// Those are contents, and package ai sends them with rows only; a test on a
+// column that is hidden now is not worded at all, for the hidden column's sake.
 func applyView(ctx *ai.Context, r *model.Result, views []GridView) {
 	i := slices.IndexFunc(views, func(v GridView) bool { return v.Result == r })
 	if i < 0 {
@@ -289,9 +294,17 @@ func applyView(ctx *ai.Context, r *model.Result, views []GridView) {
 	}
 	view := views[i]
 	ctx.Hidden = view.Hidden
-	if view.SortCol >= 0 && view.SortCol < len(r.Columns) {
-		ctx.Order = slices.Clone(view.Order[:min(len(view.Order), max(ctx.MaxRows, 0))])
+	sorted := view.SortCol >= 0 && view.SortCol < len(r.Columns)
+	if sorted {
 		ctx.SortedBy, ctx.SortDesc = r.Columns[view.SortCol], view.SortDesc
+	}
+	if view.Filter.On() {
+		f := view.Filter
+		f.Tests = slices.DeleteFunc(slices.Clone(f.Tests), func(t CellTest) bool { return slices.Contains(view.Hidden, t.Col) })
+		ctx.Filtered, ctx.Kept, ctx.Filter = true, len(view.Order), f.Words(r.Columns)
+	}
+	if sorted || ctx.Filtered {
+		ctx.Order = append([]int{}, view.Order[:min(len(view.Order), max(ctx.MaxRows, 0))]...) // not nil when nothing is kept
 	}
 }
 

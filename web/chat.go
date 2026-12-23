@@ -894,12 +894,13 @@ type chatReq struct {
 }
 
 // chatGrid is the grid's view of the result it shows: the result's seq,
-// its header sort, and the result columns hidden in it.
+// its header sort, the result columns hidden in it, and the filter of its rows.
 type chatGrid struct {
-	Seq    int   `json:"seq"`
-	Sort   int   `json:"sort"`
-	Desc   bool  `json:"desc"`
-	Hidden []int `json:"hidden"`
+	Seq    int              `json:"seq"`
+	Sort   int              `json:"sort"`
+	Desc   bool             `json:"desc"`
+	Hidden []int            `json:"hidden"`
+	Filter workspace.Filter `json:"filter"`
 }
 
 // chatContext gathers what a question may carry. The grid's view only
@@ -915,11 +916,11 @@ func (s *Server) chatContext(t *tab, req chatReq) (ai.Context, []db.TableRef, er
 		Caret: byteOffset(req.Editor.Buffer, req.Editor.Caret), Selection: req.Editor.Selection}
 	view := workspace.GridView{SortCol: -1}
 	if g := req.View; g != nil && g.Seq > 0 {
-		v := t.view(g.Sort, g.Desc)
+		v := t.view(g.Sort, g.Desc, g.Filter)
 		switch {
 		case v != nil && v.seq == g.Seq:
 			view = workspace.GridView{Result: v.res, Hidden: cleanHidden(g.Hidden, len(v.res.Columns)),
-				SortCol: v.sortCol, SortDesc: v.desc, Order: v.order}
+				SortCol: v.sortCol, SortDesc: v.desc, Order: v.order, Filter: v.filter}
 		case len(g.Hidden) > 0:
 			return ai.Context{}, nil, conflict("the result changed while you were asking — the grid is reloading; ask again")
 		}
@@ -994,7 +995,7 @@ func sharedView(ws *workspace.Workspace, g *chatGrid) (workspace.GridView, bool)
 		order := make([]int, len(r.Rows))
 		workspace.SortRows(order, r, sortCol, desc, export.NumericColumns(r))
 		return workspace.GridView{Result: r, Hidden: cleanHidden(g.Hidden, len(r.Columns)),
-			SortCol: sortCol, SortDesc: desc, Order: order}, true
+			SortCol: sortCol, SortDesc: desc, Order: workspace.FilterRows(order, r, g.Filter), Filter: g.Filter}, true
 	}
 	return workspace.GridView{SortCol: -1}, false
 }

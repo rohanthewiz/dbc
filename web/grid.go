@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -27,11 +28,16 @@ import (
 // the cursor and range — lives in the page (it is presentation, as the TUI
 // keeps it in its grid) and travels with each request that depends on it:
 //
-//	GET  …/result?from=&n=&sort=&desc=   a page of display rows (sorted here)
-//	GET  …/cell?seq=&sort=&desc=&row=&col=  one value whole (Inspect)
-//	GET  …/find?seq=&sort=&desc=&cols=&q=&row=&col=&dir=&next=  the next cell holding q
-//	POST …/copy   {seq, sort, desc, cols, rows, format, transpose}  → {text, html, what}
-//	GET  …/export?format=&sort=&desc=&cols=&seq=&t=1               → a download
+//	GET  …/result?from=&n=&sort=&desc=&filter=   a page of display rows (sorted here)
+//	GET  …/cell?seq=&sort=&desc=&filter=&row=&col=  one value whole (Inspect)
+//	GET  …/find?seq=&sort=&desc=&filter=&cols=&q=&row=&col=&dir=&next=  the next cell holding q
+//	POST …/copy   {seq, sort, desc, filter, cols, rows, format, transpose}  → {text, html, what}
+//	GET  …/export?format=&sort=&desc=&filter=&cols=&seq=&t=1       → a download
+//
+// FILTERING (N-364) is done here too, over every row and with the TUI's code
+// (workspace.FilterRows). A filter is a workspace.Filter as JSON, in a query
+// as in a body. A display row is then a row among those kept, so each request
+// that names one has to say under what filter.
 //
 // Sorting happens HERE, with workspace.SortRows — the TUI's comparison — so a
 // copy of "sorted by age desc" holds the same rows in the same order from
@@ -97,14 +103,16 @@ type resultView struct {
 	content []int // content widths, measured to cellClip
 	sortCol int
 	desc    bool
-	order   []int
-	rerunOf int // the seq this result replaced as a rerun, else 0 (workspace.ResultTab.RerunOf)
+	sorted  []int            // every row, in the sort's order
+	filter  workspace.Filter // that leaves rows out of order
+	order   []int            // display row → result row
+	rerunOf int              // the seq this result replaced as a rerun, else 0 (workspace.ResultTab.RerunOf)
 }
 
 // view returns the tab's current result with its display order for the
-// given sort, (re)building the cache when the result or the sort moved. A
-// nil view means there is no result.
-func (t *tab) view(sortCol int, desc bool) *resultView {
+// given sort and filter, (re)building the cache when the result or one of them
+// moved. A nil view means there is no result.
+func (t *tab) view(sortCol int, desc bool, f workspace.Filter) *resultView {
 	r, seq, rerunOf := t.ws.LastResultRerun()
 	t.viewMu.Lock()
 	defer t.viewMu.Unlock()
@@ -125,17 +133,45 @@ func (t *tab) view(sortCol int, desc bool) *resultView {
 	if sortCol == -1 {
 		desc = false
 	}
-	if v.order == nil || v.sortCol != sortCol || v.desc != desc {
+	if v.sorted == nil || v.sortCol != sortCol || v.desc != desc {
 		// a NEW slice per sort, never a re-sort in place: an order, once
 		// published, is immutable, so a request still reading the old one
 		// (a page fetch racing a header click) needs no lock and no copy
 		order := make([]int, len(r.Rows))
 		workspace.SortRows(order, r, sortCol, desc, v.numeric)
-		v.order, v.sortCol, v.desc = order, sortCol, desc
+		v.sorted, v.sortCol, v.desc = order, sortCol, desc
+		v.order = nil
+	}
+	if v.order == nil || !v.filter.Same(f) {
+		// the same goes for this one: a new slice, or sorted itself
+		v.order, v.filter = workspace.FilterRows(v.sorted, r, f), f
 	}
 	out := *v
 	return &out
 }
+
+// viewOf is the view a request's query names: sort, desc and filter.
+func (t *tab) viewOf(q rweb.ItfRequest) (*resultView, error) {
+	f, err := filterParam(q, "filter")
+	if err != nil {
+		return nil, err
+	}
+	return t.view(intParam(q.QueryParam("sort"), -1), q.QueryParam("desc") == "1", f), nil
+}
+
+// filterParam is the filter a query's param name holds, the zero one when it
+// is not there.
+func filterParam(q rweb.ItfRequest, name string) (f workspace.Filter, err error) {
+	if s := q.QueryParam(name); s != "" {
+		if err = json.Unmarshal([]byte(s), &f); err != nil {
+			err = badRequest("this filter cannot be read: %v", err)
+		}
+	}
+	return f, err
+}
+
+// shownIn is how many of v's rows the grid has: shown, under v's filter.
+func (s *Server) shownIn(v *resultView) int { return min(s.shown(v.res), len(v.order)) }
 
 // resultPage is one page of the grid, plus everything the page needs to
 // draw the header when it is the first page of a new result.
@@ -153,6 +189,11 @@ type resultPage struct {
 
 	Total int `json:"total"` // display rows: the result's rows, max_display_rows applied
 	Rows  int `json:"rows"`  // the result's rows
+	// Kept is the title's count under a filter ("2 of 1000 rows"), and Tests
+	// the words for the values it was given ("breed is Tabby"). Both are ""
+	// without one.
+	Kept  string `json:"kept,omitempty"`
+	Tests string `json:"tests,omitempty"`
 	// Truncated: the result was cut (at max_rows), so Rows is not all there
 	// is, and the page says so in the results bar, before an export and in
 	// what it logs of one. More is where the rest is, in words
@@ -171,6 +212,10 @@ type resultPage struct {
 	// unsorted (grid.js load).
 	RerunOf int `json:"rerunOf,omitempty"`
 
+	// At is where the row asked about by at went (handleResult), 0 when the
+	// filter leaves it out.
+	At int `json:"at,omitempty"`
+
 	From  int         `json:"from"`
 	Cells [][]*string `json:"cells"` // display rows from From; nil is SQL NULL
 	// Cut lists the cells holding only their first cellClip runes, as
@@ -178,36 +223,64 @@ type resultPage struct {
 	Cut [][2]int `json:"cut,omitempty"`
 }
 
-// handleResult is a page of the last result's display rows.
+// handleResult is a page of the last result's display rows. With at it is the
+// first page under a new filter, and says where display row at of the old one
+// (was) is now: the cursor stays on its row, as in the TUI, and the page knows
+// rows only by their place in a view.
+//
+//	GET …/result?from=0&n=200&sort=&desc=&filter=<new>&was=<old>&at=17
 func (s *Server) handleResult(ctx rweb.Context) error {
 	t, err := s.hub.get(ctx.Request().PathParam("id"))
 	if err != nil {
 		return fail(ctx, err)
 	}
 	q := ctx.Request()
-	v := t.view(intParam(q.QueryParam("sort"), -1), q.QueryParam("desc") == "1")
+	at, was := intParam(q.QueryParam("at"), -1), -1
+	if at >= 0 { // before the new view, which takes the old one's place in the cache
+		f, err := filterParam(q, "was")
+		if err != nil {
+			return fail(ctx, err)
+		}
+		if v := t.view(intParam(q.QueryParam("sort"), -1), q.QueryParam("desc") == "1", f); v != nil && at < len(v.order) {
+			was = v.order[at]
+		}
+	}
+	v, err := t.viewOf(q)
+	if err != nil {
+		return fail(ctx, err)
+	}
 	if v == nil {
 		return ok(ctx, nil)
 	}
 	r := v.res
-	total := s.shown(r)
+	total := s.shownIn(v)
 	from := min(max(intParam(q.QueryParam("from"), 0), 0), total)
 	n := min(max(intParam(q.QueryParam("n"), 200), 0), gridPage)
 	to := min(from+n, total)
 
 	pg := resultPage{
 		Seq: v.seq, Conn: r.Conn, Exec: r.IsExec, Affected: r.Affected,
-		Status:  workspace.ResultStatus(r, s.cfg.MaxRows, total),
+		Status:  workspace.ResultStatus(r, s.cfg.MaxRows, s.shown(r)),
 		Columns: r.Columns, Numeric: v.numeric,
 		Total: total, Rows: len(r.Rows), Sort: v.sortCol, Desc: v.desc, RerunOf: v.rerunOf,
 		From: from, Cells: make([][]*string, 0, to-from),
 	}
 	pg.Widths, pg.Content = v.widths, v.content
+	if v.filter.On() {
+		pg.Kept = workspace.KeptRows(r, len(v.order))
+		if total < len(v.order) {
+			pg.Kept += fmt.Sprintf(", %d shown", total) // max_display_rows
+		}
+		pg.Tests = workspace.Filter{Tests: v.filter.Tests}.Words(r.Columns)
+	}
 	if r.Truncated {
 		pg.Truncated, pg.More = true, export.CutRest(r)
 		if rest, cut := t.ws.ResultRest(); cut {
 			pg.Rest = rest.Rows()
 		}
+	}
+	if at = slices.Index(v.order, was); at > 0 && at < total {
+		pg.At = at
 	}
 	for d := from; d < to; d++ {
 		ri := v.order[d]
@@ -266,7 +339,10 @@ func (s *Server) handleCell(ctx rweb.Context) error {
 		return fail(ctx, err)
 	}
 	q := ctx.Request()
-	v := t.view(intParam(q.QueryParam("sort"), -1), q.QueryParam("desc") == "1")
+	v, err := t.viewOf(q)
+	if err != nil {
+		return fail(ctx, err)
+	}
 	if v == nil {
 		return fail(ctx, badRequest("no result — run a query first"))
 	}
@@ -275,7 +351,7 @@ func (s *Server) handleCell(ctx rweb.Context) error {
 			msg: "the result changed since this view was drawn — try again"})
 	}
 	row, col := intParam(q.QueryParam("row"), -1), intParam(q.QueryParam("col"), -1)
-	if row < 0 || row >= s.shown(v.res) || col < 0 || col >= len(v.res.Columns) {
+	if row < 0 || row >= s.shownIn(v) || col < 0 || col >= len(v.res.Columns) {
 		return fail(ctx, badRequest("no cell at row %d, column %d in this result", row, col))
 	}
 	ri := v.order[row]
@@ -314,7 +390,10 @@ func (s *Server) handleFind(ctx rweb.Context) error {
 		return fail(ctx, err)
 	}
 	q := ctx.Request()
-	v := t.view(intParam(q.QueryParam("sort"), -1), q.QueryParam("desc") == "1")
+	v, err := t.viewOf(q)
+	if err != nil {
+		return fail(ctx, err)
+	}
 	if v == nil {
 		return fail(ctx, badRequest("no result — run a query first"))
 	}
@@ -328,7 +407,7 @@ func (s *Server) handleFind(ctx rweb.Context) error {
 			return fail(ctx, badRequest("no column %d in this result", c))
 		}
 	}
-	rows := s.shown(v.res)
+	rows := s.shownIn(v)
 	row := min(max(intParam(q.QueryParam("row"), 0), 0), max(rows-1, 0))
 	col := min(max(intParam(q.QueryParam("col"), 0), 0), max(len(cols)-1, 0))
 	dir := 1
@@ -383,18 +462,19 @@ func colWidths(r *model.Result, numeric []bool) (auto, content []int) {
 // ---------------------------------------------------------------------------
 
 // viewReq names a piece of the grid: the result (by seq), the sort that
-// orders it, the result columns to take in display order (the visible ones
+// orders it and the filter that leaves rows out, the result columns to take in display order (the visible ones
 // for a whole copy, a range's for a range), and the display rows (inclusive;
 // nil for every row).
 type viewReq struct {
-	Seq    int     `json:"seq"`
-	Sort   int     `json:"sort"`
-	Desc   bool    `json:"desc"`
-	Cols   []int   `json:"cols"`
-	Rows   *[2]int `json:"rows"`
-	Row    bool    `json:"row"`    // the range is the cursor's whole row ("row 3")
-	Hidden int     `json:"hidden"` // columns hidden in the grid, for the words
-	Format string  `json:"format"` // "plain" (cells, tab-separated) or an export format
+	Seq    int              `json:"seq"`
+	Sort   int              `json:"sort"`
+	Desc   bool             `json:"desc"`
+	Filter workspace.Filter `json:"filter"`
+	Cols   []int            `json:"cols"`
+	Rows   *[2]int          `json:"rows"`
+	Row    bool             `json:"row"`    // the range is the cursor's whole row ("row 3")
+	Hidden int              `json:"hidden"` // columns hidden in the grid, for the words
+	Format string           `json:"format"` // "plain" (cells, tab-separated) or an export format
 
 	// Transpose renders the piece on its side, as the grid shows it when
 	// transposed: one line per column, one column per row.
@@ -418,9 +498,10 @@ func (req viewReq) firstRow() int {
 // Of a result cut at max_rows, a piece with every row says it is not all
 // of them: "the result (incomplete: the first 1,000 rows)", and the same
 // after the size of a range over every row the grid shows, which is the
-// whole result picked by hand. A smaller range is just what was picked.
+// whole result picked by hand. A smaller range is just what was picked. The
+// same goes for a filter: "the result (12 of 1000 rows, filtered)".
 func (s *Server) slice(t *tab, req viewReq) (*model.Result, string, error) {
-	v := t.view(req.Sort, req.Desc)
+	v := t.view(req.Sort, req.Desc, req.Filter)
 	if v == nil {
 		return nil, "", badRequest("nothing to copy yet — run a query first")
 	}
@@ -437,10 +518,7 @@ func (s *Server) slice(t *tab, req viewReq) (*model.Result, string, error) {
 		}
 	}
 	if req.Rows == nil {
-		size := model.CountRows(len(v.order))
-		if v.res.Truncated {
-			size = export.CutNote(len(v.order))
-		}
+		size := workspace.ViewSize(v.res, len(v.order), v.filter.On())
 		if req.Hidden > 0 {
 			// said out loud, so a shared table missing a column is never a
 			// surprise to the person who hid it last week
@@ -461,8 +539,8 @@ func (s *Server) slice(t *tab, req viewReq) (*model.Result, string, error) {
 		return out, fmt.Sprintf("%s of row %d", v.res.Columns[req.Cols[0]], r0+1), nil
 	}
 	what := fmt.Sprintf("%d×%d cells", rows, cols)
-	if v.res.Truncated && rows == s.shown(v.res) {
-		what += " (" + export.CutNote(rows) + ")"
+	if (v.res.Truncated || v.filter.On()) && rows == s.shownIn(v) {
+		what += " (" + workspace.ViewSize(v.res, rows, v.filter.On()) + ")"
 	}
 	return out, what, nil
 }
@@ -543,9 +621,13 @@ func (s *Server) handleExport(ctx rweb.Context) error {
 	if err != nil {
 		return fail(ctx, badRequest("%s", errtext.ForLog(err)))
 	}
+	filter, err := filterParam(q, "filter")
+	if err != nil {
+		return fail(ctx, err)
+	}
 	req := viewReq{
 		Seq: intParam(q.QueryParam("seq"), 0), Sort: intParam(q.QueryParam("sort"), -1),
-		Desc: q.QueryParam("desc") == "1", Cols: intList(q.QueryParam("cols")),
+		Desc: q.QueryParam("desc") == "1", Filter: filter, Cols: intList(q.QueryParam("cols")),
 		Transpose: q.QueryParam("t") == "1",
 	}
 	r, _, err := s.slice(t, req)

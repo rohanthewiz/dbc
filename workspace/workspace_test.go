@@ -897,7 +897,19 @@ func TestChatContext(t *testing.T) {
 	}
 	view.Order[0] = 99
 	if ctx.Order[0] == 99 {
-		t.Error("Order must be copied: a grid re-sorts in place")
+		t.Error("Order must be copied: it is only lent")
+	}
+
+	// a filter goes with its words, less those about a hidden column
+	view = GridView{Result: res, Hidden: []int{2}, SortCol: -1, Order: []int{3},
+		Filter: Filter{Text: "o"}.With(TestOf(res, 3, 0, false)).With(TestOf(res, 3, 2, false))}
+	ctx, _ = w.ChatContext("why?", Editor{Text: stmt}, view)
+	if !ctx.Filtered || ctx.Kept != 1 || len(ctx.Order) != 1 || ctx.Filter != `id is 4, "o"` || len(view.Filter.Tests) != 2 {
+		t.Errorf("filtered: %+v", ctx)
+	}
+	view.Order = nil
+	if ctx, _ = w.ChatContext("why?", Editor{Text: stmt}, view); ctx.Order == nil || ctx.Kept != 0 {
+		t.Errorf("a filter that keeps nothing: order %v, %d kept", ctx.Order, ctx.Kept)
 	}
 
 	// a view of some other result lends nothing

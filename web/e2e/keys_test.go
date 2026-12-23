@@ -174,6 +174,7 @@ func palette(t *testing.T, e *env, p *rod.Page) {
 		"unfold":       `dbc.editor.trigger("editor.fold")`,
 		"plan-back":    `dbc.cmd.showPlan()`,
 		"fetch-more":   `await done(cut)`, "fetch-all": `await done(cut)`, "export-all": `await done(cut)`,
+		"unfilter": `press("Home"); dbc.grid.byCell(false); await until(() => dbc.grid.isFiltered())`,
 	}
 	after := map[string]string{
 		// ended, not only asked for: the next command would find the tab busy.
@@ -187,6 +188,7 @@ func palette(t *testing.T, e *env, p *rod.Page) {
 		"suggest":    `await until(() => document.querySelector(".suggest-widget.visible .monaco-list-row")); dbc.editor.trigger("hideSuggestWidget"); await sleep(100)`,
 		"disconnect": `document.querySelector('#conns .conn-item[data-conn="lite"]').click()`,
 		"fetch-more": `await done(rows)`, "fetch-all": `await done(rows)`, "export-all": `await done(rows)`,
+		"filter": `dbc.editor.focus()`, "only-value": `dbc.grid.unfilter()`, "not-value": `dbc.grid.unfilter()`,
 	}
 	var ids []string
 	if err := json.Unmarshal([]byte(evalStr(t, p, `() => JSON.stringify(dbc.commands.all.map((c) => c.id))`)), &ids); err != nil || len(ids) < 50 {

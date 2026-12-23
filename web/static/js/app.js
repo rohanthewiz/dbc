@@ -4172,7 +4172,7 @@
     const sh = d && d.resultTabs.find((r) => r.shared);
     if (!t || !sh || sh.id === d.resultTab) return null;
     const snap = viewsOf(t).get(sh.seq);
-    return snap ? { seq: sh.seq, sort: snap.sort, desc: snap.desc, hidden: snap.hidden } : null;
+    return snap ? { seq: sh.seq, sort: snap.sort, desc: snap.desc, filter: snap.filter, hidden: snap.hidden } : null;
   };
 
   // resultTabItems is the strip's menu for tab r (and, for the tab on

@@ -56,6 +56,9 @@ type layout struct {
 	// rest is the cut notice in that title with its "get more ▾", zero when
 	// the result has every row (rest.go)
 	rest Rect
+	// filter is the grid's filter line, and unfilter the ✕ at its end, zero
+	// without one (filter.go)
+	filter, unfilter Rect
 
 	// setChips are the results title's script-result switcher's chips, as
 	// drawn (none unless the last script run showed two or more results;
@@ -623,11 +626,13 @@ func (m *Model) drawWork(c *Canvas) (cur, complAt *caret) {
 		if m.drawStarters(s) {
 			return
 		}
-		p := m.withFind(m.gfind, s, m.focus == focusGrid, func(s Surface) {
-			m.grid.Draw(s, m.st, m.focus == focusGrid, "run a query with Ctrl+R or ▶ Run — results appear here")
-			if behind {
-				m.dimBehind(s)
-			}
+		p := m.withFilter(s, m.focus == focusGrid, func(s Surface) *caret {
+			return m.withFind(m.gfind, s, m.focus == focusGrid, func(s Surface) {
+				m.grid.Draw(s, m.st, m.focus == focusGrid, "run a query with Ctrl+R or ▶ Run — results appear here")
+				if behind {
+					m.dimBehind(s)
+				}
+			})
 		})
 		if p != nil {
 			cur = p
@@ -713,7 +718,7 @@ func cutTitle(r *model.Result) string {
 // changes, so the focus cue and the tab's underline stay.
 func (m *Model) warnCut(c *Canvas, r Rect, title string) {
 	x := titleAt + width(resultsLead)
-	cut := width(cutTitle(m.ws.LastResult()))
+	cut := width(m.cutNotice())
 	w := min(cut, width(title)-width(resultsLead), r.W-1-x)
 	if w <= 0 {
 		return
@@ -726,6 +731,21 @@ func (m *Model) warnCut(c *Canvas, r Rect, title string) {
 	}
 }
 
+// cutNotice is cutTitle for the results title, by the rows a filter keeps:
+// "12 of the first 1,000 rows · more on the server". The rest may have more of
+// what the filter is after, which is when the notice matters most.
+func (m *Model) cutNotice() string {
+	r := m.ws.LastResult()
+	cut := cutTitle(r)
+	if cut == "" {
+		return ""
+	}
+	if kept := m.grid.keptRows(r); kept != "" {
+		return kept + " · " + export.CutRest(r)
+	}
+	return cut
+}
+
 func (m *Model) resultsTitle() string {
 	r := m.ws.LastResult()
 	if r == nil {
@@ -734,11 +754,11 @@ func (m *Model) resultsTitle() string {
 	if r.IsExec {
 		return fmt.Sprintf("Results · %d affected · %s", r.Affected, r.Duration.Round(10_000))
 	}
-	rows := cutTitle(r)
-	if rows == "" {
-		rows = plural(len(r.Rows), "row")
-	} else {
+	rows := m.cutNotice()
+	if rows != "" {
 		rows += " · " + restWord
+	} else if rows = m.grid.keptRows(r); rows == "" {
+		rows = plural(len(r.Rows), "row")
 	}
 	return fmt.Sprintf("%s%s · %s · right-click to copy", resultsLead, rows, r.Duration.Round(10_000))
 }
@@ -922,7 +942,7 @@ func (m *Model) focusHints() []string {
 		if m.resTab == tabPlan && m.planv.plan != nil {
 			return []string{"1 2 3 views", "e explain again", "a analyze", "y copy", "p results", "F1 keys"}
 		}
-		return []string{"/ find", "o sort", "y copy", "Enter inspect", "t transpose", "- hide", "z zoom", "F1 keys"}
+		return []string{"/ find", "f filter", "o sort", "y copy", "Enter inspect", "t transpose", "- hide", "z zoom", "F1 keys"}
 	case focusLog:
 		return []string{"/ find", "y copy", "x clear", "g/G top/end", "F1 keys"}
 	case focusConns:

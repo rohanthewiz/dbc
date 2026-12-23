@@ -54,6 +54,7 @@ const (
 	findGrid findTarget = iota
 	findLog
 	findEditor
+	findFilter // not a find: the grid's filter line, which types like one (filter.go)
 )
 
 // findLine is one pane's find: its text, and whether keys go to it.
@@ -72,6 +73,8 @@ func newFindLine(t findTarget) *findLine {
 		f.input.placeholder = "find in the buffer, or :line"
 	case findLog:
 		f.input.placeholder = "find in the log"
+	case findFilter:
+		f.input.placeholder = "only rows with…"
 	default:
 		f.input.placeholder = "find in the results"
 	}
@@ -136,6 +139,9 @@ func (m *Model) openFind() bool {
 		m.setFind(t, f)
 	}
 	f.editing = true
+	if t == findGrid {
+		m.leaveFilter() // one line has the keys
+	}
 	if t == findEditor {
 		m.compl = nil // the popup hangs off the caret, which the line now has
 	}
@@ -149,6 +155,9 @@ func (m *Model) findEditingLine() *findLine {
 	if !ok {
 		return nil
 	}
+	if f := m.grid.fline; t == findGrid && f != nil && f.editing {
+		return f
+	}
 	if f := m.findOf(t); f != nil && f.editing {
 		return f
 	}
@@ -157,6 +166,9 @@ func (m *Model) findEditingLine() *findLine {
 
 // findKey handles a key while a find line is being typed in.
 func (m *Model) findKey(f *findLine, k tea.KeyPressMsg) tea.Cmd {
+	if f.target == findFilter && m.filterKey(k) {
+		return nil
+	}
 	switch k.String() {
 	case "esc":
 		// close it; the cursor stays where the find put it
@@ -205,6 +217,10 @@ func (m *Model) findPaste(f *findLine, s string) {
 // next false starts at the cursor itself (typing), true just past it (the
 // next match). It moves the pane to the match, or marks a miss.
 func (m *Model) findStep(f *findLine, dir int, next bool) {
+	if f.target == findFilter {
+		m.filterTyped(f)
+		return
+	}
 	f.note, f.miss = "", false
 	q := f.query()
 	if q == "" {

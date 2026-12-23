@@ -81,6 +81,8 @@
     more: "",          // cut at max_rows: where the rest is ("more on the server"); "" = rows is all of them
     rest: [],          // and the ways to get it: [{ id, label, why }], "Get more"'s rows
     sort: -1, desc: false,
+    filter: null,      // the rows left out: { q, hidden, tests } (workspace.Filter), null = none
+    kept: "", tests: "", // its words, the server's: "2 of 1000 rows" and "breed is Tabby"
     hidden: new Set(), // result columns
     userW: new Map(),  // result column → width set by hand, in px
     vis: [],           // display col → result col
@@ -132,9 +134,14 @@
   // whole.
   const isCut = (pg, r, rc) => !!pg.cut && pg.cut.has((r % PAGE) * g.cols.length + rc);
 
-  function query(from, sort, desc) {
-    return dbc.api("GET", dbc.wsPath("/result?from=" + from + "&n=" + PAGE + "&sort=" + sort + "&desc=" + (desc ? 1 : 0)));
+  function query(from, sort, desc, filter, extra) {
+    return dbc.api("GET", dbc.wsPath("/result?from=" + from + "&n=" + PAGE + "&" + viewParams(sort, desc, filter) + (extra || "")));
   }
+
+  // viewParams names a view of the result in a request's query: what puts a
+  // row at its display index. They go wherever a row is named by one.
+  const viewParams = (sort, desc, filter) => "sort=" + sort + "&desc=" + (desc ? 1 : 0) + filterParam("filter", filter);
+  const filterParam = (name, f) => (f ? "&" + name + "=" + encodeURIComponent(JSON.stringify(f)) : "");
 
   // load fetches the tab's result — after a run, a script's s.Show, or a
   // reattach. The same result (same seq) keeps its view; a new one resets
@@ -148,14 +155,16 @@
   // sorted should come back sorted; an edited statement run into the tab
   // is a new question, whose rows start in the order it returned them.
   // The page was asked for under the old sort, so a kept sort costs no
-  // second fetch — only a reset one does.
+  // second fetch — only a reset one does. The filter goes with the sort.
   async function load() {
-    let d;
+    let d, filter;
     const ws = dbc.state.ws;
     try {
-      d = await query(0, g.seq ? g.sort : -1, g.desc);
-      if (d && d.seq !== g.seq && d.sort !== -1 && !rerunOf(d, g.seq, g.cols)) {
-        d = await query(0, -1, false); // a new result starts unsorted
+      filter = g.seq ? g.filter : null;
+      d = await query(0, g.seq ? g.sort : -1, g.desc, filter);
+      if (d && d.seq !== g.seq && (d.sort !== -1 || filter) && !rerunOf(d, g.seq, g.cols)) {
+        filter = null;
+        d = await query(0, -1, false); // a new result starts unsorted, with every row
       }
     } catch (e) {
       dbc.log("err", "could not load the result: " + e.message);
@@ -164,12 +173,13 @@
     if (ws !== dbc.state.ws) return; // the user switched query tabs meanwhile
     if (!d) { clear(); return; }
     if (d.seq === g.seq) {
+      if (filter !== g.filter) return; // filtered meanwhile, by newer rows than these
       g.pages.clear();
       g.pages.set(0, pageOf(d));
       render();
       return;
     }
-    adopt(d);
+    adopt(d, filter);
     viewChanged();
   }
 
@@ -185,8 +195,9 @@
 
   // adopt makes page d the grid's result. The sort is the page's own — the
   // order its rows came in, which load and restore settled on — so the
-  // header's arrow always matches the rows under it.
-  function adopt(d) {
+  // header's arrow always matches the rows under it. filter is the one it was
+  // asked for under.
+  function adopt(d, filter) {
     const same = sameCols(g.cols, d.columns);
     Object.assign(g, {
       seq: d.seq, conn: d.conn, cols: d.columns, numeric: d.numeric, auto: d.widths, content: d.content,
@@ -196,6 +207,7 @@
     if (!same) { g.hidden = new Set(); g.userW = new Map(); g.recFit = 0; g.fnFit = 0; }
     g.pages = new Map([[0, pageOf(d)]]);
     g.pending = new Set();
+    filtered(d, filter);
     if (d.exec) {
       // affected is omitempty on the wire (web/grid.go): a DDL, or a write
       // that matched nothing, arrives without it, which is 0 rows
@@ -229,7 +241,7 @@
   // starts fresh, as any new result does.
   function snapshot() {
     if (!g.seq) return null;
-    return { seq: g.seq, cols: g.cols, sort: g.sort, desc: g.desc, hidden: [...g.hidden], userW: [...g.userW],
+    return { seq: g.seq, cols: g.cols, sort: g.sort, desc: g.desc, filter: g.filter, hidden: [...g.hidden], userW: [...g.userW],
       cur: Object.assign({}, g.cur), top: root.scrollTop, left: root.scrollLeft, flip: g.flip, recFit: g.recFit, fnFit: g.fnFit };
   }
 
@@ -240,10 +252,11 @@
     g.flip = !!(snap && snap.flip);
     syncFlip();
     const ws = dbc.state.ws;
-    let d;
+    let d, filter = (snap && snap.filter) || null;
     try {
-      d = await query(0, snap ? snap.sort : -1, snap ? snap.desc : false);
-      if (d && (!snap || d.seq !== snap.seq) && d.sort !== -1 && !(snap && rerunOf(d, snap.seq, snap.cols))) {
+      d = await query(0, snap ? snap.sort : -1, snap ? snap.desc : false, filter);
+      if (d && (!snap || d.seq !== snap.seq) && (d.sort !== -1 || filter) && !(snap && rerunOf(d, snap.seq, snap.cols))) {
+        filter = null;
         d = await query(0, -1, false);
       }
     } catch (e) {
@@ -252,7 +265,7 @@
     }
     if (ws !== dbc.state.ws) return;
     if (!d) { clear(); return; }
-    adopt(d);
+    adopt(d, filter);
     if (snap && d.seq === snap.seq && d.columns.length) {
       Object.assign(g, { sort: snap.sort, desc: snap.desc, hidden: new Set(snap.hidden), userW: new Map(snap.userW),
         recFit: snap.recFit || 0, fnFit: snap.fnFit || 0 });
@@ -280,6 +293,7 @@
   // released (app.js showResultOf, N-335) says so and how to get them back.
   function clear(note) {
     closeFind(); // it is about the rows that were here
+    filtered({}, null);
     Object.assign(g, { seq: 0, cols: [], vis: [], total: 0, rows: 0, more: "", rest: [], pages: new Map() });
     viewChanged();
     if (typeof note === "string" && note) {
@@ -349,16 +363,16 @@
   let fetchDown = false;    // an outage is logged: say so once more when a page lands
   async function page(p) {
     if (g.pending.has(p)) return;
-    const seq = g.seq, sort = g.sort, desc = g.desc, key = seq + "/" + sort + "/" + desc;
+    const seq = g.seq, view = viewParams(g.sort, g.desc, g.filter), key = seq + "/" + view;
     const f = failed.get(p);
     if (f && f.key === key && performance.now() < f.until) return; // backing off
     g.pending.add(p);
     try {
-      const d = await query(p * PAGE, sort, desc);
+      const d = await query(p * PAGE, g.sort, g.desc, g.filter);
       failed.delete(p);
       if (fetchDown) { fetchDown = false; dbc.log("ok", "rows load again"); }
       if (!d || d.seq !== seq) { load(); return; } // a new result landed: start over
-      if (seq !== g.seq || sort !== g.sort || desc !== g.desc) return; // re-sorted since
+      if (seq !== g.seq || view !== viewParams(g.sort, g.desc, g.filter)) return; // re-sorted or filtered since
       g.pages.set(p, pageOf(d));
       render();
     } catch (e) {
@@ -510,6 +524,7 @@
       }
       b += "</div>";
     }
+    if (!g.total && g.filter) b += '<div class="gnone">no row here has it</div>';
     if (b !== lastBody) body.innerHTML = lastBody = b;
     activeCell();
     drawInfo();
@@ -622,6 +637,7 @@
       }
       b += "</div>";
     }
+    if (!g.total && g.filter) b += '<div class="gnone">no row here has it</div>';
     if (b !== lastBody) body.innerHTML = lastBody = b;
     activeCell();
     drawInfo();
@@ -655,7 +671,9 @@
   function drawInfo() {
     const parts = [];
     let cut = "";
-    if (g.more) cut = (g.total < g.rows ? "showing " + g.total + " of the " : "") + dbc.firstRows(g.rows) + " · " + g.more;
+    if (g.kept) { // the filter's count, in the colour a cut result's has: the rest may have more of what it keeps
+      if (g.more) cut = g.kept + " · " + g.more; else parts.push(g.kept);
+    } else if (g.more) cut = (g.total < g.rows ? "showing " + g.total + " of the " : "") + dbc.firstRows(g.rows) + " · " + g.more;
     else parts.push(g.total < g.rows ? "showing " + g.total + " of " + g.rows + " rows" : dbc.plural(g.rows, "row"));
     if (g.sort >= 0) parts.push("sorted by " + g.cols[g.sort] + (g.desc ? " desc" : " asc"));
     if (g.hidden.size) parts.push(g.hidden.size + " hidden");
@@ -770,6 +788,7 @@
     g.sel = false; // the range spanned what just vanished; a shrunken one would mislead
     rebuildVis();
     render();
+    refilter();
     viewChanged();
     dbc.log("info", "hid " + what + " — + or the right-click menu shows it again; copies leave hidden columns out");
   }
@@ -783,6 +802,7 @@
     g.sel = false;
     ensureVisible();
     render();
+    refilter();
     viewChanged();
   }
 
@@ -792,6 +812,7 @@
     g.hidden.clear();
     rebuildVis();
     render();
+    refilter();
     viewChanged();
     dbc.log("info", "showing " + dbc.plural(n, "hidden column") + " again");
   }
@@ -869,7 +890,7 @@
   function copy(format, scope) {
     if (!g.seq || !g.total && scope !== "whole") { dbc.tell("warn", NO_RESULT); return; }
     // transpose: the piece comes back on its side, as the grid shows it
-    const req = { seq: g.seq, sort: g.sort, desc: g.desc, format, hidden: g.hidden.size, transpose: g.flip };
+    const req = { seq: g.seq, sort: g.sort, desc: g.desc, filter: g.filter || {}, format, hidden: g.hidden.size, transpose: g.flip };
     if (scope === "whole") req.cols = g.vis.slice();
     else if (scope === "row") { req.cols = g.vis.slice(); req.rows = [g.cur.row, g.cur.row]; req.row = true; }
     else {
@@ -898,12 +919,11 @@
   // than linked, so a refusal lands in the log instead of a saved error.
   async function exportAs(format, label) {
     if (!g.seq) { dbc.tell("warn", "no result to export — run a query first"); return; }
-    const url = dbc.wsPath("/export?format=" + format + "&seq=" + g.seq + "&sort=" + g.sort +
-      "&desc=" + (g.desc ? 1 : 0) + "&cols=" + g.vis.join(",") + (g.flip ? "&t=1" : ""));
+    const url = dbc.wsPath("/export?format=" + format + "&seq=" + g.seq + "&" + viewParams(g.sort, g.desc, g.filter) + "&cols=" + g.vis.join(",") + (g.flip ? "&t=1" : ""));
     // the words for the log, taken with the request: another result may be
     // on the grid by the time the file is here
-    let what = "the result (" + (g.more ? dbc.cutNote(g.rows) : dbc.plural(g.rows, "row"));
-    const cut = g.more ? " — " + dbc.cutNote(g.rows) : "";
+    let what = "the result (" + viewSize();
+    const cut = g.more || g.kept ? " — " + viewSize() : "";
     if (g.hidden.size) what += ", " + dbc.plural(g.hidden.size, "column") + " hidden";
     if (g.flip) what += ", transposed";
     try {
@@ -939,7 +959,7 @@
     const rc = g.vis[g.cur.col], col = g.cols[rc], row = g.cur.row;
     if (v !== null && isCut(g.pages.get(Math.floor(row / PAGE)), row, rc)) {
       try {
-        const d = await dbc.api("GET", dbc.wsPath("/cell?seq=" + g.seq + "&sort=" + g.sort + "&desc=" + (g.desc ? 1 : 0) +
+        const d = await dbc.api("GET", dbc.wsPath("/cell?seq=" + g.seq + "&" + viewParams(g.sort, g.desc, g.filter) +
           "&row=" + row + "&col=" + rc));
         v = d.value;
       } catch (e) {
@@ -997,6 +1017,7 @@
       { head: "" }, { label: "Find…", key: dbc.commands.keyOf("find-cell"), why: why(), act: openFind },
       { label: "Sort by this column", why: why(), act: () => sortBy(g.cur.col) },
       ...columnItems(),
+      { head: "rows" }, ...filterItems(),
       { head: "" }, { label: g.flip ? "Turn upright (rows across)" : "Transpose (each row a column)", key: "t", act: transpose });
     if (dbc.cmd.showPlan && dbc.cmd.hasPlan && dbc.cmd.hasPlan()) {
       items.push({ head: "" }, { label: "◈ Show the plan", key: "p", act: dbc.cmd.showPlan });
@@ -1066,7 +1087,7 @@
   function exportAllItems() {
     const r = g.rest.find((x) => x.id === "export-all");
     if (!r) return [];
-    const order = g.sort >= 0 || g.flip ? ", in the statement's own order" : "";
+    const order = (g.filter ? ", not only the filter's" : "") + (g.sort >= 0 || g.flip ? ", in the statement's own order" : "");
     return [{ head: "or run it again for every row" + order + ", as" },
       ...ROWWISE.map(([label, f]) => ({ label: "All rows as " + label, why: r.why || "", act: () => postRest("export-all", f) }))];
   }
@@ -1093,7 +1114,8 @@
   // exportMenuAt is the export's one dialog, so it is where a cut result
   // says so before the file is written (the TUI's export dialog does too).
   function exportMenuAt(x, y) {
-    dbc.menu.open(x, y, [...(g.more ? [{ head: "▲ " + dbc.cutNote(g.rows) + " — " + g.more, warn: true }] : []),
+    dbc.menu.open(x, y, [...(g.more ? [{ head: "▲ " + viewSize() + " — " + g.more, warn: true }]
+      : g.kept ? [{ head: "▽ " + viewSize() }] : []),
       { head: g.flip ? "download the result, transposed, as" : "download the result as" },
       ...EXPORTS.map(([label, f]) => ({ label, why: g.seq ? "" : "no result to export — run a query first", act: () => exportAs(f, label) })),
       ...exportAllItems()]);
@@ -1330,7 +1352,7 @@
       if (!q || !g.seq || !g.total) { findSays("", false); return; }
       const seq = g.seq;
       try {
-        const r = await dbc.api("GET", dbc.wsPath("/find?seq=" + seq + "&sort=" + g.sort + "&desc=" + (g.desc ? 1 : 0) + "&cols=" + g.vis.join(",") +
+        const r = await dbc.api("GET", dbc.wsPath("/find?seq=" + seq + "&" + viewParams(g.sort, g.desc, g.filter) + "&cols=" + g.vis.join(",") +
           "&row=" + g.cur.row + "&col=" + g.cur.col + "&dir=" + dir + "&next=" + (next ? 1 : 0) + "&q=" + encodeURIComponent(q)));
         if (r.seq !== g.seq) return; // another result is on the grid by now
         if (r.found) moveTo(r.row, r.col, false);
@@ -1366,6 +1388,135 @@
     e.preventDefault();
   });
 
+  // ── the filter ─────────────────────────────────────────────────────────
+  // Rows left out of the view (N-364), as hidden columns are. The server picks
+  // them (workspace/filter.go), from every row where the page has a few
+  // hundred, and a display row is from then on one of those kept: every
+  // request that names a row carries the filter (viewParams).
+  //
+  //   │ 2  Cleo   Bengal   3                                            │
+  //   │ ▽ breed is Bengal  [leo        ]                              ✕ │
+  //       └ from the menu ┘  └ typed, in the columns shown
+  //
+  // f opens the line and typing narrows the rows; Enter goes back to them with
+  // the filter on; Esc, there or here, clears it, and the cursor stays on its
+  // row. The line is there for as long as the filter is: rows left out look
+  // like rows that are not there. The TUI's is the same (tui/filter.go).
+  const filterBar = el("div", { class: "gfind gfilter", hidden: "" });
+  const filterIn = el("input", { type: "text", spellcheck: "false", autocomplete: "off", placeholder: "only rows with…", "aria-label": "Filter the rows of the result" });
+  const filterTests = el("span", { class: "gftests" });
+  filterBar.append(el("span", { "aria-hidden": "true" }, "▽"), filterTests, filterIn, el("span", { class: "gfnote" }, "Enter keeps it · Esc clears it"),
+    findBtn("✕", "Clear the filter (Esc)", () => { unfilter(); root.focus({ preventScroll: true }); }));
+  findBar.after(filterBar);
+
+  // filtered takes filter f as the one page d came under, and draws its line.
+  // The line stays while it is typed in, with nothing left in it too. The text
+  // is written only for another filter than the one being typed.
+  let asked = null, asks = 0; // the filter wanted, until its rows are here; and how many were
+  function filtered(d, f) {
+    asked = null;
+    asks++;
+    Object.assign(g, { filter: f || null, kept: d.kept || "", tests: d.tests || "" });
+    drawFilter();
+  }
+  function drawFilter() {
+    const typing = document.activeElement === filterIn;
+    filterBar.hidden = !g.filter && !(typing && g.seq);
+    if (!typing) filterIn.value = g.filter ? g.filter.q : "";
+    filterTests.textContent = filterTests.title = g.tests;
+    filterBar.classList.toggle("miss", !!g.filter && !g.total);
+  }
+
+  // setFilter asks for the rows { q, tests } keeps. The rows on screen stay
+  // until those are here, one request at a time, and of the letters typed
+  // meanwhile only the last is asked for.
+  let filterQueue = Promise.resolve();
+  function setFilter(want) {
+    const on = want.q || want.tests.length;
+    asked = on ? { q: want.q, tests: want.tests, hidden: want.q ? [...g.hidden].sort((a, b) => a - b) : [] } : { q: "", tests: [] };
+    const n = ++asks, f = on ? asked : null;
+    filterQueue = filterQueue.then(() => landFilter(n, f));
+    return filterQueue;
+  }
+  async function landFilter(n, f) {
+    if (n !== asks || !g.seq) return;
+    const seq = g.seq, sort = g.sort, desc = g.desc;
+    let d;
+    try {
+      d = await query(0, sort, desc, f, "&at=" + g.cur.row + filterParam("was", g.filter));
+    } catch (e) {
+      if (n === asks) { asked = null; dbc.tell("err", "could not filter the rows: " + e.message); }
+      return;
+    }
+    if (n !== asks) return; // typed on, or another result is here
+    if (!d || d.seq !== seq) { load(); return; }
+    if (sort !== g.sort || desc !== g.desc) return landFilter(n, f); // sorted meanwhile
+    Object.assign(g, { total: d.total, pages: new Map([[0, pageOf(d)]]), pending: new Set(), sel: false });
+    g.cur.row = d.at || 0;
+    g.anc = Object.assign({}, g.cur);
+    filtered(d, f);
+    layout(); // the gutter is as wide as the last row's number
+    draw();   // now: the scroll below needs the new height
+    ensureVisible();
+    render();
+    viewChanged();
+  }
+  const wanted = () => asked || g.filter || { q: "", tests: [] };
+  const unfilter = () => setFilter({ q: "", tests: [] });
+  // refilter is for a column hidden or shown under a text, which is looked for
+  // in the columns shown
+  function refilter() { if (wanted().q) setFilter(wanted()); }
+
+  function openFilter() {
+    const no = why() || (g.rows ? "" : "the result has no rows");
+    if (no) { dbc.log("warn", no); return; }
+    filterBar.hidden = false;
+    filterIn.focus();
+    filterIn.select();
+  }
+
+  // cellWhy says why the cursor's value cannot be filtered by. One the page has
+  // only the head of is not: the filter travels in each request's address.
+  function cellWhy() {
+    if (why()) return why();
+    const v = cellAt(g.cur.row, g.cur.col);
+    if (v === undefined) return "no value under the cursor";
+    return v !== null && isCut(g.pages.get(Math.floor(g.cur.row / PAGE)), g.cur.row, g.vis[g.cur.col]) ? "too long a value to filter by" : "";
+  }
+  // byCell keeps only the rows with the cursor's value, or with not the others.
+  // The same test again is one, and its opposite takes its place (Filter.With).
+  function byCell(not) {
+    const no = cellWhy();
+    if (no) { dbc.log("warn", no); return; }
+    const v = cellAt(g.cur.row, g.cur.col), t = { col: g.vis[g.cur.col], not, value: v === null ? "" : v, null: v === null };
+    const f = wanted();
+    setFilter({ q: f.q, tests: [...f.tests.filter((o) => o.col !== t.col || o.value !== t.value || o.null !== t.null), t] });
+  }
+
+  function filterItems() {
+    const no = cellWhy();
+    return [{ label: "Only this value", why: no, act: () => byCell(false) },
+      { label: "Not this value", why: no, act: () => byCell(true) },
+      { label: "Filter the rows…", key: dbc.commands.keyOf("filter"), why: why(), act: openFilter },
+      ...(g.filter ? [{ label: "Clear the filter", act: unfilter }] : [])];
+  }
+
+  // viewSize says how much of the result a copy or an export of every row in
+  // view holds, in workspace.ViewSize's words.
+  function viewSize() {
+    if (g.kept) return (g.more ? "incomplete: " : "") + g.kept.replace(/, \d+ shown$/, "") + ", filtered";
+    return g.more ? dbc.cutNote(g.rows) : dbc.plural(g.rows, "row");
+  }
+
+  filterIn.addEventListener("input", () => setFilter({ q: filterIn.value, tests: wanted().tests }));
+  filterIn.addEventListener("blur", () => { if (!asked) drawFilter(); }); // left empty, it goes
+  filterBar.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") unfilter();
+    else if (e.target !== filterIn || !["Enter", "ArrowDown", "ArrowUp"].includes(e.key)) return;
+    e.preventDefault();
+    root.focus({ preventScroll: true });
+  });
+
   // ── keys (the grid focused) ────────────────────────────────────────────
   root.addEventListener("keydown", (e) => {
     if (!g.seq || e.defaultPrevented) return;
@@ -1396,12 +1547,14 @@
       case "g": moveTo(0, g.cur.col, false); break;
       case "G": moveTo(g.total - 1, g.cur.col, false); break;
       case "/": openFind(); break;
+      case "f": openFilter(); break;
       case "n": case "N": // the last find again, its line open or closed
         if (findIn.value) findStep(k === "n" ? 1 : -1, true); else openFind();
         break;
-      case "Escape": // the find line, a selection, then the note over the grid (app.js)
+      case "Escape": // the find line, a selection, the filter, then the note over the grid (app.js)
         if (closeFind()) break;
-        if (g.sel) { g.sel = false; render(); } else done = !!(dbc.cmd.dismissNote && dbc.cmd.dismissNote());
+        if (g.sel) { g.sel = false; render(); } else if (g.filter) unfilter();
+        else done = !!(dbc.cmd.dismissNote && dbc.cmd.dismissNote());
         break;
       case "Enter": inspect(); break;
       case "y": copy("plain", "sel"); break;
@@ -1441,9 +1594,10 @@
     exportMenu: () => exportMenuAt(...under(document.getElementById("export-btn"))),
     isCut: () => !!g.more,
     getRest: (id) => getRest(id, ...under(document.getElementById("export-btn"))),
-    transpose,
+    transpose, byCell, unfilter,
+    isFiltered: () => !!g.filter,
     // the view, for tests and for the assistant's context (chat.js)
-    view: () => ({ seq: g.seq, sort: g.sort, desc: g.desc, hidden: [...g.hidden], vis: g.vis.slice(), flip: g.flip, recW: g.recW, fnW: g.fnW,
+    view: () => ({ seq: g.seq, sort: g.sort, desc: g.desc, filter: g.filter, total: g.total, hidden: [...g.hidden], vis: g.vis.slice(), flip: g.flip, recW: g.recW, fnW: g.fnW,
       cur: Object.assign({}, g.cur), sel: g.sel, bounds: bounds(), widths: g.vis.map(widthOf) }),
   };
   clear();

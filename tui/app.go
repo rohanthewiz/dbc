@@ -893,6 +893,8 @@ func (m *Model) gridKey(k tea.KeyPressMsg) tea.Cmd {
 	case "+":
 		m.showAllColumns()
 		return nil
+	case "f":
+		return m.openFilter()
 	case "y":
 		return m.copyGrid(copyText, false)
 	case "Y":
@@ -929,7 +931,12 @@ func (m *Model) gridKey(k tea.KeyPressMsg) tea.Cmd {
 		return nil
 	}
 	if !m.grid.HandleKey(k) && k.String() == "esc" {
-		// Esc lets go of a selection first, then of the note over the grid
+		// Esc lets go of a selection first, then of the filter, then of the
+		// note over the grid
+		if m.grid.filter.On() {
+			m.clearFilter()
+			return nil
+		}
 		m.dismissFailure()
 	}
 	return nil

@@ -104,6 +104,7 @@ func TestWeb(t *testing.T) {
 		{"long values: heads in the grid, whole in Inspect", longValues},
 		{"a cut result says so", cutResult},
 		{"the rest of a cut result", restOfCut},
+		{"filter the rows in hand", filterRows},
 		{"a run going or failed says so over the grid", runNote},
 		{"keys dialog: scrolls down, filters", keysDialog},
 		{"SQL colours are dbc's, and one row is a row", sqlColours},

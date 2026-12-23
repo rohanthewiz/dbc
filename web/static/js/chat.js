@@ -440,7 +440,7 @@
   function gridView() {
     if (!dbc.grid.hasResult()) return null;
     const v = dbc.grid.view();
-    return { seq: v.seq, sort: v.sort, desc: v.desc, hidden: v.hidden };
+    return { seq: v.seq, sort: v.sort, desc: v.desc, filter: v.filter, hidden: v.hidden };
   }
 
   // script: in a script tab the editor holds Go, and the server must read it

@@ -88,6 +88,6 @@ func panesByKey(t *testing.T, _ *env, p *rod.Page) {
 	// in a phone's window it is all in reach
 	p.MustSetViewport(420, 800, 1, false)
 	p.Keyboard.MustType(input.Slash)
-	waitFor(t, p, "the find line in 420 px", `() => { const b = [...document.querySelectorAll(".gfind button")]; return b.length === 3 && b.every((x) => { const r = x.getBoundingClientRect(); return r.width >= 24 && r.right <= innerWidth && r.bottom <= innerHeight; }); }`)
+	waitFor(t, p, "the find line in 420 px", `() => { const b = [...document.querySelectorAll(".gfind:not(.gfilter) button")]; return b.length === 3 && b.every((x) => { const r = x.getBoundingClientRect(); return r.width >= 24 && r.right <= innerWidth && r.bottom <= innerHeight; }); }`)
 	p.Keyboard.MustType(input.Escape)
 }

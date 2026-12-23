@@ -26,7 +26,7 @@ const restWord = "get more ▾"
 // With the plan on screen the title is a tab, and a click there switches to it.
 func (m *Model) placeRest(r Rect, title string) {
 	m.lay.rest = Rect{}
-	cut := cutTitle(m.ws.LastResult())
+	cut := m.cutNotice()
 	if cut == "" || m.resTab == tabPlan && m.planv.plan != nil {
 		return
 	}

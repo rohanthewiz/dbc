@@ -194,6 +194,9 @@ func (m *Model) mouseClick(msg tea.MouseClickMsg) tea.Cmd {
 		m.openRestMenu(x, y+1)
 		return nil
 	}
+	if m.clickFilter(x, y) {
+		return nil
+	}
 	if t, ok := m.resultsTabAt(x, y); ok {
 		m.resTab, m.focus = t, focusGrid
 		return nil

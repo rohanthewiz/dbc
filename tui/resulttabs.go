@@ -253,7 +253,7 @@ func (m *Model) showResultTab(id int) tea.Cmd {
 	m.syncResults()
 	m.focus = focusGrid
 	if r := m.ws.LastResult(); r != nil {
-		m.setStatus(resultStatus(r, m.cfg.MaxRows, m.grid.Rows()))
+		m.setStatus(resultStatus(r, m.cfg.MaxRows, m.grid.drawn(len(r.Rows))))
 	}
 	return nil
 }

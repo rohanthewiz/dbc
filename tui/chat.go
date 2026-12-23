@@ -654,7 +654,7 @@ func gridView(g *grid) workspace.GridView {
 	}
 	return workspace.GridView{
 		Result: g.res, Hidden: g.HiddenCols(),
-		SortCol: g.sortCol, SortDesc: g.sortDesc, Order: g.order,
+		SortCol: g.sortCol, SortDesc: g.sortDesc, Order: g.order, Filter: g.applied,
 	}
 }
 

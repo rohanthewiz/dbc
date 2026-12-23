@@ -622,6 +622,7 @@ dragging.
 | `[` / `]` | *(results)* After a script that showed several results (`s.Show`): the previous / next one within its result tab — also a click on its number in "Result 1 · 2 · 3" on the results title |
 | `z` | *(results)* Give the results pane the whole column / give it back |
 | `/` · `n` / `N` | *(results, log)* Find (as `Ctrl+F`) · the next / previous match of the last find. In the results, a cell's text, any case, row by row over the shown columns; in the log, a line's message, lit where it is |
+| `f` | *(results)* Filter the rows in hand by a text; `Enter` keeps the filter, `Esc` clears it (see [Filter the rows in hand](#everything-else)) |
 | `o` / `s` | *(results)* Sort by the cursor's column: ascending, descending, the result's order — a header click from the keyboard |
 | `y` · `x` | *(log)* Copy the connection's log · clear it |
 | `Tab` / `Shift+Tab` | Cycle focus through the panes |
@@ -1439,6 +1440,20 @@ grid's right-click menu and the palette too:
 A statement that may change data is never run again for its rows, and a
 script's result has no statement to run: the rows are greyed and say so.
 
+**Filter the rows in hand.** `f` in the results opens a line under the rows, and
+typing keeps only the rows with that text in one of the columns shown, in any
+case. `Enter` goes back to the rows with the filter on; `Esc` clears it, with the
+cursor still on its row. Right-click a cell for **Only this value** and **Not
+this value**, which add up. The line says what is kept (`▽ breed is Tabby`) for
+as long as the filter is on, and the count reads `12 of 1000 rows`.
+
+Nothing is asked of the database: a filter sees only the rows that were fetched.
+Over a cut result the count reads `12 of the first 1,000 rows · more on the
+server`, and **Get more** keeps the filter. A sort, a find, copies, exports and
+the assistant all go by the rows kept, and the words of a copy or an export say
+so. **Export all rows** is the exception: it is the statement's every row. A
+rerun keeps the filter, as it does the sort, and each result tab has its own.
+
 Hidden columns are a view of the result, and copies and exports take that
 view (so does the assistant): hide the noisy columns, then copy the table
 into Teams. The header
@@ -2155,6 +2170,7 @@ file's connections are changed in the file. The TUI has the same form —
 | `F2` · double-click a result tab | rename it (↻ keeps the name, another query run into the tab clears it; an empty name gives back its query's) |
 | `Enter` · `y` · `Y` · `c` | in the grid: inspect the value · copy the value or range · the row · the copy menu |
 | `/` · `n` / `N` | in the grid: find a cell by its text, any case, in every row and not only those drawn; `Enter` / `Shift+Enter` step, `Esc` closes · the next / previous match |
+| `f` | in the grid: filter the rows in hand by a text; `Enter` keeps the filter, `Esc` clears it |
 | `t` · `s` · `-` · `+` · `=` · `p` | in the grid: transpose · sort by the column · hide it · show every hidden one · fit it · over to the plan |
 | `e` · `a` · `y` · `Y` · `m` · `s` · `b` · `A` · `p` | in the plan: explain again · analyze · copy as text · the engine's own output · as Mermaid · save as an image or PDF · open as a page · ask the assistant · back to the results |
 | `Ctrl+Z` · `Ctrl+Shift+Z` · `Ctrl+A` | in the editor: undo · redo · select all |

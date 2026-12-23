@@ -244,6 +244,36 @@ func TestRowsFollowTheGridSort(t *testing.T) {
 	}
 }
 
+// Under a filter only the rows it keeps go, and the model is told they were
+// picked. The filter quotes values, so where rows do not go it is not
+// mentioned; and one that keeps nothing sends no rows.
+func TestRowsFollowTheGridFilter(t *testing.T) {
+	ctx := Context{Conn: "c", Columns: []string{"name", "age"}, Rows: [][]string{{"Ann", "3"}, {"Bob", "9"}, {"Cy", "3"}},
+		Order: []int{0, 2}, Filtered: true, Kept: 2, Filter: "age is 3", SendRows: true, MaxRows: 10}
+	p := Build("q", ctx, false)
+	for _, want := range []string{"The user filtered the result in the grid (age is 3), so the rows below are only the ones that match.",
+		"The 2 rows kept, of the result's 3:", "| Ann | 3 |\n| Cy | 3 |\n"} {
+		if !strings.Contains(p.Text, want) {
+			t.Errorf("no %q in:\n%s", want, p.Text)
+		}
+	}
+	if strings.Contains(p.Text, "Bob") || p.Note != "sent: 2 of 3 rows (filtered)" {
+		t.Errorf("note %q, text:\n%s", p.Note, p.Text)
+	}
+	ctx.MaxRows, ctx.Truncated = 1, true
+	if p = Build("q", ctx, false); !strings.Contains(p.Text, "The first 1 of the 2 rows kept, of the result's 3+:") {
+		t.Errorf("text:\n%s", p.Text)
+	}
+	ctx.Order, ctx.Kept = []int{}, 0
+	if p = Build("q", ctx, false); strings.Contains(p.Text, "Ann") {
+		t.Errorf("rows the filter left out were sent:\n%s", p.Text)
+	}
+	ctx.Order, ctx.Kept, ctx.SendRows = []int{0, 2}, 2, false
+	if p = Build("q", ctx, false); strings.Contains(p.Text, "age is 3") || strings.Contains(p.Note, "filtered") {
+		t.Errorf("the filter's value was sent without the rows:\n%s\nnote: %q", p.Text, p.Note)
+	}
+}
+
 // A malformed Order drops rows rather than panicking or mixing in rows in
 // result order, and the counts follow what was actually sent.
 func TestMalformedOrderOnlyShrinks(t *testing.T) {

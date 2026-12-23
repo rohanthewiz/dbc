@@ -293,6 +293,7 @@ func (g *grid) drawFlip(s Surface, st styles, focused bool) {
 	}
 
 	// lines: a name, then that column's value in each record in view
+	g.drawNoneKept(s, st, 1)
 	r0, c0, r1, c1 := g.bounds()
 	for y := 0; y < g.visRow; y++ {
 		c := g.top + y
@@ -391,6 +392,8 @@ func (g *grid) drawFlip(s Surface, st styles, focused bool) {
 			label = "sorting by " + g.res.Columns[g.sortCol] + " " + dir + "…"
 		}
 		strip.PutRight(strip.W()-1, 0, label, st.muted)
+	} else if g.filtering {
+		strip.PutRight(strip.W()-1, 0, "filtering…", st.muted)
 	}
 	g.hbar = strip.Rect()
 }

@@ -589,6 +589,11 @@ body.side-dragging { cursor: col-resize; user-select: none; }
 .gfnote { flex: 1; min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gfind.miss .gfnote { color: var(--err); }
 .gfind.miss input { border-color: var(--err); }
+/* and its filter line (openFilter): what it keeps, in the accent, then the text */
+.gfilter { color: var(--accent); }
+.gftests { flex: 0 1 auto; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gftests:empty { display: none; }
+.gnone { position: sticky; left: 0; width: max-content; padding: 10px 12px; color: var(--muted); }
 .log:focus { outline: none; }
 .log:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); }
 /* the ways to start, while nothing has ever been run (grid.js showStarters) */

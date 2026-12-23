@@ -118,6 +118,14 @@ type Context struct {
 	SortedBy string
 	SortDesc bool
 
+	// Filtered marks a grid that shows only some of the rows in hand: Kept of
+	// them, which are the ones Order lists. Filter says which, in the grid's
+	// words ("breed is Tabby"). It quotes values, so it goes only where rows
+	// do.
+	Filtered bool
+	Kept     int
+	Filter   string
+
 	// Shared marks a result the user SHARED with the assistant on purpose —
 	// a result tab picked with "Share with the assistant" — rather than the
 	// one that rides along because it is Query's own last run. A shared
@@ -314,6 +322,9 @@ func Build(question string, ctx Context, first bool) Prompt {
 			if ctx.SortedBy != "" {
 				sb.WriteString(sortText(ctx))
 			}
+			if ctx.Filtered {
+				sb.WriteString(filterText(ctx))
+			}
 			fmt.Fprintf(&sb, "%s:\n", rowsHeading(n, ctx))
 			sb.WriteString(markdownRows(names(ctx.Columns, shown), project(picked, shown)))
 			sb.WriteString("\n")
@@ -325,6 +336,9 @@ func Build(question string, ctx Context, first bool) Prompt {
 			var how []string
 			if ctx.SortedBy != "" {
 				how = append(how, "sorted by "+ctx.SortedBy+" "+pick(ctx.SortDesc, "desc", "asc"))
+			}
+			if ctx.Filtered {
+				how = append(how, "filtered")
 			}
 			if len(hidden) > 0 {
 				how = append(how, fmt.Sprintf("%d column%s hidden", len(hidden), pluralS(len(hidden))))
@@ -381,6 +395,9 @@ func rowsToSend(ctx Context) int {
 	if !ctx.SendRows || ctx.MaxRows <= 0 {
 		return 0
 	}
+	if ctx.Filtered {
+		return min(ctx.MaxRows, ctx.Kept)
+	}
 	return min(ctx.MaxRows, len(ctx.Rows))
 }
 
@@ -388,6 +405,12 @@ func rowsToSend(ctx Context) int {
 // does not mistake ten rows for the whole table and draw conclusions from
 // them ("there are only 10 customers").
 func rowsHeading(n int, ctx Context) string {
+	if ctx.Filtered {
+		if n == ctx.Kept {
+			return fmt.Sprintf("The %d rows kept, of the result's %s", n, totalRows(ctx))
+		}
+		return fmt.Sprintf("The first %d of the %d rows kept, of the result's %s", n, ctx.Kept, totalRows(ctx))
+	}
 	if n == len(ctx.Rows) && !ctx.Truncated {
 		return fmt.Sprintf("Its complete result (%d rows)", n)
 	}
@@ -429,6 +452,13 @@ func sortText(ctx Context) string {
 	return fmt.Sprintf("The user sorted the result in the grid by %s, %s (NULLs last), "+
 		"so the rows below are in that order, not the query's.\n",
 		ctx.SortedBy, pick(ctx.SortDesc, "descending", "ascending"))
+}
+
+// filterText tells the model that the rows are the ones a filter in the grid
+// keeps, or it would take what they have in common for a fact about the data.
+func filterText(ctx Context) string {
+	return fmt.Sprintf("The user filtered the result in the grid%s, "+
+		"so the rows below are only the ones that match.\n", pick(ctx.Filter != "", " ("+ctx.Filter+")", ""))
 }
 
 // maxHiddenNames caps how many hidden columns are named. Hiding most of a
